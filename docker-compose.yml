@@ -1,0 +1,38 @@
+version: '3.8'
+
+services:
+  backend:
+    build: ./backend-node
+    container_name: familyhub-backend
+    environment:
+      - PORT=3000
+      - DATABASE_URL=file:./data/familyhub.db
+      - JWT_SECRET=${JWT_SECRET:-your-secret-key-here-please-change-it}
+      - JWT_EXPIRE_DAYS=7
+    volumes:
+      - familyhub-data:/app/data
+    restart: unless-stopped
+    networks:
+      - familyhub-network
+
+  nginx:
+    image: nginx:alpine
+    container_name: familyhub-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d
+      - ./nginx/certs:/etc/nginx/certs
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - familyhub-network
+
+volumes:
+  familyhub-data:
+
+networks:
+  familyhub-network:
+    driver: bridge

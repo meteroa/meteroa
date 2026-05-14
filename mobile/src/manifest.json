@@ -1,0 +1,11 @@
+{
+  "name": "FamilyHub",
+  "appid": "__UNI__FAMILYHUB",
+  "description": "FamilyHub mobile client",
+  "versionName": "0.1.0",
+  "versionCode": "100",
+  "transformPx": false,
+  "app-plus": {
+    "usingComponents": true
+  }
+}

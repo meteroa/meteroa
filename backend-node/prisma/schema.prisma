@@ -1,0 +1,155 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              Int      @id @default(autoincrement())
+  phone           String   @unique
+  passwordHash    String
+  nickname        String
+  avatar          String?
+  status          Int      @default(1)
+  currentFamilyId Int?
+  createdAt       String   @default("CURRENT_TIMESTAMP")
+  updatedAt       String   @default("CURRENT_TIMESTAMP")
+
+  familyMembers   FamilyMember[]
+  vehicles        Vehicle[]       @relation("VehicleOwner")
+  accountingRecords AccountingRecord[]
+  fuelRecords     FuelRecord[]
+
+  @@map("users")
+}
+
+model FamilyGroup {
+  id         Int      @id @default(autoincrement())
+  name       String
+  ownerId    Int
+  inviteCode String   @unique
+  createdAt  String   @default("CURRENT_TIMESTAMP")
+
+  members    FamilyMember[]
+  vehicles   Vehicle[]
+  accountingRecords AccountingRecord[]
+  accountingCategories AccountingCategory[]
+  fuelRecords FuelRecord[]
+
+  @@map("family_groups")
+}
+
+model FamilyMember {
+  id       Int    @id @default(autoincrement())
+  familyId Int
+  userId   Int
+  role     Int    @default(0)
+  joinedAt String @default("CURRENT_TIMESTAMP")
+
+  family FamilyGroup @relation(fields: [familyId], references: [id])
+  user   User        @relation(fields: [userId], references: [id])
+
+  @@unique([familyId, userId])
+  @@map("family_members")
+}
+
+model AccountingCategory {
+  id       Int     @id @default(autoincrement())
+  familyId Int?
+  name     String
+  type     Int
+  icon     String  @default("wallet")
+  sort     Int     @default(0)
+
+  family  FamilyGroup? @relation(fields: [familyId], references: [id])
+  records AccountingRecord[]
+
+  @@map("accounting_categories")
+}
+
+model AccountingRecord {
+  id         Int    @id @default(autoincrement())
+  familyId   Int
+  userId     Int
+  type       Int
+  categoryId Int
+  amount     String
+  remark     String?
+  recordDate String
+  pics       String?
+  createdAt  String @default("CURRENT_TIMESTAMP")
+
+  family     FamilyGroup        @relation(fields: [familyId], references: [id])
+  user       User               @relation(fields: [userId], references: [id])
+  category   AccountingCategory @relation(fields: [categoryId], references: [id])
+  fuelRecords FuelRecord[]
+
+  @@map("accounting_records")
+}
+
+model Vehicle {
+  id             Int    @id @default(autoincrement())
+  familyId       Int
+  ownerId        Int
+  brand          String @default("")
+  series         String @default("")
+  modelYear      String @default("")
+  model          String @default("")
+  plate          String @default("")
+  purchaseDate   String?
+  currentMileage Int    @default(0)
+  fuelType       String @default("92#")
+  defaultPrice   String @default("0")
+  createdAt      String @default("CURRENT_TIMESTAMP")
+  updatedAt      String @default("CURRENT_TIMESTAMP")
+
+  family     FamilyGroup @relation(fields: [familyId], references: [id])
+  owner      User        @relation("VehicleOwner", fields: [ownerId], references: [id])
+  fuelRecords FuelRecord[]
+
+  @@map("vehicles")
+}
+
+model FuelRecord {
+  id                Int    @id @default(autoincrement())
+  vehicleId         Int
+  familyId          Int
+  userId            Int
+  fuelDate          String
+  fuelTime          String @default("00:00")
+  mileage           Int
+  unitPrice         String @default("0")
+  volume            String @default("0")
+  displayAmount     String @default("0")
+  actualUnitPrice   String @default("0")
+  discountAmount    String @default("0")
+  actualAmount      String @default("0")
+  isFullTank        Int    @default(1)
+  fuelWarning       Int    @default(0)
+  station           String?
+  fuelLabel         String?
+  remark            String?
+  consumption       String?
+  accountingRecordId Int?
+  createdAt         String @default("CURRENT_TIMESTAMP")
+
+  vehicle          Vehicle          @relation(fields: [vehicleId], references: [id])
+  family           FamilyGroup      @relation(fields: [familyId], references: [id])
+  user             User             @relation(fields: [userId], references: [id])
+  accountingRecord AccountingRecord? @relation(fields: [accountingRecordId], references: [id])
+
+  @@index([vehicleId])
+  @@index([fuelDate])
+  @@map("fuel_records")
+}
+
+model SchemaMigration {
+  id        Int    @id @default(autoincrement())
+  version   Int    @unique
+  appliedAt String @default("CURRENT_TIMESTAMP")
+
+  @@map("schema_migrations")
+}
