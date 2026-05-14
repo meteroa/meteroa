@@ -1,12 +1,12 @@
 import { Router } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import { AuthRequest } from '../middleware/auth';
 import { authMiddleware } from '../middleware/auth';
 import { success } from '../utils/response';
 import { asyncHandler, AppError } from '../middleware/error';
+import { EntityService } from '../services/entity.service';
 
 const router = Router();
-const prisma = new PrismaClient();
 
 async function requireFamilyId(userId: number, currentFamilyId: number | null): Promise<number> {
   if (!currentFamilyId) {
@@ -42,6 +42,7 @@ router.get(
         categories.map((c) => ({
           id: c.id,
           familyId: c.familyId,
+          parentId: c.parentId,
           name: c.name,
           type: c.type,
           icon: c.icon,
@@ -52,11 +53,69 @@ router.get(
   })
 );
 
+/**
+ * GET /categories/tree — 树形结构返回所有分类
+ */
+router.get(
+  '/categories/tree',
+  authMiddleware,
+  asyncHandler(async (req: AuthRequest, res) => {
+    const user = req.user!;
+    const type = req.query.type ? parseInt(req.query.type as string) : undefined;
+    const familyId = await requireFamilyId(user.id, user.currentFamilyId);
+
+    const categories = await prisma.accountingCategory.findMany({
+      where: {
+        OR: [{ familyId: null }, { familyId }],
+        ...(type ? { type } : {}),
+      },
+      orderBy: [{ type: 'asc' }, { sort: 'asc' }, { id: 'asc' }],
+    });
+
+    type CatNode = {
+      id: number;
+      familyId: number | null;
+      parentId: number | null;
+      name: string;
+      type: number;
+      icon: string;
+      sort: number;
+      children: CatNode[];
+    };
+
+    const nodeMap = new Map<number, CatNode>();
+    const roots: CatNode[] = [];
+
+    for (const c of categories) {
+      nodeMap.set(c.id, {
+        id: c.id,
+        familyId: c.familyId,
+        parentId: c.parentId,
+        name: c.name,
+        type: c.type,
+        icon: c.icon,
+        sort: c.sort,
+        children: [],
+      });
+    }
+
+    for (const node of nodeMap.values()) {
+      if (node.parentId && nodeMap.has(node.parentId)) {
+        nodeMap.get(node.parentId)!.children.push(node);
+      } else {
+        roots.push(node);
+      }
+    }
+
+    res.json(success(roots));
+  })
+);
+
 router.post(
   '/categories',
   authMiddleware,
   asyncHandler(async (req: AuthRequest, res) => {
-    const { name, type, icon = 'wallet', sort = 0 } = req.body;
+    const { name, type, icon = 'wallet', sort = 0, parentId } = req.body;
     const user = req.user!;
     const familyId = await requireFamilyId(user.id, user.currentFamilyId);
 
@@ -67,8 +126,20 @@ router.post(
       throw new AppError(422, 'type: must be 1 or 2');
     }
 
+    // 验证父类目
+    if (parentId) {
+      const parent = await prisma.accountingCategory.findFirst({
+        where: {
+          id: parentId,
+          OR: [{ familyId: null }, { familyId }],
+        },
+      });
+      if (!parent) throw new AppError(404, 'Parent category not found');
+      if (parent.parentId) throw new AppError(400, 'Only 2-level categories allowed');
+    }
+
     const category = await prisma.accountingCategory.create({
-      data: { familyId, name, type, icon, sort },
+      data: { familyId, name, type, icon, sort, parentId: parentId ?? null },
     });
 
     res.json(success({ id: category.id }));
@@ -79,7 +150,7 @@ router.post(
   '/records',
   authMiddleware,
   asyncHandler(async (req: AuthRequest, res) => {
-    const { type, categoryId, amount, remark, recordDate, pics } = req.body;
+    const { type, categoryId, amount, remark, recordDate, pics, entityId } = req.body;
     const user = req.user!;
     const familyId = await requireFamilyId(user.id, user.currentFamilyId);
 
@@ -96,6 +167,16 @@ router.post(
       throw new AppError(403, 'Category not available');
     }
 
+    // 验证 entityId
+    if (entityId) {
+      const entity = await prisma.entity.findFirst({
+        where: { id: entityId, familyId, status: 1 },
+      });
+      if (!entity) {
+        throw new AppError(404, 'Entity not found');
+      }
+    }
+
     const record = await prisma.accountingRecord.create({
       data: {
         familyId,
@@ -106,6 +187,7 @@ router.post(
         remark,
         recordDate,
         pics: pics?.length ? pics.join(',') : null,
+        entityId: entityId ?? null,
       },
     });
 
@@ -118,7 +200,7 @@ router.put(
   authMiddleware,
   asyncHandler(async (req: AuthRequest, res) => {
     const recordId = parseInt(req.params.id);
-    const { type, categoryId, amount, remark, recordDate } = req.body;
+    const { type, categoryId, amount, remark, recordDate, entityId } = req.body;
     const user = req.user!;
     const familyId = await requireFamilyId(user.id, user.currentFamilyId);
 
@@ -144,6 +226,7 @@ router.put(
     if (amount !== undefined) updateData.amount = String(amount);
     if (remark !== undefined) updateData.remark = remark;
     if (recordDate !== undefined) updateData.recordDate = recordDate;
+    if (entityId !== undefined) updateData.entityId = entityId;
 
     if (Object.keys(updateData).length > 0) {
       await prisma.accountingRecord.update({
@@ -171,7 +254,23 @@ router.delete(
       throw new AppError(404, 'Record not found');
     }
 
-    await prisma.accountingRecord.delete({ where: { id: recordId } });
+    // 跨模块同步删除：同步删除关联的车辆费用和加油记录
+    await prisma.$transaction(async (tx) => {
+      // 删除关联的 VehicleExpense
+      await tx.vehicleExpense.deleteMany({
+        where: { accountingRecordId: recordId },
+      });
+
+      // 删除关联的 FuelRecord（解除关联）
+      await tx.fuelRecord.updateMany({
+        where: { accountingRecordId: recordId },
+        data: { accountingRecordId: null },
+      });
+
+      // 删除记账记录
+      await tx.accountingRecord.delete({ where: { id: recordId } });
+    });
+
     res.json(success(null));
   })
 );
@@ -183,6 +282,8 @@ router.get(
     const yearMonth = req.query.yearMonth as string;
     const page = parseInt(req.query.page as string) || 1;
     const size = Math.min(parseInt(req.query.size as string) || 20, 100);
+    const entityId = req.query.entityId ? parseInt(req.query.entityId as string) : undefined;
+    const includeChildren = req.query.includeChildren !== 'false';
     const user = req.user!;
     const familyId = await requireFamilyId(user.id, user.currentFamilyId);
 
@@ -191,18 +292,32 @@ router.get(
     const lastDay = new Date(year, month, 0).getDate();
     const endDate = `${year}-${String(month).padStart(2, '0')}-${lastDay}`;
 
+    // 构建实体筛选条件
+    let entityFilter: Record<string, unknown> = {};
+    if (entityId) {
+      const entityIds = includeChildren
+        ? await EntityService.getDescendantIds(entityId, familyId)
+        : [entityId];
+      entityFilter = { entityId: { in: entityIds } };
+    }
+
+    const whereClause = {
+      familyId,
+      recordDate: { gte: startDate, lte: endDate },
+      ...entityFilter,
+    };
+
     const [total, records] = await Promise.all([
-      prisma.accountingRecord.count({
-        where: { familyId, recordDate: { gte: startDate, lte: endDate } },
-      }),
+      prisma.accountingRecord.count({ where: whereClause }),
       prisma.accountingRecord.findMany({
-        where: { familyId, recordDate: { gte: startDate, lte: endDate } },
+        where: whereClause,
         orderBy: [{ recordDate: 'desc' }, { id: 'desc' }],
         skip: (page - 1) * size,
         take: size,
         include: {
           category: { select: { name: true } },
           user: { select: { nickname: true } },
+          entity: { select: { id: true, name: true, type: true } },
         },
       }),
     ]);
@@ -221,6 +336,9 @@ router.get(
           categoryId: r.categoryId,
           categoryName: r.category.name,
           createdBy: r.user.nickname,
+          entityId: r.entityId,
+          entityName: r.entity?.name ?? null,
+          entityType: r.entity?.type ?? null,
         })),
       })
     );
@@ -232,6 +350,8 @@ router.get(
   authMiddleware,
   asyncHandler(async (req: AuthRequest, res) => {
     const yearMonth = req.query.yearMonth as string;
+    const entityId = req.query.entityId ? parseInt(req.query.entityId as string) : undefined;
+    const includeChildren = req.query.includeChildren !== 'false';
     const user = req.user!;
     const familyId = await requireFamilyId(user.id, user.currentFamilyId);
 
@@ -240,8 +360,17 @@ router.get(
     const lastDay = new Date(year, month, 0).getDate();
     const endDate = `${year}-${String(month).padStart(2, '0')}-${lastDay}`;
 
+    // 构建实体筛选条件
+    let entityFilter: Record<string, unknown> = {};
+    if (entityId) {
+      const entityIds = includeChildren
+        ? await EntityService.getDescendantIds(entityId, familyId)
+        : [entityId];
+      entityFilter = { entityId: { in: entityIds } };
+    }
+
     const records = await prisma.accountingRecord.findMany({
-      where: { familyId, recordDate: { gte: startDate, lte: endDate } },
+      where: { familyId, recordDate: { gte: startDate, lte: endDate }, ...entityFilter },
       include: { category: { select: { name: true } } },
     });
 
@@ -293,14 +422,25 @@ router.get(
   authMiddleware,
   asyncHandler(async (req: AuthRequest, res) => {
     const year = parseInt(req.query.year as string);
+    const entityId = req.query.entityId ? parseInt(req.query.entityId as string) : undefined;
+    const includeChildren = req.query.includeChildren !== 'false';
     const user = req.user!;
     const familyId = await requireFamilyId(user.id, user.currentFamilyId);
 
     const startDate = `${year}-01-01`;
     const endDate = `${year}-12-31`;
 
+    // 构建实体筛选条件
+    let entityFilter: Record<string, unknown> = {};
+    if (entityId) {
+      const entityIds = includeChildren
+        ? await EntityService.getDescendantIds(entityId, familyId)
+        : [entityId];
+      entityFilter = { entityId: { in: entityIds } };
+    }
+
     const records = await prisma.accountingRecord.findMany({
-      where: { familyId, recordDate: { gte: startDate, lte: endDate } },
+      where: { familyId, recordDate: { gte: startDate, lte: endDate }, ...entityFilter },
       include: { category: { select: { name: true } } },
     });
 

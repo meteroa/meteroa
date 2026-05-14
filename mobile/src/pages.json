@@ -19,6 +19,24 @@
       }
     },
     {
+      "path": "pages/asset/index",
+      "style": {
+        "navigationBarTitleText": "资产管理"
+      }
+    },
+    {
+      "path": "pages/todo/index",
+      "style": {
+        "navigationBarTitleText": "家庭待办"
+      }
+    },
+    {
+      "path": "pages/notification/index",
+      "style": {
+        "navigationBarTitleText": "系统消息"
+      }
+    },
+    {
       "path": "pages/statistics/index",
       "style": {
         "navigationBarTitleText": "统计报表"
@@ -40,6 +58,18 @@
       "path": "pages/vehicle/refuel",
       "style": {
         "navigationBarTitleText": "新增加油"
+      }
+    },
+    {
+      "path": "pages/vehicle/expense-add",
+      "style": {
+        "navigationBarTitleText": "车辆费用录入"
+      }
+    },
+    {
+      "path": "pages/vehicle/log-add",
+      "style": {
+        "navigationBarTitleText": "车辆日志录入"
       }
     },
     {
@@ -78,12 +108,12 @@
         "text": "首页"
       },
       {
-        "pagePath": "pages/tabbar/accounting/index",
-        "text": "记账"
+        "pagePath": "pages/family/index",
+        "text": "家庭"
       },
       {
         "pagePath": "pages/tabbar/vehicle/index",
-        "text": "油耗"
+        "text": "车辆"
       },
       {
         "pagePath": "pages/tabbar/my/index",

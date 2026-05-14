@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import { hashPassword, verifyPassword } from '../utils/password';
 import { createAccessToken } from '../utils/jwt';
 import { success, error } from '../utils/response';
@@ -7,8 +7,52 @@ import { asyncHandler, AppError } from '../middleware/error';
 import { maskPhone } from '../utils/phone';
 
 const router = Router();
-const prisma = new PrismaClient();
 
+/**
+ * @openapi
+ * /auth/register:
+ *   post:
+ *     tags: [Auth]
+ *     summary: Register a new user
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [phone, password, nickname]
+ *             properties:
+ *               phone:
+ *                 type: string
+ *                 minLength: 6
+ *                 maxLength: 20
+ *               password:
+ *                 type: string
+ *                 minLength: 6
+ *                 maxLength: 50
+ *               nickname:
+ *                 type: string
+ *                 minLength: 1
+ *                 maxLength: 50
+ *     responses:
+ *       200:
+ *         description: User registered successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 code: { type: number, example: 0 }
+ *                 message: { type: string, example: success }
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     id: { type: number }
+ *       400:
+ *         description: Phone already registered
+ *       422:
+ *         description: Validation error
+ */
 router.post(
   '/register',
   asyncHandler(async (req: Request, res: Response) => {
@@ -41,6 +85,44 @@ router.post(
   })
 );
 
+/**
+ * @openapi
+ * /auth/login:
+ *   post:
+ *     tags: [Auth]
+ *     summary: Login with phone and password
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [phone, password]
+ *             properties:
+ *               phone:
+ *                 type: string
+ *               password:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Login successful
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 code: { type: number, example: 0 }
+ *                 message: { type: string, example: success }
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     token: { type: string }
+ *                     user: { type: object }
+ *       401:
+ *         description: Invalid credentials
+ *       422:
+ *         description: Missing fields
+ */
 router.post(
   '/login',
   asyncHandler(async (req: Request, res: Response) => {

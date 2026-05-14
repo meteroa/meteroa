@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import { AuthRequest } from '../middleware/auth';
 import { authMiddleware } from '../middleware/auth';
 import { success, error } from '../utils/response';
@@ -8,7 +8,6 @@ import { maskPhone } from '../utils/phone';
 import crypto from 'crypto';
 
 const router = Router();
-const prisma = new PrismaClient();
 
 function generateInviteCode(): string {
   return crypto.randomBytes(3).toString('hex').toUpperCase();

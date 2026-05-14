@@ -24,8 +24,32 @@ function request(url, method = "GET", data) {
     });
   });
 }
+function uploadFile(filePath) {
+  const token = uni.getStorageSync(config.tokenKey);
+  return new Promise((resolve, reject) => {
+    uni.uploadFile({
+      url: `${BASE_URL}/upload`,
+      filePath: filePath,
+      name: 'file',
+      header: token ? { Authorization: `Bearer ${token}` } : {},
+      success: (uploadFileRes) => {
+        try {
+          const data = JSON.parse(uploadFileRes.data);
+          resolve(data);
+        } catch (e) {
+          reject(e);
+        }
+      },
+      fail: reject,
+    });
+  });
+}
 
 export const api = {
+  // Upload
+  upload(filePath) {
+    return uploadFile(filePath);
+  },
   // Auth
   login(data) {
     return request("/auth/login", "POST", data);
@@ -121,5 +145,177 @@ export const api = {
   getFuelStats(vehicleId, year) {
     let q = year ? `?year=${year}` : "";
     return request(`/vehicles/${vehicleId}/fuel/stats${q}`);
+  },
+
+  // Vehicle Expenses
+  getVehicleExpenses(vehicleId, type, year, page = 1, size = 20) {
+    let q = `?page=${page}&size=${size}`;
+    if (type) q += `&expenseType=${type}`;
+    if (year) q += `&year=${year}`;
+    return request(`/vehicles/${vehicleId}/expenses${q}`);
+  },
+  createVehicleExpense(vehicleId, data) {
+    return request(`/vehicles/${vehicleId}/expenses`, "POST", data);
+  },
+  updateVehicleExpense(vehicleId, expenseId, data) {
+    return request(`/vehicles/${vehicleId}/expenses/${expenseId}`, "PUT", data);
+  },
+  deleteVehicleExpense(vehicleId, expenseId) {
+    return request(`/vehicles/${vehicleId}/expenses/${expenseId}`, "DELETE");
+  },
+
+  // Vehicle Logs
+  getVehicleLogs(vehicleId, type, year, page = 1, size = 20) {
+    let q = `?page=${page}&size=${size}`;
+    if (type) q += `&logType=${type}`;
+    if (year) q += `&year=${year}`;
+    return request(`/vehicles/${vehicleId}/logs${q}`);
+  },
+  createVehicleLog(vehicleId, data) {
+    return request(`/vehicles/${vehicleId}/logs`, "POST", data);
+  },
+  updateVehicleLog(vehicleId, logId, data) {
+    return request(`/vehicles/${vehicleId}/logs/${logId}`, "PUT", data);
+  },
+  deleteVehicleLog(vehicleId, logId) {
+    return request(`/vehicles/${vehicleId}/logs/${logId}`, "DELETE");
+  },
+
+  // Vehicle Reports
+  getVehicleLifecycle(vehicleId) {
+    return request(`/vehicles/${vehicleId}/lifecycle`);
+  },
+  getVehicleCostBreakdown(vehicleId, year) {
+    let q = year ? `?year=${year}` : "";
+    return request(`/vehicles/${vehicleId}/cost-breakdown${q}`);
+  },
+  getVehicleCostTrend(vehicleId, year) {
+    let q = year ? `?year=${year}` : "";
+    return request(`/vehicles/${vehicleId}/cost-trend${q}`);
+  },
+  getVehicleFamilyRatio(vehicleId, year) {
+    let q = year ? `?year=${year}` : "";
+    return request(`/vehicles/${vehicleId}/family-ratio${q}`);
+  },
+
+  // Budgets
+  getBudgets(yearMonth) {
+    return request(`/budgets?yearMonth=${yearMonth}`);
+  },
+  createOrUpdateBudget(data) {
+    return request(`/budgets`, "POST", data);
+  },
+  updateBudget(id, data) {
+    return request(`/budgets/${id}`, "PUT", data);
+  },
+  deleteBudget(id) {
+    return request(`/budgets/${id}`, "DELETE");
+  },
+  getBudgetAnalysis(yearMonth) {
+    return request(`/budgets/analysis?yearMonth=${yearMonth}`);
+  },
+
+  // Family Logs
+  getFamilyLogs(logType, logDate, page = 1, size = 20) {
+    let q = `?page=${page}&size=${size}`;
+    if (logType) q += `&logType=${logType}`;
+    if (logDate) q += `&logDate=${logDate}`;
+    return request(`/family/logs${q}`);
+  },
+  createFamilyLog(data) {
+    return request("/family/logs", "POST", data);
+  },
+  updateFamilyLog(id, data) {
+    return request(`/family/logs/${id}`, "PUT", data);
+  },
+  deleteFamilyLog(id) {
+    return request(`/family/logs/${id}`, "DELETE");
+  },
+
+  // Family Relations
+  getRelationGraph() {
+    return request("/family/relations/graph");
+  },
+  getFamilyRelations() {
+    return request("/family/relations");
+  },
+  getFamilyPersons() {
+    return request("/family/relations/persons");
+  },
+  createFamilyRelation(data) {
+    return request("/family/relations", "POST", data);
+  },
+  deleteFamilyRelation(id) {
+    return request(`/family/relations/${id}`, "DELETE");
+  },
+
+  // Family Assets
+  getFamilyAssets(assetType) {
+    const q = assetType ? `?assetType=${assetType}` : "";
+    return request(`/family/assets${q}`);
+  },
+  getFamilyAssetStats() {
+    return request("/family/assets/stats");
+  },
+  getFamilyAssetChart() {
+    return request("/family/assets/chart");
+  },
+  createFamilyAsset(data) {
+    return request("/family/assets", "POST", data);
+  },
+  updateFamilyAsset(id, data) {
+    return request(`/family/assets/${id}`, "PUT", data);
+  },
+  deleteFamilyAsset(id) {
+    return request(`/family/assets/${id}`, "DELETE");
+  },
+
+  // Todos (enhanced)
+  getTodoCalendar(yearMonth) {
+    const q = yearMonth ? `?yearMonth=${yearMonth}` : "";
+    return request(`/todos/calendar${q}`);
+  },
+  getTodoReminders() {
+    return request("/todos/reminders");
+  },
+  setTodoReminder(id, reminderTime) {
+    return request(`/todos/${id}/reminder`, "POST", { reminderTime });
+  },
+  getAssets() {
+    return request("/assets");
+  },
+  createAsset(data) {
+    return request("/assets", "POST", data);
+  },
+  updateAsset(id, data) {
+    return request(`/assets/${id}`, "PUT", data);
+  },
+  deleteAsset(id) {
+    return request(`/assets/${id}`, "DELETE");
+  },
+
+  // Todos
+  getTodos() {
+    return request("/todos");
+  },
+  createTodo(data) {
+    return request("/todos", "POST", data);
+  },
+  updateTodo(id, data) {
+    return request(`/todos/${id}`, "PUT", data);
+  },
+  deleteTodo(id) {
+    return request(`/todos/${id}`, "DELETE");
+  },
+
+  // Notifications
+  getNotifications() {
+    return request("/notifications");
+  },
+  readNotification(id) {
+    return request(`/notifications/${id}/read`, "POST");
+  },
+  readAllNotifications() {
+    return request("/notifications/read-all", "POST");
   },
 };

@@ -1,29 +1,43 @@
-# Dependencies
+# Dependency directories
 node_modules/
-.pnpm-store/
+jspm_packages/
 
 # Build output
 dist/
+build/
 
-# Environment
+# Environment variables
 .env
 .env.local
-.env.*.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.env
 
-# IDE
-.idea/
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# IDE / Editor
 .vscode/
-*.swp
-*.swo
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
 
-# OS
+# OS metadata
 .DS_Store
 Thumbs.db
 
-# Logs
-*.log
-npm-debug.log*
-pnpm-debug.log*
+# Testing
+coverage/
+.nyc_output/
 
 # Database
 *.db

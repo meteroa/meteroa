@@ -1,12 +1,11 @@
 import { Router } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import { AuthRequest } from '../middleware/auth';
 import { authMiddleware } from '../middleware/auth';
 import { success } from '../utils/response';
 import { asyncHandler, AppError } from '../middleware/error';
 
 const router = Router();
-const prisma = new PrismaClient();
 
 async function requireFamilyId(currentFamilyId: number | null): Promise<number> {
   if (!currentFamilyId) {
@@ -15,16 +14,20 @@ async function requireFamilyId(currentFamilyId: number | null): Promise<number> 
   return currentFamilyId;
 }
 
-async function requireVehicle(vehicleId: number, familyId: number) {
-  const vehicle = await prisma.vehicle.findFirst({
-    where: { id: vehicleId, familyId },
+async function requireVehicleEntity(entityId: number, familyId: number) {
+  const entity = await prisma.entity.findFirst({
+    where: { id: entityId, familyId, type: 'vehicle', status: 1 },
+    include: { vehicleDetail: true },
   });
-  if (!vehicle) {
+  if (!entity || !entity.vehicleDetail) {
     throw new AppError(404, 'Vehicle not found');
   }
-  return vehicle;
+  return { entity, detail: entity.vehicleDetail };
 }
 
+/**
+ * POST /vehicles — 创建车辆（同时创建 Entity + VehicleDetail）
+ */
 router.post(
   '/',
   authMiddleware,
@@ -36,33 +39,63 @@ router.post(
       model = '',
       plate = '',
       purchaseDate,
+      purchaseAmount,
       currentMileage = 0,
       fuelType = '92#',
       defaultPrice = '0',
+      vin,
+      insuranceExpiry,
+      inspectionExpiry,
+      parentId, // 可选：关联到哪个人实体下
     } = req.body;
     const user = req.user!;
     const familyId = await requireFamilyId(user.currentFamilyId);
 
-    const vehicle = await prisma.vehicle.create({
-      data: {
-        familyId,
-        ownerId: user.id,
-        brand,
-        series,
-        modelYear,
-        model,
-        plate,
-        purchaseDate,
-        currentMileage,
-        fuelType,
-        defaultPrice: String(defaultPrice),
-      },
+    // 车辆名称自动生成
+    const vehicleName = plate || `${brand} ${series}`.trim() || '新车辆';
+
+    // 在事务中同时创建 Entity 和 VehicleDetail
+    const result = await prisma.$transaction(async (tx) => {
+      const entity = await tx.entity.create({
+        data: {
+          familyId,
+          type: 'vehicle',
+          name: vehicleName,
+          icon: 'car',
+          parentId: parentId ?? null,
+          ownerId: user.id,
+        },
+      });
+
+      const detail = await tx.vehicleDetail.create({
+        data: {
+          entityId: entity.id,
+          brand,
+          series,
+          modelYear,
+          model,
+          plate,
+          purchaseDate,
+          purchaseAmount: purchaseAmount ? String(purchaseAmount) : null,
+          currentMileage,
+          fuelType,
+          defaultPrice: String(defaultPrice),
+          vin: vin ?? null,
+          insuranceExpiry: insuranceExpiry ?? null,
+          inspectionExpiry: inspectionExpiry ?? null,
+        },
+      });
+
+      return { entityId: entity.id, detailId: detail.id };
     });
 
-    res.json(success({ id: vehicle.id }));
+    res.json(success({ id: result.entityId }));
   })
 );
 
+/**
+ * GET /vehicles — 获取车辆列表
+ */
 router.get(
   '/',
   authMiddleware,
@@ -70,60 +103,81 @@ router.get(
     const user = req.user!;
     const familyId = await requireFamilyId(user.currentFamilyId);
 
-    const vehicles = await prisma.vehicle.findMany({
-      where: { familyId },
+    const entities = await prisma.entity.findMany({
+      where: { familyId, type: 'vehicle', status: 1 },
+      include: {
+        vehicleDetail: true,
+        owner: { select: { id: true, nickname: true } },
+      },
       orderBy: { id: 'desc' },
     });
 
     res.json(
       success(
-        vehicles.map((v) => ({
-          id: v.id,
-          brand: v.brand,
-          series: v.series,
-          modelYear: v.modelYear,
-          model: v.model,
-          plate: v.plate,
-          currentMileage: v.currentMileage,
-          fuelType: v.fuelType,
-          defaultPrice: v.defaultPrice,
+        entities.map((e) => ({
+          id: e.id, // entityId 作为车辆 ID
+          name: e.name,
+          ownerId: e.ownerId,
+          ownerName: e.owner?.nickname ?? null,
+          parentId: e.parentId,
+          brand: e.vehicleDetail?.brand ?? '',
+          series: e.vehicleDetail?.series ?? '',
+          modelYear: e.vehicleDetail?.modelYear ?? '',
+          model: e.vehicleDetail?.model ?? '',
+          plate: e.vehicleDetail?.plate ?? '',
+          currentMileage: e.vehicleDetail?.currentMileage ?? 0,
+          fuelType: e.vehicleDetail?.fuelType ?? '92#',
+          defaultPrice: e.vehicleDetail?.defaultPrice ?? '0',
         }))
       )
     );
   })
 );
 
+/**
+ * GET /vehicles/:id — 获取车辆详情
+ */
 router.get(
   '/:id',
   authMiddleware,
   asyncHandler(async (req: AuthRequest, res) => {
-    const vehicleId = parseInt(req.params.id);
+    const entityId = parseInt(req.params.id);
     const user = req.user!;
     const familyId = await requireFamilyId(user.currentFamilyId);
-    const v = await requireVehicle(vehicleId, familyId);
+    const { entity, detail } = await requireVehicleEntity(entityId, familyId);
 
     res.json(
       success({
-        id: v.id,
-        brand: v.brand,
-        series: v.series,
-        modelYear: v.modelYear,
-        model: v.model,
-        plate: v.plate,
-        purchaseDate: v.purchaseDate,
-        currentMileage: v.currentMileage,
-        fuelType: v.fuelType,
-        defaultPrice: v.defaultPrice,
+        id: entity.id,
+        name: entity.name,
+        ownerId: entity.ownerId,
+        parentId: entity.parentId,
+        brand: detail.brand,
+        series: detail.series,
+        modelYear: detail.modelYear,
+        model: detail.model,
+        plate: detail.plate,
+        purchaseDate: detail.purchaseDate,
+        purchaseAmount: detail.purchaseAmount,
+        currentMileage: detail.currentMileage,
+        fuelType: detail.fuelType,
+        defaultPrice: detail.defaultPrice,
+        vin: detail.vin,
+        insuranceExpiry: detail.insuranceExpiry,
+        inspectionExpiry: detail.inspectionExpiry,
       })
     );
   })
 );
 
+/**
+ * PUT /vehicles/:id — 更新车辆
+ */
 router.put(
   '/:id',
   authMiddleware,
   asyncHandler(async (req: AuthRequest, res) => {
-    const vehicleId = parseInt(req.params.id);
+    const entityId = parseInt(req.params.id);
     const {
       brand,
       series,
@@ -131,41 +185,73 @@ router.put(
       model,
       plate,
       purchaseDate,
+      purchaseAmount,
       currentMileage,
       fuelType,
       defaultPrice,
+      vin,
+      insuranceExpiry,
+      inspectionExpiry,
+      parentId,
     } = req.body;
     const user = req.user!;
     const familyId = await requireFamilyId(user.currentFamilyId);
-    await requireVehicle(vehicleId, familyId);
+    const { detail } = await requireVehicleEntity(entityId, familyId);
 
-    const updateData: Record<string, unknown> = {};
-    if (brand !== undefined) updateData.brand = brand;
-    if (series !== undefined) updateData.series = series;
-    if (modelYear !== undefined) updateData.modelYear = modelYear;
-    if (model !== undefined) updateData.model = model;
-    if (plate !== undefined) updateData.plate = plate;
-    if (purchaseDate !== undefined) updateData.purchaseDate = purchaseDate;
-    if (currentMileage !== undefined) updateData.currentMileage = currentMileage;
-    if (fuelType !== undefined) updateData.fuelType = fuelType;
-    if (defaultPrice !== undefined) updateData.defaultPrice = String(defaultPrice);
+    // 更新 VehicleDetail
+    const detailUpdate: Record<string, unknown> = {};
+    if (brand !== undefined) detailUpdate.brand = brand;
+    if (series !== undefined) detailUpdate.series = series;
+    if (modelYear !== undefined) detailUpdate.modelYear = modelYear;
+    if (model !== undefined) detailUpdate.model = model;
+    if (plate !== undefined) detailUpdate.plate = plate;
+    if (purchaseDate !== undefined) detailUpdate.purchaseDate = purchaseDate;
+    if (currentMileage !== undefined) detailUpdate.currentMileage = currentMileage;
+    if (fuelType !== undefined) detailUpdate.fuelType = fuelType;
+    if (defaultPrice !== undefined) detailUpdate.defaultPrice = String(defaultPrice);
+    if (vin !== undefined) detailUpdate.vin = vin;
+    if (purchaseAmount !== undefined) detailUpdate.purchaseAmount = purchaseAmount ? String(purchaseAmount) : null;
+    if (insuranceExpiry !== undefined) detailUpdate.insuranceExpiry = insuranceExpiry;
+    if (inspectionExpiry !== undefined) detailUpdate.inspectionExpiry = inspectionExpiry;
 
-    if (Object.keys(updateData).length > 0) {
-      await prisma.vehicle.update({
-        where: { id: vehicleId },
-        data: updateData,
-      });
+    // 更新 Entity
+    const entityUpdate: Record<string, unknown> = {
+      updatedAt: new Date().toISOString(),
+    };
+    if (parentId !== undefined) entityUpdate.parentId = parentId;
+    // 同步更新实体名称
+    const newPlate = plate ?? detail.plate;
+    const newBrand = brand ?? detail.brand;
+    const newSeries = series ?? detail.series;
+    if (plate !== undefined || brand !== undefined || series !== undefined) {
+      entityUpdate.name = newPlate || `${newBrand} ${newSeries}`.trim() || '车辆';
     }
 
-    res.json(success({ id: vehicleId }));
+    await prisma.$transaction(async (tx) => {
+      if (Object.keys(detailUpdate).length > 0) {
+        await tx.vehicleDetail.update({
+          where: { id: detail.id },
+          data: { ...detailUpdate, updatedAt: new Date().toISOString() },
+        });
+      }
+      await tx.entity.update({
+        where: { id: entityId },
+        data: entityUpdate,
+      });
+    });
+
+    res.json(success({ id: entityId }));
   })
 );
 
+/**
+ * POST /vehicles/:id/fuel — 添加加油记录
+ */
 router.post(
   '/:id/fuel',
   authMiddleware,
   asyncHandler(async (req: AuthRequest, res) => {
-    const vehicleId = parseInt(req.params.id);
+    const entityId = parseInt(req.params.id);
     const {
       fuelDate,
       fuelTime = '00:00',
@@ -184,13 +270,13 @@ router.post(
     } = req.body;
     const user = req.user!;
     const familyId = await requireFamilyId(user.currentFamilyId);
-    const vehicle = await requireVehicle(vehicleId, familyId);
+    const { entity, detail } = await requireVehicleEntity(entityId, familyId);
 
     // Calculate consumption
     let consumption: number | null = null;
     if (isFullTank) {
       const prevRecord = await prisma.fuelRecord.findFirst({
-        where: { vehicleId, isFullTank: 1, mileage: { lt: mileage } },
+        where: { entityId, isFullTank: 1, mileage: { lt: mileage } },
         orderBy: { mileage: 'desc' },
       });
       if (prevRecord) {
@@ -203,7 +289,7 @@ router.post(
 
     const fuelRecord = await prisma.fuelRecord.create({
       data: {
-        vehicleId,
+        entityId,
         familyId,
         userId: user.id,
         fuelDate,
@@ -225,15 +311,24 @@ router.post(
     });
 
     // Update vehicle mileage
-    await prisma.vehicle.updateMany({
-      where: { id: vehicleId, currentMileage: { lt: mileage } },
-      data: { currentMileage: mileage },
-    });
+    if (mileage > detail.currentMileage) {
+      await prisma.vehicleDetail.update({
+        where: { id: detail.id },
+        data: { currentMileage: mileage },
+      });
+    }
 
-    // Sync to accounting
+    // Sync to accounting — 费用自动归属到车辆实体
     let accountingRecordId: number | null = null;
     if (parseFloat(actualAmount) > 0) {
       const category = await prisma.accountingCategory.findFirst({
+        where: {
+          OR: [{ familyId: null }, { familyId }],
+          type: 2,
+          name: '油费',
+          parent: { name: '交通' },
+        },
+      }) ?? await prisma.accountingCategory.findFirst({
         where: {
           OR: [{ familyId: null }, { familyId }],
           type: 2,
@@ -242,7 +337,7 @@ router.post(
       });
 
       if (category) {
-        const vehicleLabel = vehicle.plate || vehicle.brand || '车辆';
+        const vehicleLabel = detail.plate || detail.brand || '车辆';
         const accountingRecord = await prisma.accountingRecord.create({
           data: {
             familyId,
@@ -252,6 +347,7 @@ router.post(
             amount: String(actualAmount),
             remark: `加油 - ${vehicleLabel}`,
             recordDate: fuelDate,
+            entityId, // 费用自动归属到车辆实体！
           },
         });
         accountingRecordId = accountingRecord.id;
@@ -267,19 +363,22 @@ router.post(
   })
 );
 
+/**
+ * GET /vehicles/:id/fuel — 获取加油记录列表
+ */
 router.get(
   '/:id/fuel',
   authMiddleware,
   asyncHandler(async (req: AuthRequest, res) => {
-    const vehicleId = parseInt(req.params.id);
+    const entityId = parseInt(req.params.id);
     const year = req.query.year ? parseInt(req.query.year as string) : undefined;
     const page = parseInt(req.query.page as string) || 1;
     const size = Math.min(parseInt(req.query.size as string) || 50, 200);
     const user = req.user!;
     const familyId = await requireFamilyId(user.currentFamilyId);
-    await requireVehicle(vehicleId, familyId);
+    await requireVehicleEntity(entityId, familyId);
 
-    const whereClause: Record<string, unknown> = { vehicleId };
+    const whereClause: Record<string, unknown> = { entityId };
     if (year) {
       whereClause.fuelDate = { gte: `${year}-01-01`, lte: `${year}-12-31` };
     }
@@ -323,17 +422,20 @@ router.get(
   })
 );
 
+/**
+ * GET /vehicles/:id/fuel/stats — 获取油耗统计
+ */
 router.get(
   '/:id/fuel/stats',
   authMiddleware,
   asyncHandler(async (req: AuthRequest, res) => {
-    const vehicleId = parseInt(req.params.id);
+    const entityId = parseInt(req.params.id);
     const year = req.query.year ? parseInt(req.query.year as string) : undefined;
     const user = req.user!;
     const familyId = await requireFamilyId(user.currentFamilyId);
-    const vehicle = await requireVehicle(vehicleId, familyId);
+    const { detail } = await requireVehicleEntity(entityId, familyId);
 
-    const whereClause: Record<string, unknown> = { vehicleId };
+    const whereClause: Record<string, unknown> = { entityId };
     if (year) {
       whereClause.fuelDate = { gte: `${year}-01-01`, lte: `${year}-12-31` };
     }
@@ -391,7 +493,7 @@ router.get(
 
     res.json(
       success({
-        vehicleId,
+        vehicleId: entityId,
         recordCount,
         avgConsumption,
         grade,
@@ -400,7 +502,7 @@ router.get(
         totalCost,
         totalDiscount,
         totalDistance,
-        currentMileage: vehicle.currentMileage,
+        currentMileage: detail.currentMileage,
         trend,
       })
     );

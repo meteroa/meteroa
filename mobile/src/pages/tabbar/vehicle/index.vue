@@ -6,11 +6,18 @@
       action-text="油耗"
     />
 
-    <!-- No vehicle prompt -->
+    <!-- No vehicle prompt (requires family first) -->
     <view v-if="!loading && !vehicleId" class="fh-card">
-      <view class="fh-section-title">还没有车辆</view>
-      <text class="fh-label" style="margin-bottom: 20rpx; display: block;">添加车辆后可以记录油耗、查看统计</text>
-      <view class="fh-button fh-button--primary" @click="showAddVehicle = true">添加车辆</view>
+      <view v-if="!hasFamilyId">
+        <view class="fh-section-title">请先创建或加入家庭</view>
+        <text class="fh-label" style="margin-bottom: 20rpx; display: block;">车辆和油耗需要归属于一个家庭</text>
+        <view class="fh-button fh-button--primary" @click="goToHomeToCreateFamily">去主页设置家庭</view>
+      </view>
+      <view v-else>
+        <view class="fh-section-title">还没有车辆</view>
+        <text class="fh-label" style="margin-bottom: 20rpx; display: block;">添加车辆后可以记录油耗、查看统计</text>
+        <view class="fh-button fh-button--primary" @click="showAddVehicle = true">添加车辆</view>
+      </view>
     </view>
 
     <!-- Vehicle hero card -->
@@ -36,11 +43,57 @@
       <FHMetricGrid :items="statsItems" />
     </view>
 
+    <!-- Quick Actions -->
+    <view v-if="vehicleId" class="fh-card">
+      <view class="fh-section-title">快捷记录</view>
+      <view class="action-grid">
+        <navigator url="/pages/vehicle/refuel" class="action-grid__item">
+          <text class="action-grid__icon">⛽</text>
+          <text class="action-grid__text">加油</text>
+        </navigator>
+        <navigator url="/pages/vehicle/expense-add" class="action-grid__item">
+          <text class="action-grid__icon">💰</text>
+          <text class="action-grid__text">记费用</text>
+        </navigator>
+        <navigator url="/pages/vehicle/log-add" class="action-grid__item">
+          <text class="action-grid__icon">📝</text>
+          <text class="action-grid__text">写日志</text>
+        </navigator>
+      </view>
+    </view>
+
+    <!-- Lifecycle Stats -->
+    <view v-if="vehicleId && lifecycleStats" class="fh-card">
+      <view class="fh-section-title">生命周期费用总览</view>
+      <view class="lifecycle-grid">
+        <view class="lifecycle-item">
+          <text class="fh-label">总油费</text>
+          <text class="lifecycle-item__value">¥{{ lifecycleStats.fuelCost }}</text>
+        </view>
+        <view class="lifecycle-item">
+          <text class="fh-label">总保养/维修</text>
+          <text class="lifecycle-item__value">¥{{ lifecycleStats.maintenanceCost }}</text>
+        </view>
+        <view class="lifecycle-item">
+          <text class="fh-label">总保险</text>
+          <text class="lifecycle-item__value">¥{{ lifecycleStats.insuranceCost }}</text>
+        </view>
+        <view class="lifecycle-item">
+          <text class="fh-label">其他杂项</text>
+          <text class="lifecycle-item__value">¥{{ lifecycleStats.otherCost }}</text>
+        </view>
+      </view>
+      <view class="lifecycle-total">
+        <text class="fh-label">累计总支出：</text>
+        <text class="lifecycle-total__value">¥{{ lifecycleStats.totalCost }}</text>
+      </view>
+    </view>
+
     <!-- Trend -->
     <view v-if="vehicleId && trendBars.length > 0" class="fh-card">
       <view class="trend-header">
         <text class="fh-section-title">油耗变化趋势</text>
-        <navigator url="/pages/vehicle/list" class="fh-label">全部</navigator>
+        <navigator url="/pages/vehicle/list" class="fh-label">全部记录</navigator>
       </view>
       <view class="trend-chart">
         <view v-for="(value, index) in trendBars" :key="index" class="trend-chart__bar-wrap">
@@ -53,10 +106,10 @@
       </view>
     </view>
 
-    <!-- Add vehicle FAB -->
-    <navigator v-if="vehicleId" url="/pages/vehicle/refuel" class="fab-button">
-      <text class="fab-button__icon">+</text>
-    </navigator>
+    <!-- Edit vehicle button -->
+    <view v-if="vehicleId" class="edit-vehicle-btn" @click="openEditVehicle">
+      <text>编辑</text>
+    </view>
 
     <!-- Add/Edit vehicle modal -->
     <view v-if="showAddVehicle" class="modal-mask" @click="closeVehicleModal">
@@ -96,6 +149,7 @@ const vehicleId = ref(null);
 const vehicleInfo = ref(null);
 const fuelStats = ref({});
 const trendBars = ref([]);
+const lifecycleStats = ref(null);
 const showAddVehicle = ref(false);
 const isEditMode = ref(false);
 const newVehicle = ref({
@@ -106,6 +160,8 @@ const newVehicle = ref({
   fuelType: "92#",
   defaultPrice: "8.4",
 });
+
+const hasFamilyId = ref(false);
 
 const statsItems = computed(() => [
   {
@@ -129,6 +185,20 @@ const statsItems = computed(() => [
 ]);
 
 async function loadVehicles() {
+  // Check user info for family
+  try {
+    const userStr = uni.getStorageSync("familyhub_user");
+    if (userStr) {
+      const user = JSON.parse(userStr);
+      hasFamilyId.value = !!user.currentFamilyId;
+    }
+  } catch(e) {}
+
+  if (!hasFamilyId.value) {
+    loading.value = false;
+    return;
+  }
+
   loading.value = true;
   try {
     const res = await api.getVehicles();
@@ -136,12 +206,27 @@ async function loadVehicles() {
       const v = res.data[0];
       vehicleId.value = v.id;
       vehicleInfo.value = v;
-      await loadFuelStats();
+      await Promise.all([
+        loadFuelStats(),
+        loadLifecycleStats()
+      ]);
     }
   } catch (e) {
     console.error("Failed to fetch vehicles", e);
   } finally {
     loading.value = false;
+  }
+}
+
+async function loadLifecycleStats() {
+  if (!vehicleId.value) return;
+  try {
+    const res = await api.getVehicleLifecycle(vehicleId.value);
+    if (res.code === 200 && res.data) {
+      lifecycleStats.value = res.data;
+    }
+  } catch(e) {
+    console.error("Failed to fetch lifecycle stats", e);
   }
 }
 
@@ -219,6 +304,10 @@ function closeVehicleModal() {
   isEditMode.value = false;
 }
 
+function goToHomeToCreateFamily() {
+  uni.switchTab({ url: "/pages/tabbar/home/index" });
+}
+
 onMounted(() => {
   loadVehicles();
 });
@@ -294,24 +383,64 @@ onMounted(() => {
   margin-top: 20rpx;
 }
 
-.fab-button {
-  position: fixed;
-  right: 40rpx;
-  bottom: 200rpx;
-  width: 108rpx;
-  height: 108rpx;
-  border-radius: 50%;
-  background: var(--fh-green);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 12rpx 32rpx rgba(31, 190, 107, 0.35);
+.action-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20rpx;
 }
 
-.fab-button__icon {
-  font-size: 52rpx;
+.action-grid__item {
+  padding: 24rpx 16rpx;
+  border-radius: 24rpx;
+  background: var(--fh-bg-soft);
+  text-align: center;
+}
+
+.action-grid__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 50%;
+  background: #ffffff;
+  font-size: 36rpx;
+}
+
+.action-grid__text {
+  display: block;
+  margin-top: 16rpx;
+  font-size: 24rpx;
+  color: var(--fh-text-primary);
+}
+
+.lifecycle-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24rpx;
+  margin-bottom: 24rpx;
+}
+
+.lifecycle-item__value {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 32rpx;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--fh-text-primary);
+}
+
+.lifecycle-total {
+  padding-top: 24rpx;
+  border-top: 1px solid var(--fh-line);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.lifecycle-total__value {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: var(--fh-red);
 }
 
 .modal-mask {

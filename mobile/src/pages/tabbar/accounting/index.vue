@@ -51,6 +51,18 @@
         <text>备注</text>
         <input class="remark-input" v-model="remark" placeholder="添加备注" />
       </view>
+      <view class="fh-list-item upload-item">
+        <text>图片(选填)</text>
+        <view class="image-list">
+          <view class="image-preview" v-for="(url, idx) in images" :key="idx">
+            <image :src="config.baseUrl + url" mode="aspectFill"></image>
+            <view class="delete-icon" @click="deleteImage(idx)">×</view>
+          </view>
+          <view class="image-add" @click="chooseImage" v-if="images.length < 3">
+            <text class="add-plus">+</text>
+          </view>
+        </view>
+      </view>
     </view>
 
     <view
@@ -73,7 +85,38 @@ const categories = ref([]);
 const selectedCategoryId = ref(null);
 const amount = ref("");
 const remark = ref("");
+const images = ref([]);
 const saving = ref(false);
+
+import config from "../../../config/index.js";
+
+function chooseImage() {
+  uni.chooseImage({
+    count: 3 - images.value.length,
+    success: async (res) => {
+      const tempFilePaths = res.tempFilePaths;
+      uni.showLoading({ title: '上传中...' });
+      try {
+        for (let i = 0; i < tempFilePaths.length; i++) {
+          const uploadRes = await api.upload(tempFilePaths[i]);
+          if (uploadRes.code === 200 && uploadRes.data.url) {
+            images.value.push(uploadRes.data.url);
+          } else {
+            uni.showToast({ title: '单张图片上传失败', icon: 'none' });
+          }
+        }
+      } catch (e) {
+        uni.showToast({ title: '上传出现异常', icon: 'none' });
+      } finally {
+        uni.hideLoading();
+      }
+    }
+  });
+}
+
+function deleteImage(idx) {
+  images.value.splice(idx, 1);
+}
 
 const now = new Date();
 const recordDate = ref(
@@ -132,11 +175,13 @@ async function handleSave() {
       amount: amount.value,
       remark: remark.value || null,
       recordDate: recordDate.value,
+      pics: images.value,
     });
     if (res.code === 200) {
       uni.showToast({ title: "保存成功", icon: "success" });
       amount.value = "";
       remark.value = "";
+      images.value = [];
     } else {
       uni.showToast({ title: res.msg || "保存失败", icon: "none" });
     }
@@ -209,6 +254,64 @@ onMounted(() => {
   font-size: 28rpx;
   color: var(--fh-text-secondary);
   flex: 1;
+}
+
+.upload-item {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.image-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20rpx;
+  margin-top: 20rpx;
+  width: 100%;
+}
+
+.image-preview {
+  position: relative;
+  width: 160rpx;
+  height: 160rpx;
+  border-radius: 12rpx;
+  overflow: hidden;
+}
+
+.image-preview image {
+  width: 100%;
+  height: 100%;
+}
+
+.delete-icon {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 40rpx;
+  height: 40rpx;
+  background-color: rgba(0,0,0,0.5);
+  color: white;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-bottom-left-radius: 12rpx;
+  font-size: 28rpx;
+  z-index: 10;
+}
+
+.image-add {
+  width: 160rpx;
+  height: 160rpx;
+  background-color: #f5f7f6;
+  border-radius: 12rpx;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border: 2rpx dashed #ccc;
+}
+
+.add-plus {
+  font-size: 60rpx;
+  color: #ccc;
 }
 
 .fh-button--loading {

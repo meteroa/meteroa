@@ -11,9 +11,9 @@
     </view>
 
     <view class="fh-card">
-      <view class="fh-list-item" v-for="item in menus" :key="item.label">
+      <view class="fh-list-item" v-for="item in menus" :key="item.label" @click="handleMenuClick(item)">
         <text>{{ item.label }}</text>
-        <text class="fh-label">{{ item.value }}</text>
+        <text class="fh-label">{{ item.value || '前往 →' }}</text>
       </view>
     </view>
 
@@ -42,10 +42,23 @@ const avatarLetter = computed(() => {
 });
 
 const menus = computed(() => [
-  { label: "当前家庭", value: familyName.value },
-  { label: "家庭成员", value: memberCount.value ? `${memberCount.value} 人` : "--" },
-  { label: "车辆管理", value: vehicleCount.value ? `${vehicleCount.value} 辆` : "--" },
+  { label: "系统消息", value: "", url: "/pages/notification/index" },
+  { label: "当前家庭", value: familyName.value, url: "/pages/family/index" },
+  { label: "家庭成员", value: memberCount.value ? `${memberCount.value} 人` : "--", url: "/pages/family/index" },
+  { label: "车辆管理", value: vehicleCount.value ? `${vehicleCount.value} 辆` : "--", url: "/pages/vehicle/list" },
+  { label: "资产管理", value: "", url: "/pages/asset/index" },
+  { label: "家庭待办", value: "", url: "/pages/todo/index" },
 ]);
+
+function handleMenuClick(item) {
+  if (item.url) {
+    if (item.url === '/pages/family/index' || item.url === '/pages/todo/index') {
+      uni.switchTab({ url: item.url });
+    } else {
+      uni.navigateTo({ url: item.url });
+    }
+  }
+}
 
 async function loadProfile() {
   try {

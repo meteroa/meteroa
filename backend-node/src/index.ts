@@ -1,24 +1,24 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from './lib/prisma';
 import app from './app';
 import { config } from './config';
 import { seedDefaultCategories } from './scripts/seed';
-
-const prisma = new PrismaClient();
+import { logger } from './utils/logger';
 
 async function bootstrap() {
   try {
     await prisma.$connect();
-    console.log('Database connected.');
+    logger.info('Database connected');
 
     await seedDefaultCategories();
 
     app.listen(config.port, () => {
-      console.log(`${config.appName} v${config.appVersion} listening on port ${config.port}`);
-      console.log(`API prefix: ${config.apiPrefix}`);
-      console.log(`Health check: http://localhost:${config.port}/health`);
+      logger.info(`${config.appName} v${config.appVersion} listening on port ${config.port}`);
+      logger.info(`API prefix: ${config.apiPrefix}`);
+      logger.info(`Health check: http://localhost:${config.port}/health`);
     });
   } catch (err) {
-    console.error('Failed to start server:', err);
+    logger.fatal('Failed to start server');
+    logger.fatal(err);
     process.exit(1);
   }
 }
