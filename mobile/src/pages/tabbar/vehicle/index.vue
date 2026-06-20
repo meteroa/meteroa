@@ -1,26 +1,6 @@
 <template>
   <view class="page-wrap">
-    <view class="app-header">
-      <view class="header-back" @click="goBack" aria-label="返回">
-        <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="15 18 9 12 15 6"/>
-        </svg>
-      </view>
-      <view class="header-logo">
-        <svg width="26" height="26" viewBox="0 0 100 100" fill="none" class="logo-icon" style="color: #1fbe6b;">
-          <circle cx="50" cy="50" r="46" fill="#1a1d2e"/>
-          <polygon points="50,8 52,14 58,14.5 53,18.5 55,25 50,21 45,25 47,18.5 42,14.5 48,14" fill="#f5a623"/>
-          <path d="M 26,84 C 30,58 31,36 32,22 C 39,30 45,36 50,40" stroke="#1fbe6b" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M 74,84 C 70,58 69,36 68,22 C 61,30 55,36 50,40" stroke="#1fbe6b" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
-          <circle cx="50" cy="57" r="12" fill="none" stroke="#f5a623" stroke-width="2.8"/>
-          <circle cx="18" cy="26" r="1.2" fill="#f5a623" opacity="0.25"/>
-          <circle cx="84" cy="28" r="1" fill="#f5a623" opacity="0.18"/>
-          <circle cx="86" cy="55" r="0.8" fill="#f5a623" opacity="0.12"/>
-        </svg>
-        <text style="font-size: 34rpx; font-weight: 700; color: #000; letter-spacing: -0.6rpx;"><text style="color:#f5a623">觅</text>途家</text>
-      </view>
-      <view class="header-right"></view>
-    </view>
+    <FHHeader fallback-url="/pages/tabbar/home/index" />
 
     <scroll-view scroll-y class="content-scroll">
       <!-- No vehicle prompt -->
@@ -178,6 +158,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
+import FHHeader from "../../../components/FHHeader.vue";
 import FHTabbar from "../../../components/FHTabbar.vue";
 
 const goBack = () => {
@@ -474,9 +455,4 @@ onMounted(() => { loadVehicles(); });
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* ===== Header ===== */
-.app-header { flex-shrink: 0; height: 88rpx; background: #fff; display: flex; align-items: center; justify-content: center; border-bottom: 1rpx solid #f1f1f1; box-sizing: border-box; position: relative; }
-.header-back { position: absolute; left: 16rpx; display: flex; align-items: center; justify-content: center; width: 60rpx; height: 60rpx; }
-.header-logo { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10rpx; }
-.header-right { width: 60rpx; }
 </style>

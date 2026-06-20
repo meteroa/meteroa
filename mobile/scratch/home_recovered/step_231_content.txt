@@ -1,0 +1,29 @@
+Created At: 2026-06-20T03:13:49Z
+Completed At: 2026-06-20T03:13:49Z
+File Path: `file:///c:/Users/ltluo/OneDrive/%E5%B7%A5%E4%BD%9C/project/familyhub/mobile/src/pages/tabbar/home/index.vue`
+Total Lines: 644
+Total Bytes: 31099
+Showing lines 515 to 535
+The following code has been modified to include a line number before every line, in the format: <line_number>: <original_line>. Please note that any changes targeting the original code should remove the line number, colon, and leading space.
+515: </script>
+516: 
+517: <style scoped>
+518: .page-wrap { display: flex; flex-direction: column; height: 100vh; background: #f6f7f8; padding-bottom: 180rpx; padding-top: 88rpx; box-sizing: border-box; }
+519: 
+520: /* Header */
+521: .header { position: fixed; top: 0; left: 0; right: 0; height: 88rpx; background: #fff; display: flex; align-items: center; justify-content: center; border-bottom: 1rpx solid #e5e5e5; z-index: 999; box-sizing: border-box; }
+522: .header-logo { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10rpx; }
+523: .logo-black { font-size: 44rpx; font-weight: 800; color: #000; letter-spacing: -1rpx; }
+524: .logo-green { font-size: 44rpx; font-weight: 800; color: #1fbe6b; letter-spacing: -1rpx; }
+525: .header-right { position: absolute; right: 24rpx; display: flex; align-items: center; gap: 24rpx; }
+526: .header-action-btn { background: none; border: none; padding: 8rpx; cursor: pointer; position: relative; display: flex; align-items: center; justify-content: center; }
+527: .notif-dot { position: absolute; top: 6rpx; right: 6rpx; width: 12rpx; height: 12rpx; background: #ea5b5b; border-radius: 50%; border: 3rpx solid #fff; }
+528: 
+529: /* Family Switcher */
+530: .family-switch { background: #fff; padding: 16rpx 32rpx; display: flex; align-items: center; gap: 12rpx; font-size: 26rpx; color: #5f6368; border-bottom: 1rpx solid #e5e5e5; cursor: pointer; }
+531: .family-switch-text { font-weight: 500; }
+532: .arrow { margin-left: auto; }
+533: 
+534: .content-scroll { flex: 1; padding: 24rpx; box-sizing: border-box; }
+535: 
+The above content does NOT show the entire file contents. If you need to view any lines of the file which were not shown to complete your task, call this tool again to view those lines.

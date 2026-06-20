@@ -1,0 +1,24 @@
+Created At: 2026-06-20T03:13:43Z
+Completed At: 2026-06-20T03:13:43Z
+File Path: `file:///c:/Users/ltluo/OneDrive/%E5%B7%A5%E4%BD%9C/project/familyhub/mobile/src/pages/tabbar/home/index.vue`
+Total Lines: 644
+Total Bytes: 31099
+Showing lines 170 to 185
+The following code has been modified to include a line number before every line, in the format: <line_number>: <original_line>. Please note that any changes targeting the original code should remove the line number, colon, and leading space.
+170:       <!-- Family Prompt -->
+171:       <view v-if="!loading && !hasFamilyId" class="family-prompt">
+172:         <text class="prompt-title">还没有家庭</text>
+173:         <text class="prompt-desc">创建或加入一个家庭后，就可以开始记账啦</text>
+174:         <view class="prompt-actions">
+175:           <view class="btn-primary" @click="showCreateFamily = true">创建家庭</view>
+176:           <view class="btn-outlined" @click="showJoinFamily = true">加入家庭</view>
+177:         </view>
+178:       </view>
+179: 
+180:       <view style="height: 40rpx;"></view>
+181:     </scroll-view>
+182: 
+183:     <!-- Modals -->
+184:     <tm-modal v-model:show="showCreateFamily" title="创建家庭" :show-cancel="false" confirm-text="创建" @confirm="handleCreateFamily">
+185:       <tm-input v-model="newFamilyName" placeholder="输入家庭名称"></tm-input>
+The above content does NOT show the entire file contents. If you need to view any lines of the file which were not shown to complete your task, call this tool again to view those lines.

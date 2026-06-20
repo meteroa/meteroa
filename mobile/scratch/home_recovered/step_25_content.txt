@@ -1,0 +1,60 @@
+Created At: 2026-06-20T02:14:43Z
+Completed At: 2026-06-20T02:14:43Z
+File Path: `file:///c:/Users/ltluo/OneDrive/%E5%B7%A5%E4%BD%9C/project/familyhub/mobile/src/pages/tabbar/home/index.vue`
+Total Lines: 644
+Total Bytes: 31099
+Showing lines 1 to 644
+The following code has been modified to include a line number before every line, in the format: <line_number>: <original_line>. Please note that any changes targeting the original code should remove the line number, colon, and leading space.
+1: <template>
+2:   <view class="page-wrap">
+3:     <!-- Header -->
+4:     <view class="header">
+5:       <view class="header-logo" style="display: flex; align-items: center; gap: 10rpx; text-decoration: none;">
+6:         <svg width="26" height="26" viewBox="0 0 100 100" fill="none" class="logo-icon" style="color: #1fbe6b;">
+7:           <circle cx="50" cy="50" r="46" fill="#1a1d2e"/>
+8:           <polygon points="50,8 52,14 58,14.5 53,18.5 55,25 50,21 45,25 47,18.5 42,14.5 48,14" fill="#f5a623"/>
+9:           <path d="M 26,84 C 30,58 31,36 32,22 C 39,30 45,36 50,40" stroke="#1fbe6b" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+10:           <path d="M 74,84 C 70,58 69,36 68,22 C 61,30 55,36 50,40" stroke="#1fbe6b" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+11:           <circle cx="50" cy="57" r="12" fill="none" stroke="#f5a623" stroke-width="2.8"/>
+12:           <circle cx="18" cy="26" r="1.2" fill="#f5a623" opacity="0.25"/>
+13:           <circle cx="84" cy="28" r="1" fill="#f5a623" opacity="0.18"/>
+14:           <circle cx="86" cy="55" r="0.8" fill="#f5a623" opacity="0.12"/>
+15:         </svg>
+16:         <text style="font-size: 40rpx; font-weight: 700; color: #000; letter-spacing: -0.6rpx;"><text style="color:#f5a623">觅</text>途家</text>
+17:       </view>
+18:     </view>
+19: 
+20:     <!-- Family Switcher Strip -->
+21:     <view class="family-switch" @click="openSwitchModal" v-if="hasFamilyId">
+22:       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#5f6368
+<truncated 30688 bytes>
+content: center; }
+617: .btn-outlined { height: 72rpx; border: 2rpx solid #1fbe6b; color: #1fbe6b; font-size: 26rpx; font-weight: 600; border-radius: 16rpx; display: flex; align-items: center; justify-content: center; }
+618: 
+619: /* Modals switch family */
+620: .switch-family-row { display: flex; justify-content: space-between; align-items: center; padding: 28rpx 20rpx; border-bottom: 1rpx solid #f3f4f6; }
+621: .switch-family-row:active { background: #f9fafb; }
+622: .switch-family-name { font-size: 28rpx; color: #374151; font-weight: 500; }
+623: .switch-family-current { font-size: 22rpx; color: #1fbe6b; font-weight: 600; }
+624: 
+625: /* Animations */
+626: @keyframes fadeIn {
+627:   from { opacity: 0; transform: translateY(8px); }
+628:   to { opacity: 1; transform: translateY(0); }
+629: }
+630: 
+631: /* Recent Todos */
+632: .todo-card { background: #fff; border-radius: 24rpx; padding: 12rpx 28rpx; box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.02); animation: fadeIn 0.35s ease 0.28s both; }
+633: .home-todo-item { display: flex; align-items: center; gap: 16rpx; padding: 20rpx 0; border-bottom: 1rpx solid #e5e5e5; }
+634: .home-todo-item:last-child { border-bottom: none; }
+635: .home-todo-check { width: 36rpx; height: 36rpx; border-radius: 50%; border: 3rpx solid #d1d5db; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+636: .home-todo-check.done { background: #1fbe6b; border-color: #1fbe6b; }
+637: .home-todo-body { flex: 1; }
+638: .home-todo-title { font-size: 26rpx; font-weight: 500; color: #1f2937; }
+639: .home-todo-title.done { text-decoration: line-through; color: #9ca3af; }
+640: .home-todo-meta { font-size: 18rpx; color: #9ca3af; display: block; margin-top: 4rpx; }
+641: .home-todo-pri { font-size: 14rpx; font-weight: 600; padding: 4rpx 10rpx; border-radius: 8rpx; }
+642: .home-todo-pri.urgent { background: #fef2f2; color: #ef4444; }
+643: .home-todo-pri.high { background: #dbeafe; color: #3b82f6; }
+644: </style>
+The above content shows the entire, complete file contents of the requested file.
