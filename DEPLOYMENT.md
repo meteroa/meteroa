@@ -27,12 +27,18 @@ cd backend-node
 # 安装依赖
 pnpm install
 
+# 生成 Prisma 客户端
+pnpm prisma:generate
+
+# 运行数据库迁移
+pnpm prisma:migrate
+
 # 启动开发服务器
 pnpm dev
 
 # 服务访问地址
-# http://localhost:3000
-# 健康检查: http://localhost:3000/health
+# http://localhost:8000
+# 健康检查: http://localhost:8000/health
 ```
 
 ### 1.3 环境变量
@@ -40,13 +46,67 @@ pnpm dev
 创建 `.env` 文件（参考 `.env.example`）：
 
 ```env
-PORT=3000
+# Application
+APP_NAME=FamilyHub API
+APP_VERSION=0.1.0
+DEBUG=false
+API_PREFIX=/api
+
+# Database
 DATABASE_URL="file:./data/familyhub.db"
-JWT_SECRET=your-strong-secret-key-here
+
+# JWT
+JWT_SECRET_KEY=your-strong-secret-key-here
+JWT_ALGORITHM=HS256
 JWT_EXPIRE_DAYS=7
+
+# Server
+PORT=8000
 ```
 
-### 1.4 Uni-app 前端开发
+### 1.4 Web SPA 开发
+
+```bash
+# 进入 Web 目录
+cd web
+
+# 安装依赖
+npm install
+
+# 启动开发服务器（自动代理 /api 到 localhost:8000）
+npm run dev
+
+# 访问地址
+# http://localhost:5173
+
+# 生产构建
+npm run build
+npm run preview
+```
+
+### 1.5 统一开发（Monorepo）
+
+```bash
+# 在项目根目录安装 concurrently
+npm install
+
+# 同时启动后端 + Web 前端
+npm run dev
+
+# 仅启动后端
+npm run dev:backend
+
+# 仅启动 Web 前端
+npm run dev:web
+
+# 仅启动移动端 H5
+npm run dev:mobile
+
+# 生产构建（后端 + Web）
+npm run build
+```
+
+### 1.6 Uni-app 前端开发
 
 ```bash
 # 进入前端目录
@@ -101,8 +161,10 @@ docker-compose down
 
 ```env
 DATABASE_URL="file:./data/familyhub-test.db"
-JWT_SECRET=test-environment-secret-key
+JWT_SECRET_KEY=test-environment-secret-key
+JWT_ALGORITHM=HS256
 JWT_EXPIRE_DAYS=1
+PORT=8000
 ```
 
 ---
@@ -117,9 +179,10 @@ JWT_EXPIRE_DAYS=1
 
 2. **环境变量配置**
    ```env
-   PORT=3000
+   PORT=8000
    DATABASE_URL="file:./data/familyhub.db"
-   JWT_SECRET=your-production-secret-key-must-be-very-long-and-secure
+   JWT_SECRET_KEY=your-production-secret-key-must-be-very-long-and-secure
+   JWT_ALGORITHM=HS256
    JWT_EXPIRE_DAYS=7
    ```
 
@@ -143,7 +206,8 @@ docker-compose logs -f nginx
 ### 3.3 服务访问
 
 - API 地址: `https://your-domain/api/`
-- 健康检查: `https://your-domain/health`
+- Web 前端: `https://your-domain/`
+- 健康检查: `https://your-domain/api/health`
 
 ### 3.4 安全建议
 
@@ -227,15 +291,25 @@ docker-compose build
 ### 5.2 开发命令
 
 ```bash
+# Monorepo 统一开发（后端 + Web 前端同时启动）
+npm run dev
+
 # 后端开发
 cd backend-node
-pnpm dev          # 启动开发服务器
+pnpm dev          # 启动开发服务器 (port 8000)
 pnpm build        # 构建生产版本
 pnpm start        # 运行生产版本
 
-# 前端开发
+# Web SPA 开发
+cd web
+npm run dev       # 开发服务器 (port 5173，代理 /api → localhost:8000)
+npm run build     # 生产构建
+npm run preview   # 预览生产构建
+
+# 移动端开发
 cd mobile
 pnpm dev:h5       # H5 开发
+pnpm dev:mp-weixin # 微信小程序开发
 pnpm build:h5     # H5 构建
 ```
 
@@ -246,30 +320,28 @@ pnpm build:h5     # H5 构建
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                     客户端请求                              │
+│              Web SPA / 移动端 H5 / 小程序                   │
 └───────────────────────────┬─────────────────────────────────┘
                             │
                             ▼
 ┌─────────────────────────────────────────────────────────────┐
 │                      Nginx (反向代理)                       │
 │  - SSL 终止                                                 │
-│  - 请求路由                                                 │
+│  - 请求路由 (/api → 后端, / → Web SPA 静态文件)           │
 │  - 静态文件服务                                             │
 └───────────────────────────┬─────────────────────────────────┘
                             │
                             ▼
 ┌─────────────────────────────────────────────────────────────┐
-│                    Express 后端服务                         │
+│                    Express 后端服务 (:8000)                 │
 │  - 认证授权 (JWT)                                           │
-│  - REST API                                                 │
+│  - REST API (/api)                                          │
 │  - 业务逻辑处理                                             │
 └───────────────────────────┬─────────────────────────────────┘
                             │
                             ▼
 ┌─────────────────────────────────────────────────────────────┐
 │                   SQLite 数据库 (Prisma)                    │
-│  - 用户数据                                                 │
-│  - 家庭数据                                                 │
-│  - 记账记录                                                 │
-│  - 车辆数据                                                 │
+│  - 用户、家庭、记账、车辆、实体、资产                        │
 └─────────────────────────────────────────────────────────────┘
 ```

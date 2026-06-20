@@ -4,6 +4,7 @@ import { AuthRequest } from '../middleware/auth';
 import { authMiddleware } from '../middleware/auth';
 import { success, error } from '../utils/response';
 import { asyncHandler, AppError } from '../middleware/error';
+import { createSystemLog } from '../utils/timeline';
 
 const router = Router();
 
@@ -198,42 +199,25 @@ router.post(
       },
     });
 
+    try {
+      await createSystemLog({
+        userId: user.id,
+        familyId,
+        action: `创建了家庭资产 [${name}]`,
+        entityId: null,
+        logType: 'asset_change',
+        content: description
+      });
+    } catch (e) {
+      console.error('Failed to create timeline log for asset creation:', e);
+    }
+
     res.json(success({ id: asset.id }));
   })
 );
 
-// 更新资产
-router.put(
-  '/:id',
-  authMiddleware,
-  asyncHandler(async (req: AuthRequest, res) => {
-    const assetId = parseInt(req.params.id);
-    const { name, assetType, value, purchaseDate, location, description, pics } = req.body;
-    const user = req.user!;
-    const familyId = await requireFamilyId(user.id, user.currentFamilyId);
-
-    const existing = await prisma.familyAsset.findUnique({ where: { id: assetId } });
-    if (!existing || existing.familyId !== familyId) {
-      throw new AppError(404, 'Asset not found');
-    }
-
-    await prisma.familyAsset.update({
-      where: { id: assetId },
-      data: {
-        ...(name !== undefined && { name }),
-        ...(assetType !== undefined && { assetType }),
-        ...(value !== undefined && { value }),
-        ...(purchaseDate !== undefined && { purchaseDate }),
-        ...(location !== undefined && { location }),
-        ...(description !== undefined && { description }),
-        ...(pics !== undefined && { pics }),
-        updatedAt: new Date().toISOString(),
-      },
-    });
-
-    res.json(success({ id: assetId }));
-  })
-);
+// NOTE: PUT /:id is handled by asset-change.routes.ts (mounted at same path)
+// asset-change.routes provides the same update + automatic change tracking
 
 // 删除资产（归档）
 router.delete(

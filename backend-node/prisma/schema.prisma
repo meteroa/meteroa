@@ -91,6 +91,8 @@ model User {
   passwordHash    String
   nickname        String
   avatar          String?
+  gender          String?
+  birthday        String?
   status          Int     @default(1)
   currentFamilyId Int?
   createdAt       String  @default("CURRENT_TIMESTAMP")
@@ -107,6 +109,8 @@ model User {
   vehicleLogs       VehicleLog[]
   familyLogs        FamilyLog[]        @relation("LogCreator")
   familyAssets      FamilyAsset[]      @relation("AssetCreator")
+  dataExports       DataExport[]
+  assetChanges      AssetChange[]
 
   @@map("users")
 }
@@ -130,6 +134,7 @@ model FamilyGroup {
   budgets              Budget[]
   logs                 FamilyLog[]
   assets               FamilyAsset[]
+  dataExports          DataExport[]
 
   @@map("family_groups")
 }
@@ -446,6 +451,50 @@ model Budget {
 }
 
 // ============================================================
+// 资产变更历史
+// ============================================================
+
+model AssetChange {
+  id         Int    @id @default(autoincrement())
+  assetId    Int    // 关联 FamilyAsset
+  userId     Int    // 操作人
+  changeType String // value_change, status_change, ownership_change, location_change, note
+  oldValue   String? // JSON: 变更前的值
+  newValue   String? // JSON: 变更后的值
+  remark     String? // 备注
+  createdAt  String @default("CURRENT_TIMESTAMP")
+
+  asset FamilyAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  user  User        @relation(fields: [userId], references: [id])
+
+  @@index([assetId])
+  @@index([changeType])
+  @@map("asset_changes")
+}
+
+// ============================================================
+// 数据导出任务记录
+// ============================================================
+
+model DataExport {
+  id        Int    @id @default(autoincrement())
+  familyId  Int
+  userId    Int
+  scope     String // all, accounting, vehicle, asset, todo
+  format    String @default("json") // json, csv
+  status    String @default("pending") // pending, processing, completed, failed
+  fileUrl   String? // 生成文件路径
+  createdAt String @default("CURRENT_TIMESTAMP")
+  updatedAt String @default("CURRENT_TIMESTAMP")
+
+  family FamilyGroup @relation(fields: [familyId], references: [id])
+  user   User        @relation(fields: [userId], references: [id])
+
+  @@index([familyId])
+  @@map("data_exports")
+}
+
+// ============================================================
 // 迁移追踪
 // ============================================================
 
@@ -471,6 +520,7 @@ model FamilyLog {
   logType   String  @default("general") // milestone, event, memory, general
   pics      String? // 逗号分隔的图片路径
   entityId  Int?    // 关联实体（可选）
+  relatedIds String? // 逗号分隔的关联实体ID列表 (如 ,1,2,3,)
   createdAt String  @default("CURRENT_TIMESTAMP")
   updatedAt String  @default("CURRENT_TIMESTAMP")
 
@@ -503,8 +553,9 @@ model FamilyAsset {
   createdAt    String  @default("CURRENT_TIMESTAMP")
   updatedAt    String  @default("CURRENT_TIMESTAMP")
 
-  family FamilyGroup @relation(fields: [familyId], references: [id])
-  user   User        @relation("AssetCreator", fields: [userId], references: [id])
+  family   FamilyGroup @relation(fields: [familyId], references: [id])
+   user   User        @relation("AssetCreator", fields: [userId], references: [id])
+   changes AssetChange[]
 
   @@index([familyId])
   @@index([assetType])

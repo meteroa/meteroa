@@ -5,6 +5,7 @@ import { authMiddleware } from '../middleware/auth';
 import { success } from '../utils/response';
 import { asyncHandler, AppError } from '../middleware/error';
 import { EXPENSE_TYPE_CATEGORY_MAP } from '../scripts/seed';
+import { createSystemLog } from '../utils/timeline';
 
 const router = Router();
 
@@ -161,6 +162,21 @@ router.post(
       return { expenseId: expense.id, accountingRecordId: accountingRecord.id };
     });
 
+    try {
+      const expenseLabel = EXPENSE_TYPE_CATEGORY_MAP[expenseType] || expenseType;
+      const actionText = `创建了费用记录 [${title} (类型: ${expenseLabel}, 金额: ${amount}元)]`;
+      await createSystemLog({
+        userId: user.id,
+        familyId,
+        action: actionText,
+        entityId,
+        logType: 'expense',
+        content: description
+      });
+    } catch (e) {
+      console.error('Failed to create timeline log for vehicle expense creation:', e);
+    }
+
     res.json(success(result));
   })
 );
@@ -210,6 +226,7 @@ router.get(
         size,
         items: expenses.map((e) => ({
           id: e.id,
+          userId: e.user.id,
           expenseType: e.expenseType,
           expenseDate: e.expenseDate,
           amount: e.amount,

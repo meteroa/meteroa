@@ -36,6 +36,66 @@ router.get(
     const familyId = await requireFamilyId(user.id, user.currentFamilyId);
     const type = req.query.type as string | undefined;
 
+    // Auto-sync Family Members to Entity 'person'
+    try {
+      const members = await prisma.familyMember.findMany({
+        where: { familyId },
+        include: { user: true },
+      });
+
+      const existingPersons = await prisma.entity.findMany({
+        where: { familyId, type: 'person', status: 1 },
+      });
+
+      const existingUserIds = existingPersons
+        .map(p => p.ownerId)
+        .filter((id): id is number => id !== null);
+
+      for (const member of members) {
+        if (!existingUserIds.includes(member.userId)) {
+          const roleName = member.role === 1 ? '家长' : '成员';
+          await prisma.entity.create({
+            data: {
+              familyId,
+              type: 'person',
+              name: member.user.nickname || `成员_${member.userId}`,
+              ownerId: member.userId,
+              meta: JSON.stringify({
+                birthday: member.user.birthday || '',
+                role: roleName,
+                phone: member.user.phone || '',
+                sysPermission: '读写',
+                bloodType: 'O',
+                allergyHistory: '无',
+                emergencyContact: '',
+              }),
+            },
+          });
+        } else {
+          const match = existingPersons.find(p => p.ownerId === member.userId);
+          if (match && match.name !== member.user.nickname && member.user.nickname) {
+            await prisma.entity.update({
+              where: { id: match.id },
+              data: { name: member.user.nickname },
+            });
+          }
+        }
+      }
+
+      // Cleanup archived members
+      const memberUserIds = members.map(m => m.userId);
+      for (const p of existingPersons) {
+        if (p.ownerId && !memberUserIds.includes(p.ownerId)) {
+          await prisma.entity.update({
+            where: { id: p.id },
+            data: { status: 0 },
+          });
+        }
+      }
+    } catch (err) {
+      console.error('Failed to sync family members to entity', err);
+    }
+
     const entities = await prisma.entity.findMany({
       where: {
         familyId,

@@ -20,6 +20,8 @@ async function requireFamilyId(userId: number, currentFamilyId: number | null): 
   return currentFamilyId;
 }
 
+const SYSTEM_LOG_TYPES = ['consumption', 'task_created', 'task_completed', 'asset_change', 'refuel', 'expense', 'vehicle_log'];
+
 // 获取日志列表
 router.get(
   '',
@@ -29,12 +31,23 @@ router.get(
     const familyId = await requireFamilyId(user.id, user.currentFamilyId);
     const logType = req.query.logType as string | undefined;
     const logDate = req.query.logDate as string | undefined;
+    const associatedEntityId = req.query.associatedEntityId ? parseInt(req.query.associatedEntityId as string) : undefined;
     const page = parseInt(req.query.page as string) || 1;
     const size = parseInt(req.query.size as string) || 20;
 
-    const where: Record<string, unknown> = { familyId };
-    if (logType) where.logType = logType;
+    const where: any = { familyId };
+    if (logType) {
+      where.logType = logType;
+    } else {
+      where.logType = { notIn: SYSTEM_LOG_TYPES };
+    }
     if (logDate) where.logDate = logDate;
+    if (associatedEntityId) {
+      where.OR = [
+        { entityId: associatedEntityId },
+        { relatedIds: { contains: `,${associatedEntityId},` } }
+      ];
+    }
 
     const total = await prisma.familyLog.count({ where });
     const logs = await prisma.familyLog.findMany({
@@ -48,21 +61,47 @@ router.get(
       },
     });
 
+    // 批量获取关联实体信息
+    const allEntityIds = new Set<number>();
+    logs.forEach((l: any) => {
+      if (l.relatedIds) {
+        l.relatedIds.split(',').forEach((idStr: string) => {
+          const parsed = parseInt(idStr);
+          if (!isNaN(parsed)) allEntityIds.add(parsed);
+        });
+      }
+    });
+
+    let entityMap = new Map<number, any>();
+    if (allEntityIds.size > 0) {
+      const entities = await prisma.entity.findMany({
+        where: { id: { in: Array.from(allEntityIds) } },
+        select: { id: true, name: true, type: true, icon: true }
+      });
+      entityMap = new Map(entities.map(e => [e.id, e]));
+    }
+
     res.json(success({
       total,
       page,
       size,
-      items: logs.map(l => ({
-        id: l.id,
-        title: l.title,
-        content: l.content,
-        logDate: l.logDate,
-        logType: l.logType,
-        pics: l.pics,
-        entity: l.entity,
-        creator: l.user,
-        createdAt: l.createdAt,
-      })),
+      items: logs.map((l: any) => {
+        const entityIds = l.relatedIds ? l.relatedIds.split(',').map((id: string) => parseInt(id)).filter((id: number) => !isNaN(id)) : [];
+        const relatedEntities = entityIds.map((id: number) => entityMap.get(id)).filter(Boolean);
+
+        return {
+          id: l.id,
+          title: l.title,
+          content: l.content,
+          logDate: l.logDate,
+          logType: l.logType,
+          pics: l.pics,
+          entity: l.entity,
+          creator: l.user,
+          createdAt: l.createdAt,
+          relatedEntities,
+        };
+      }),
     }));
   })
 );
@@ -72,7 +111,7 @@ router.post(
   '',
   authMiddleware,
   asyncHandler(async (req: AuthRequest, res) => {
-    const { title, content, logDate, logType, pics, entityId } = req.body;
+    const { title, content, logDate, logType, pics, entityId, relatedIds } = req.body;
     const user = req.user!;
     const familyId = await requireFamilyId(user.id, user.currentFamilyId);
 
@@ -92,7 +131,14 @@ router.post(
       }
     }
 
-    const log = await prisma.familyLog.create({
+    let relatedIdsStr: string | null = null;
+    if (Array.isArray(relatedIds)) {
+      relatedIdsStr = relatedIds.length > 0 ? `,${relatedIds.join(',')},` : null;
+    } else if (typeof relatedIds === 'string' && relatedIds.trim().length > 0) {
+      relatedIdsStr = `,${relatedIds.split(',').filter(Boolean).join(',')},`;
+    }
+
+    const log = await (prisma.familyLog as any).create({
       data: {
         familyId,
         userId: user.id,
@@ -102,6 +148,7 @@ router.post(
         logType: logType || 'general',
         pics: pics || null,
         entityId: entityId ?? null,
+        relatedIds: relatedIdsStr,
       },
     });
 
@@ -115,7 +162,7 @@ router.put(
   authMiddleware,
   asyncHandler(async (req: AuthRequest, res) => {
     const logId = parseInt(req.params.id);
-    const { title, content, logDate, logType, pics, entityId } = req.body;
+    const { title, content, logDate, logType, pics, entityId, relatedIds } = req.body;
     const user = req.user!;
     const familyId = await requireFamilyId(user.id, user.currentFamilyId);
 
@@ -124,7 +171,18 @@ router.put(
       throw new AppError(404, 'Log not found');
     }
 
-    await prisma.familyLog.update({
+    let relatedIdsStr: string | null | undefined = undefined;
+    if (relatedIds !== undefined) {
+      if (Array.isArray(relatedIds)) {
+        relatedIdsStr = relatedIds.length > 0 ? `,${relatedIds.join(',')},` : null;
+      } else if (typeof relatedIds === 'string') {
+        relatedIdsStr = relatedIds.trim().length > 0 ? `,${relatedIds.split(',').filter(Boolean).join(',')},` : null;
+      } else {
+        relatedIdsStr = null;
+      }
+    }
+
+    await (prisma.familyLog as any).update({
       where: { id: logId },
       data: {
         ...(title !== undefined && { title }),
@@ -133,6 +191,7 @@ router.put(
         ...(logType !== undefined && { logType }),
         ...(pics !== undefined && { pics }),
         ...(entityId !== undefined && { entityId }),
+        ...(relatedIdsStr !== undefined && { relatedIds: relatedIdsStr }),
         updatedAt: new Date().toISOString(),
       },
     });

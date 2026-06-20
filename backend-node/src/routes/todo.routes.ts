@@ -46,8 +46,8 @@ router.get(
         { createdAt: 'desc' },
       ],
       include: {
-        creator: { select: { nickname: true } },
-        assignee: { select: { nickname: true } },
+        creator: { select: { id: true, nickname: true } },
+        assignee: { select: { id: true, nickname: true } },
         entity: { select: { id: true, name: true, type: true } },
       }
     });
@@ -56,8 +56,7 @@ router.get(
   })
 );
 
-// 日历视图：按日期分组的待办
-router.get(
+// 鏃ュ巻瑙嗗浘锛氭寜鏃ユ湡鍒嗙粍鐨勫緟鍔?router.get(
   '/calendar',
   authMiddleware,
   asyncHandler(async (req: AuthRequest, res) => {
@@ -72,15 +71,14 @@ router.get(
       where,
       orderBy: [{ dueDate: 'asc' }, { priority: 'desc' }],
       include: {
-        creator: { select: { nickname: true } },
-        assignee: { select: { nickname: true } },
+        creator: { select: { id: true, nickname: true } },
+        assignee: { select: { id: true, nickname: true } },
       },
     });
 
-    // 按日期分组
-    const grouped: Record<string, unknown[]> = {};
+    // 鎸夋棩鏈熷垎缁?    const grouped: Record<string, unknown[]> = {};
     for (const t of todos) {
-      const date = t.dueDate || '无期限';
+      const date = t.dueDate || '鏃犳湡闄?;
       if (!grouped[date]) grouped[date] = [];
       grouped[date].push({
         id: t.id,
@@ -98,8 +96,7 @@ router.get(
   })
 );
 
-// 获取当前用户的提醒列表
-router.get(
+// 鑾峰彇褰撳墠鐢ㄦ埛鐨勬彁閱掑垪琛?router.get(
   '/reminders',
   authMiddleware,
   asyncHandler(async (req: AuthRequest, res) => {
@@ -172,16 +169,15 @@ router.post(
       },
     });
 
-    // 通知负责人
-    if (assigneeId && parseInt(assigneeId) !== user.id) {
+    // 閫氱煡璐熻矗浜?    if (assigneeId && parseInt(assigneeId) !== user.id) {
       const content = reminderTime
-        ? `${user.nickname} 给您分配了新任务: ${title}，提醒时间: ${reminderTime}`
-        : `${user.nickname} 给您分配了新任务: ${title}`;
+        ? `${user.nickname} 缁欐偍鍒嗛厤浜嗘柊浠诲姟: ${title}锛屾彁閱掓椂闂? ${reminderTime}`
+        : `${user.nickname} 缁欐偍鍒嗛厤浜嗘柊浠诲姟: ${title}`;
       await prisma.notification.create({
         data: {
           familyId,
           userId: parseInt(assigneeId),
-          title: '新待办任务',
+          title: '鏂板緟鍔炰换鍔?,
           content,
           type: 'todo',
           entityId: entityId ?? null,
@@ -193,7 +189,7 @@ router.post(
   })
 );
 
-// 设置/更新提醒
+// 璁剧疆/鏇存柊鎻愰啋
 router.post(
   '/:id/reminder',
   authMiddleware,
@@ -217,14 +213,14 @@ router.post(
       },
     });
 
-    // 如果有负责人且提醒时间在未来，发通知告知
+    // 濡傛灉鏈夎礋璐ｄ汉涓旀彁閱掓椂闂村湪鏈潵锛屽彂閫氱煡鍛婄煡
     if (reminderTime && existing.assigneeId) {
       await prisma.notification.create({
         data: {
           familyId,
           userId: existing.assigneeId,
-          title: '待办提醒已设置',
-          content: `任务 "${existing.title}" 已设置提醒，将于 ${reminderTime} 提醒您`,
+          title: '寰呭姙鎻愰啋宸茶缃?,
+          content: `浠诲姟 "${existing.title}" 宸茶缃彁閱掞紝灏嗕簬 ${reminderTime} 鎻愰啋鎮╜,
           type: 'todo_reminder',
         }
       });
@@ -246,6 +242,10 @@ router.put(
     const existing = await prisma.familyTodo.findUnique({ where: { id: todoId } });
     if (!existing || existing.familyId !== familyId) {
       throw new AppError(404, 'Todo not found');
+    }
+
+    if (existing.creatorId !== user.id && (title !== undefined || description !== undefined || assigneeId !== undefined || dueDate !== undefined || entityId !== undefined || reminderTime !== undefined || priority !== undefined)) {
+      throw new AppError(403, 'Only creator can edit this todo');
     }
 
     const completedAt = status === 1 && existing.status === 0 ? new Date().toISOString() : existing.completedAt;
@@ -283,6 +283,9 @@ router.delete(
     if (!existing || existing.familyId !== familyId) {
       throw new AppError(404, 'Todo not found');
     }
+    if (existing.creatorId !== user.id) {
+      throw new AppError(403, 'Only creator can delete this todo');
+    }
 
     await prisma.familyTodo.delete({ where: { id: todoId } });
     res.json(success(null));
@@ -290,3 +293,4 @@ router.delete(
 );
 
 export default router;
+

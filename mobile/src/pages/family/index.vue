@@ -1,254 +1,191 @@
 <template>
-  <view class="fh-page">
-    <!-- 家庭信息卡 -->
-    <view class="fh-card family-info-card">
-      <view class="family-info-row">
-        <view class="family-info-left">
-          <text class="fh-value-lg">{{ familyDetail.name || '未选择' }}</text>
-          <view v-if="familyDetail.inviteCode" class="invite-row">
-            <text class="fh-label">邀请码：</text>
-            <text class="invite-code">{{ familyDetail.inviteCode }}</text>
+  <view class="page-wrap">
+    <view class="app-header">
+      <view class="header-back" @click="goBack" aria-label="返回">
+        <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 18 9 12 15 6"/>
+        </svg>
+      </view>
+      <view class="header-logo">
+        <svg width="26" height="26" viewBox="0 0 100 100" fill="none" class="logo-icon" style="color: #1fbe6b;">
+          <circle cx="50" cy="50" r="46" fill="#1a1d2e"/>
+          <polygon points="50,8 52,14 58,14.5 53,18.5 55,25 50,21 45,25 47,18.5 42,14.5 48,14" fill="#f5a623"/>
+          <path d="M 26,84 C 30,58 31,36 32,22 C 39,30 45,36 50,40" stroke="#1fbe6b" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M 74,84 C 70,58 69,36 68,22 C 61,30 55,36 50,40" stroke="#1fbe6b" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="50" cy="57" r="12" fill="none" stroke="#f5a623" stroke-width="2.8"/>
+          <circle cx="18" cy="26" r="1.2" fill="#f5a623" opacity="0.25"/>
+          <circle cx="84" cy="28" r="1" fill="#f5a623" opacity="0.18"/>
+          <circle cx="86" cy="55" r="0.8" fill="#f5a623" opacity="0.12"/>
+        </svg>
+        <text style="font-size: 34rpx; font-weight: 700; color: #000; letter-spacing: -0.6rpx;"><text style="color:#f5a623">觅</text>途家</text>
+      </view>
+      <view class="header-right"></view>
+    </view>
+
+    <!-- Family Banner -->
+    <view class="family-banner">
+      <view class="family-avatar">👨‍👩‍👧‍👦</view>
+      <view class="family-info">
+        <view style="display: flex; align-items: center; gap: 12rpx;">
+          <view class="name">{{ familyDetail.name || '我的家庭' }}</view>
+          <view v-if="isOwner" class="edit-name-btn" @click="openEditFamilyName" aria-label="编辑家庭名称">
+            <tm-icon name="edit-line" size="18" color="#1fbe6b"></tm-icon>
+            <text style="font-size: 22rpx; color: #1fbe6b; font-weight: 500; margin-left: 4rpx;">改名</text>
           </view>
         </view>
-        <view class="family-info-actions">
-          <view class="fh-button fh-button--secondary fh-button--sm" @click="showSwitchFamily = true">切换</view>
-          <view class="fh-button fh-button--primary fh-button--sm" @click="handleRefreshInvite">刷新</view>
+        <view class="meta" style="margin-top: 8rpx; display: flex; flex-direction: column; gap: 8rpx; align-items: flex-start;">
+          <view style="display: flex; align-items: center; gap: 12rpx;">
+            <text>邀请码: {{ familyDetail.inviteCode || '----' }}</text>
+            <view v-if="isOwner" class="circle-action-btn" @click="handleRefreshInvite" aria-label="刷新邀请码">
+              <tm-icon name="loop-right-line" size="12" color="#1fbe6b"></tm-icon>
+            </view>
+          </view>
+          <text>{{ members.length }} 位成员</text>
         </view>
       </view>
     </view>
 
-    <!-- 子模块 Tab -->
-    <view class="fh-tabs family-tabs">
-      <view class="fh-tabs__item" :class="{ 'fh-tabs__item--active': activeTab === 0 }" @click="activeTab = 0">
-        <uni-icons type="calendar" size="18" :color="activeTab === 0 ? '#1fbe6b' : '#999'" />
-        <text>日志</text>
+    <!-- Modal to edit family name -->
+    <tm-modal v-model:show="showEditNameModal" title="修改家庭名称" :show-cancel="true" confirm-text="确认修改" @confirm="handleSaveFamilyName" height="340">
+      <view style="padding: 24rpx 0;">
+        <tm-input v-model="editNameInput" placeholder="请输入新家庭名称"></tm-input>
       </view>
-      <view class="fh-tabs__item" :class="{ 'fh-tabs__item--active': activeTab === 1 }" @click="activeTab = 1">
-        <uni-icons type="person" size="18" :color="activeTab === 1 ? '#1fbe6b' : '#999'" />
-        <text>关系</text>
-      </view>
-      <view class="fh-tabs__item" :class="{ 'fh-tabs__item--active': activeTab === 2 }" @click="activeTab = 2">
-        <uni-icons type="wallet" size="18" :color="activeTab === 2 ? '#1fbe6b' : '#999'" />
-        <text>资产</text>
-      </view>
-      <view class="fh-tabs__item" :class="{ 'fh-tabs__item--active': activeTab === 3 }" @click="activeTab = 3">
-        <uni-icons type="checkbox" size="18" :color="activeTab === 3 ? '#1fbe6b' : '#999'" />
-        <text>待办</text>
-      </view>
+    </tm-modal>
+
+    <!-- Tab Nav -->
+    <view class="tab-nav">
+      <button v-for="(tab, idx) in tabs" :key="idx" 
+        class="tab-nav-btn" 
+        :class="{ active: activeTab === idx }" 
+        @click="activeTab = idx">
+        {{ tab }}
+      </button>
     </view>
 
-    <!-- 子模块内容 -->
-    <scroll-view scroll-y class="family-content">
-      <FamilyLog v-if="activeTab === 0" :members="members" @refresh="loadFamily" />
-      <FamilyRelation v-if="activeTab === 1" :members="members" />
-      <FamilyAsset v-if="activeTab === 2" />
-      <FamilyTodo v-if="activeTab === 3" :members="members" />
+    <scroll-view scroll-y class="content-scroll">
+      <!-- Tab Content -->
+      <view class="tab-content" v-if="activeTab === 0">
+        <FamilyLog :members="members" @refresh="loadFamily" />
+      </view>
+      <view class="tab-content" v-if="activeTab === 1">
+        <FamilyRelation :members="members" />
+      </view>
+      <view class="tab-content" v-if="activeTab === 2">
+        <FamilyAsset />
+      </view>
+      <view class="tab-content" v-if="activeTab === 3">
+        <FamilyTodo :members="members" />
+      </view>
+
+      <view style="height: calc(96px + env(safe-area-inset-bottom) + 40rpx);"></view>
     </scroll-view>
 
-    <!-- 切换家庭弹窗 -->
-    <view v-if="showSwitchFamily" class="modal-mask" @click="showSwitchFamily = false">
-      <view class="modal-body" @click.stop>
-        <view class="fh-section-title">选择家庭</view>
-        <view
-          v-for="f in familyList"
-          :key="f.id"
-          class="family-list-item"
-          :class="{ 'family-list-item--active': f.isCurrent }"
-          @click="handleSwitch(f.id)"
-        >
-          <text>{{ f.name }}</text>
-          <text v-if="f.isCurrent" class="fh-badge fh-badge--green">当前</text>
-        </view>
-      </view>
-    </view>
+    <FHTabbar :current="1" />
   </view>
 </template>
 
-<script setup>
-import { ref, onMounted } from "vue";
-import { api } from "../../utils/api.js";
+<script setup lang="ts">
+import { ref, onMounted, computed } from "vue";
+import { api } from "../../utils/api";
 import FamilyLog from "./components/FamilyLog.vue";
 import FamilyRelation from "./components/FamilyRelation.vue";
 import FamilyAsset from "./components/FamilyAsset.vue";
 import FamilyTodo from "./components/FamilyTodo.vue";
+import FHTabbar from "../../components/FHTabbar.vue";
 
 const activeTab = ref(0);
-const familyDetail = ref({});
-const members = ref([]);
-const familyList = ref([]);
-const showSwitchFamily = ref(false);
+const tabs = ["事件", "关系", "资产", "待办"];
+const familyDetail = ref<any>({});
+const members = ref<any[]>([]);
+
+const showEditNameModal = ref(false);
+const editNameInput = ref("");
+
+const isOwner = computed(() => {
+  const userStr = uni.getStorageSync("familyhub_user");
+  if (!userStr || !familyDetail.value) return false;
+  const user = JSON.parse(userStr);
+  return familyDetail.value.ownerId === user.id;
+});
+
+function goBack() {
+  const pages = getCurrentPages();
+  if (pages.length > 1) {
+    uni.navigateBack();
+  } else {
+    uni.reLaunch({ url: "/pages/tabbar/home/index" });
+  }
+}
+
+function openEditFamilyName() {
+  editNameInput.value = familyDetail.value.name || "";
+  showEditNameModal.value = true;
+}
+
+async function handleSaveFamilyName() {
+  if (!editNameInput.value.trim()) {
+    uni.showToast({ title: "家庭名称不能为空", icon: "none" });
+    return;
+  }
+  try {
+    const res = await api.updateFamily(familyDetail.value.id, editNameInput.value.trim());
+    if (res.code === 200) {
+      uni.showToast({ title: "修改成功", icon: "success" });
+      familyDetail.value.name = editNameInput.value.trim();
+      showEditNameModal.value = false;
+    } else {
+      uni.showToast({ title: res.msg || "修改失败", icon: "none" });
+    }
+  } catch {
+    uni.showToast({ title: "操作失败", icon: "none" });
+  }
+}
 
 async function loadFamily() {
   try {
     const res = await api.getCurrentFamily();
-    if (res.code === 200 && res.data) {
-      familyDetail.value = res.data;
-      members.value = res.data.members || [];
-    }
-  } catch (e) {
-    console.error(e);
-  }
-}
-
-async function loadFamilyList() {
-  try {
-    const res = await api.getFamilies();
-    if (res.code === 200 && res.data) {
-      familyList.value = res.data;
-    }
-  } catch (e) {
-    console.error(e);
-  }
-}
-
-async function handleSwitch(familyId) {
-  try {
-    const res = await api.switchFamily(familyId);
-    if (res.code === 200) {
-      uni.showToast({ title: "已切换", icon: "success" });
-      showSwitchFamily.value = false;
-      await loadFamily();
-      await loadFamilyList();
-    }
-  } catch (e) {
-    uni.showToast({ title: "切换失败", icon: "none" });
-  }
+    if (res.code === 200 && res.data) { familyDetail.value = res.data; members.value = res.data.members || []; }
+  } catch { /* ignore */ }
 }
 
 async function handleRefreshInvite() {
   try {
     const res = await api.refreshInviteCode();
-    if (res.code === 200 && res.data) {
-      familyDetail.value.inviteCode = res.data.inviteCode;
-      uni.showToast({ title: "邀请码已刷新", icon: "success" });
-    } else {
-      uni.showToast({ title: res.msg || "刷新失败", icon: "none" });
-    }
-  } catch (e) {
-    uni.showToast({ title: "操作失败", icon: "none" });
-  }
+    if (res.code === 200 && res.data) { familyDetail.value.inviteCode = res.data.inviteCode; uni.showToast({ title: "邀请码已刷新", icon: "success" }); }
+    else { uni.showToast({ title: res.msg || "刷新失败", icon: "none" }); }
+  } catch { uni.showToast({ title: "操作失败", icon: "none" }); }
 }
 
-onMounted(() => {
-  loadFamily();
-  loadFamilyList();
-});
+onMounted(() => { loadFamily(); });
 </script>
 
 <style scoped>
-.family-info-card {
-  padding: 24rpx 32rpx;
-}
+.page-wrap { display: flex; flex-direction: column; height: 100vh; background: #f6f7f8; overflow: hidden; box-sizing: border-box; }
+.circle-action-btn { width: 44rpx; height: 44rpx; border-radius: 50%; background: #eefcf3; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.2s; }
+.circle-action-btn:active { background: #dcfce7; }
+.edit-name-btn { display: flex; align-items: center; padding: 8rpx 16rpx; border-radius: 20rpx; background: #eefcf3; cursor: pointer; transition: background 0.2s; }
+.edit-name-btn:active { background: #dcfce7; }
 
-.family-info-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
+.family-banner { background: #ffffff; padding: 24rpx 32rpx 32rpx; display: flex; align-items: center; gap: 24rpx; border-bottom: 1rpx solid #e5e5e5; flex-shrink: 0; }
+.family-avatar { width: 96rpx; height: 96rpx; border-radius: 28rpx; background: #1fbe6b; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 48rpx; }
+.family-info { flex: 1; }
+.family-info .name { font-size: 34rpx; font-weight: 600; color: #000000; }
+.family-info .meta { font-size: 26rpx; color: #8f9499; margin-top: 4rpx; display: flex; gap: 24rpx; }
+.family-info .btn { padding: 12rpx 32rpx; border-radius: 40rpx; border: 2rpx solid #1fbe6b; color: #1fbe6b; background: none; font-size: 26rpx; cursor: pointer; font-weight: 500; outline: none; line-height: 1; }
+.family-info .btn:active { background: rgba(31, 190, 107, 0.05); }
 
-.family-info-left {
-  flex: 1;
-}
+.tab-nav { display: flex; background: #ffffff; border-bottom: 1rpx solid #e5e5e5; position: sticky; top: 0; z-index: 5; flex-shrink: 0; }
+.tab-nav-btn { flex: 1; padding: 24rpx 0; border: none; background: none; font-size: 28rpx; font-weight: 500; color: #8f9499; text-align: center; position: relative; transition: color .15s; outline: none; }
+.tab-nav-btn::after { content: ''; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 40rpx; height: 6rpx; background: #1fbe6b; border-radius: 4rpx; opacity: 0; transition: opacity .2s; }
+.tab-nav-btn.active { color: #000000; font-weight: 600; }
+.tab-nav-btn.active::after { opacity: 1; }
 
-.family-info-actions {
-  display: flex;
-  gap: 12rpx;
-}
+.content-scroll { flex: 1; overflow-x: hidden; }
+.tab-content { padding: 32rpx 24rpx 0; box-sizing: border-box; }
 
-.fh-button--sm {
-  font-size: 24rpx;
-  padding: 8rpx 20rpx;
-}
-
-.invite-row {
-  display: flex;
-  align-items: center;
-  gap: 8rpx;
-  margin-top: 8rpx;
-}
-
-.invite-code {
-  font-size: 28rpx;
-  font-weight: 700;
-  color: var(--fh-green);
-  letter-spacing: 4rpx;
-}
-
-.family-tabs {
-  display: flex;
-  justify-content: space-around;
-  padding: 0 16rpx;
-  height: 88rpx;
-  background: #fff;
-  border-bottom: 1rpx solid #eee;
-}
-
-.family-tabs .fh-tabs__item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4rpx;
-  font-size: 22rpx;
-  color: #999;
-  padding: 8rpx 16rpx;
-  position: relative;
-}
-
-.family-tabs .fh-tabs__item--active {
-  color: var(--fh-green);
-}
-
-.family-tabs .fh-tabs__item--active::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 32rpx;
-  height: 4rpx;
-  background: var(--fh-green);
-  border-radius: 2rpx;
-}
-
-.family-content {
-  flex: 1;
-  padding: 20rpx;
-  box-sizing: border-box;
-}
-
-.modal-mask {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.4);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 999;
-}
-
-.modal-body {
-  width: 80%;
-  background: #ffffff;
-  border-radius: 24rpx;
-  padding: 40rpx;
-  box-shadow: var(--fh-shadow);
-}
-
-.family-list-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 24rpx 20rpx;
-  border-radius: 16rpx;
-  margin-bottom: 12rpx;
-  background: var(--fh-bg-soft);
-}
-
-.family-list-item--active {
-  background: var(--fh-green-soft);
-}
+/* ===== Header ===== */
+.app-header { flex-shrink: 0; height: 88rpx; background: #fff; display: flex; align-items: center; justify-content: center; border-bottom: 1rpx solid #f1f1f1; box-sizing: border-box; position: relative; }
+.header-back { position: absolute; left: 16rpx; display: flex; align-items: center; justify-content: center; width: 60rpx; height: 60rpx; }
+.header-logo { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10rpx; }
+.header-right { width: 60rpx; }
 </style>

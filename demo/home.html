@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>觅途家 — 首页</title>
+<style>
+/* ─── Design Tokens ────────────────────────────────────────── */
+:root {
+  --accent: #1fbe6b;
+  --accent-hover: color-mix(in oklab, #1fbe6b, black 8%);
+  --bg: #f6f7f8;
+  --surface: #ffffff;
+  --fg: #000000;
+  --muted: #5f6368;
+  --meta: #8f9499;
+  --danger: #ea5b5b;
+  --warn: #f5b942;
+  --info: #4c8df6;
+  --border: #e5e5e5;
+  --font: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --safe-bottom: 34px;
+  --tab-height: 64px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; font-family: var(--font); background: var(--bg); color: var(--fg); -webkit-font-smoothing: antialiased; }
+body { display: flex; flex-direction: column; max-width: 390px; margin: 0 auto; position: relative; overflow: hidden; }
+
+/* ─── Status Bar ───────────────────────────────────────────── */
+.status-bar { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px 8px; background: var(--surface); font-size: 12px; font-weight: 600; }
+.status-bar .time { font-size: 15px; font-weight: 700; letter-spacing: .02em; }
+.status-bar .icons { display: flex; gap: 6px; align-items: center; }
+.status-bar .icons svg { display: block; }
+
+/* ─── Header ───────────────────────────────────────────────── */
+.app-header { display: flex; justify-content: space-between; align-items: center; padding: 8px 16px 4px; background: var(--surface); }
+.app-header .title { font-size: 22px; font-weight: 700; letter-spacing: -.5px; }
+.app-header .title span { color: var(--accent); }
+.app-header .logo { display: flex; align-items: center; gap: 5px; text-decoration: none; color: var(--fg); }
+.app-header .logo-icon { color: var(--accent); }
+.app-header .logo-text { font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+.app-header .actions { display: flex; gap: 16px; align-items: center; }
+.app-header .actions button { background: none; border: none; padding: 4px; cursor: pointer; position: relative; }
+.notif-dot { position: absolute; top: 2px; right: 2px; width: 8px; height: 8px; background: var(--danger); border-radius: 50%; border: 1.5px solid var(--surface); }
+
+/* ─── Content ──────────────────────────────────────────────── */
+.content { flex: 1; overflow-y: auto; padding: 12px 16px 100px; -webkit-overflow-scrolling: touch; }
+.content::-webkit-scrollbar { display: none; }
+
+/* ─── Family Switcher ──────────────────────────────────────── */
+.family-switch { background: var(--surface); padding: 8px 16px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--border); cursor: pointer; }
+.family-switch .arrow { margin-left: auto; color: var(--meta); }
+
+/* ─── Hero Card ────────────────────────────────────────────── */
+.hero-card { background: linear-gradient(135deg, #1fbe6b 0%, #16a75a 100%); border-radius: 16px; padding: 20px; color: #fff; margin-top: 12px; position: relative; overflow: hidden; }
+.hero-card::before { content: ''; position: absolute; top: -40%; right: -20%; width: 200px; height: 200px; background: rgba(255,255,255,.06); border-radius: 50%; }
+.hero-card::after { content: ''; position: absolute; bottom: -30%; right: -10%; width: 140px; height: 140px; background: rgba(255,255,255,.04); border-radius: 50%; }
+.hero-card .month { font-size: 13px; font-weight: 500; opacity: .85; margin-bottom: 2px; }
+.hero-card .balance { font-size: 32px; font-weight: 700; letter-spacing: -1px; }
+.hero-card .balance small { font-size: 16px; font-weight: 400; opacity: .7; }
+.hero-row { display: flex; gap: 24px; margin-top: 12px; }
+.hero-row .item { flex: 1; }
+.hero-row .item .label { font-size: 12px; opacity: .7; }
+.hero-row .item .amount { font-size: 18px; font-weight: 600; margin-top: 2px; }
+.hero-row .item .amount.income { color: rgba(255,255,255,.95); }
+.hero-row .item .amount.expense { color: rgba(255,200,200,.85); }
+
+/* Mini Ring */
+.mini-ring { position: absolute; top: 16px; right: 16px; width: 56px; height: 56px; }
+
+/* ─── Quick Actions ────────────────────────────────────────── */
+.quick-actions { display: flex; gap: 12px; margin-top: 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+.quick-actions::-webkit-scrollbar { display: none; }
+.quick-action { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 64px; cursor: pointer; }
+.quick-action .icon { width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 22px; color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+.quick-action .label { font-size: 11px; color: var(--muted); white-space: nowrap; }
+
+/* ─── Section Header ───────────────────────────────────────── */
+.section-header { display: flex; justify-content: space-between; align-items: center; margin: 20px 0 12px; }
+.section-header h3 { font-size: 17px; font-weight: 600; }
+.section-header a { font-size: 13px; color: var(--accent); text-decoration: none; font-weight: 500; }
+
+/* ─── Record List ──────────────────────────────────────────── */
+.record-group { margin-bottom: 16px; }
+.record-date { font-size: 13px; color: var(--meta); font-weight: 500; margin-bottom: 8px; display: flex; justify-content: space-between; }
+.record-date .total { color: var(--muted); font-weight: 400; }
+.record-item { display: flex; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); gap: 12px; }
+.record-item:last-child { border-bottom: none; }
+.record-item .cat-icon { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+.record-item .cat-icon.food { background: #fff3e0; }
+.record-item .cat-icon.transport { background: #e3f2fd; }
+.record-item .cat-icon.shop { background: #fce4ec; }
+.record-item .cat-icon.entertain { background: #e8f5e9; }
+.record-item .cat-icon.salary { background: #e8f5e9; }
+.record-item .info { flex: 1; min-width: 0; }
+.record-item .info .cat-name { font-size: 15px; font-weight: 500; }
+.record-item .info .note { font-size: 12px; color: var(--meta); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.record-item .amount { font-size: 16px; font-weight: 600; white-space: nowrap; }
+.record-item .amount.expense { color: var(--danger); }
+.record-item .amount.income { color: var(--accent); }
+
+/* ─── Activity Feed ────────────────────────────────────────── */
+.activity-item { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); align-items: flex-start; }
+.activity-item:last-child { border-bottom: none; }
+.activity-item .dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; }
+.activity-item .dot.green { background: var(--accent); }
+.activity-item .dot.blue { background: var(--info); }
+.activity-item .dot.orange { background: var(--warn); }
+.activity-item .dot.red { background: var(--danger); }
+.activity-item .body { flex: 1; }
+.activity-item .body .text { font-size: 14px; line-height: 1.4; }
+.activity-item .body .text b { font-weight: 600; }
+.activity-item .body .time { font-size: 12px; color: var(--meta); margin-top: 2px; }
+
+/* ─── Plus FAB (floating) ──────────────────────────────────── */
+.fab-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 100; }
+.fab-overlay.active { display: block; }
+.fab-menu { position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%); display: flex; gap: 24px; z-index: 101; }
+.fab-menu .item { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; }
+.fab-menu .item .circle { width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 26px; color: #fff; box-shadow: 0 4px 16px rgba(0,0,0,.2); }
+.fab-menu .item .circle.green { background: var(--accent); }
+.fab-menu .item .circle.blue { background: var(--info); }
+.fab-menu .item .circle.orange { background: var(--warn); }
+.fab-menu .item .label { font-size: 12px; color: #fff; font-weight: 500; text-shadow: 0 1px 4px rgba(0,0,0,.3); }
+
+/* ─── Tab Bar ──────────────────────────────────────────────── */
+.tab-bar { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 390px; max-width: 100%; background: var(--surface); border-top: 1px solid var(--border); display: flex; align-items: flex-start; padding: 6px 0 var(--safe-bottom); z-index: 50; }
+.tab-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; padding: 4px 0; border: none; background: none; font-family: var(--font); position: relative; }
+.tab-item .tab-icon { font-size: 22px; line-height: 1; }
+.tab-item .tab-label { font-size: 10px; color: var(--meta); font-weight: 500; }
+.tab-item.active .tab-label { color: var(--accent); }
+.tab-item.active .tab-icon { color: var(--accent); }
+/* Plus button */
+.tab-plus { position: relative; top: -16px; width: 52px; height: 52px; border-radius: 50%; background: var(--accent); border: 3px solid var(--surface); display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 2px 12px rgba(31,190,107,.35); color: #fff; font-size: 28px; font-weight: 300; flex: 0 0 52px; margin: 0 4px; z-index: 2; transition: transform .15s ease; }
+.tab-plus:active { transform: scale(.92); }
+
+/* ─── Animations ───────────────────────────────────────────── */
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.hero-card { animation: fadeIn .35s ease; }
+.quick-actions { animation: fadeIn .35s ease .08s both; }
+.record-group { animation: fadeIn .35s ease .15s both; }
+.activity-feed { animation: fadeIn .35s ease .22s both; }
+</style>
+</head>
+<body>
+
+<!-- Status Bar -->
+<div class="status-bar">
+  <span class="time">9:41</span>
+  <div class="icons">
+    <svg width="17" height="12" viewBox="0 0 17 12"><rect x="0.5" y="1.5" width="14" height="9" rx="2" fill="none" stroke="#222" stroke-width="1.2"/><rect x="15" y="4" width="1.5" height="4" rx="0.75" fill="#222"/><rect x="2.5" y="3.5" width="10" height="5" rx="1" fill="#222"/></svg>
+    <svg width="24" height="12" viewBox="0 0 24 12"><rect x="0" y="0.5" width="22" height="11" rx="5.5" fill="none" stroke="#222" stroke-width="1"/><rect x="2" y="3" width="14" height="6" rx="3" fill="#1fbe6b"/><rect x="17.5" y="2.5" width="3.5" height="7" rx="1.75" fill="#eee"/></svg>
+  </div>
+</div>
+
+<!-- Header -->
+<div class="app-header">
+  <a class="logo" href="#">
+    <svg width="26" height="26" viewBox="0 0 100 100" fill="none" class="logo-icon">
+      <circle cx="50" cy="50" r="46" fill="#1a1d2e"/>
+      <polygon points="50,8 52,14 58,14.5 53,18.5 55,25 50,21 45,25 47,18.5 42,14.5 48,14" fill="#f5a623"/>
+      <path d="M 26,84 C 30,58 31,36 32,22 C 39,30 45,36 50,40" stroke="#1fbe6b" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M 74,84 C 70,58 69,36 68,22 C 61,30 55,36 50,40" stroke="#1fbe6b" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="50" cy="57" r="12" fill="none" stroke="#f5a623" stroke-width="2.8"/>
+      <circle cx="18" cy="26" r="1.2" fill="#f5a623" opacity="0.25"/>
+      <circle cx="84" cy="28" r="1" fill="#f5a623" opacity="0.18"/>
+      <circle cx="86" cy="55" r="0.8" fill="#f5a623" opacity="0.12"/>
+    </svg>
+    <span class="logo-text"><span style="color:#f5a623">觅</span>途家</span>
+  </a>
+  <div class="actions">
+    <button onclick="alert('搜索')" aria-label="搜索">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#222" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16.5 16.5 5 5"/></svg>
+    </button>
+    <button onclick="alert('通知')" aria-label="通知">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#222" stroke-width="2" stroke-linecap="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      <span class="notif-dot"></span>
+    </button>
+  </div>
+</div>
+
+<!-- Family Switcher -->
+<div class="family-switch" onclick="alert('切换家庭')">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+  幸福之家 · 3 位成员
+  <svg class="arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--meta)" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+</div>
+
+<!-- Content -->
+<div class="content">
+
+  <!-- Hero Card -->
+  <div class="hero-card">
+    <div class="month">2026 年 6 月</div>
+    <div class="balance">¥12,580 <small>结余</small></div>
+    <div class="hero-row">
+      <div class="item">
+        <div class="label">收入</div>
+        <div class="amount income">¥18,200</div>
+      </div>
+      <div class="item">
+        <div class="label">支出</div>
+        <div class="amount expense">¥5,620</div>
+      </div>
+    </div>
+    <!-- Mini ring chart -->
+    <svg class="mini-ring" viewBox="0 0 56 56">
+      <circle cx="28" cy="28" r="23" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="5"/>
+      <circle cx="28" cy="28" r="23" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="5" stroke-dasharray="72.3 72.3" stroke-dashoffset="0" stroke-linecap="round" transform="rotate(-90 28 28)"/>
+    </svg>
+  </div>
+
+  <!-- Quick Actions -->
+  <div class="quick-actions">
+    <div class="quick-action" onclick="alert('记账')">
+      <div class="icon" style="background:var(--accent)">💰</div>
+      <span class="label">记账</span>
+    </div>
+    <div class="quick-action" onclick="alert('加油')">
+      <div class="icon" style="background:var(--info)">⛽</div>
+      <span class="label">加油</span>
+    </div>
+    <div class="quick-action" onclick="alert('待办')">
+      <div class="icon" style="background:var(--warn)">📋</div>
+      <span class="label">待办</span>
+    </div>
+    <div class="quick-action" onclick="alert('资产')">
+      <div class="icon" style="background:#8b5cf6">🏠</div>
+      <span class="label">资产</span>
+    </div>
+    <div class="quick-action" onclick="alert('日志')">
+      <div class="icon" style="background:#06b6d4">📝</div>
+      <span class="label">日志</span>
+    </div>
+    <div class="quick-action" onclick="alert('导出')">
+      <div class="icon" style="background:#ec4899">📤</div>
+      <span class="label">导出</span>
+    </div>
+  </div>
+
+  <!-- Recent Records -->
+  <div class="section-header">
+    <h3>最近记录</h3>
+    <a href="#" onclick="alert('查看全部')">查看全部</a>
+  </div>
+
+  <div class="record-group">
+    <div class="record-date">今天 <span class="total">支出 ¥312</span></div>
+    <div class="record-item">
+      <div class="cat-icon food">🍜</div>
+      <div class="info">
+        <div class="cat-name">餐饮</div>
+        <div class="note">午餐 - 楼下湘菜馆</div>
+      </div>
+      <div class="amount expense">-¥56</div>
+    </div>
+    <div class="record-item">
+      <div class="cat-icon transport">🚇</div>
+      <div class="info">
+        <div class="cat-name">交通</div>
+        <div class="note">地铁通勤</div>
+      </div>
+      <div class="amount expense">-¥6</div>
+    </div>
+    <div class="record-item">
+      <div class="cat-icon shop">🛒</div>
+      <div class="info">
+        <div class="cat-name">购物</div>
+        <div class="note">超市 — 周末食材采购</div>
+      </div>
+      <div class="amount expense">-¥250</div>
+    </div>
+  </div>
+
+  <div class="record-group">
+    <div class="record-date">昨天 <span class="total">收入 ¥12,000 · 支出 ¥180</span></div>
+    <div class="record-item">
+      <div class="cat-icon salary">💼</div>
+      <div class="info">
+        <div class="cat-name">工资收入</div>
+        <div class="note">张明 6 月工资</div>
+      </div>
+      <div class="amount income">+¥12,000</div>
+    </div>
+    <div class="record-item">
+      <div class="cat-icon entertainment">🎬</div>
+      <div class="info">
+        <div class="cat-name">娱乐</div>
+        <div class="note">电影 — 末路狂花钱</div>
+      </div>
+      <div class="amount expense">-¥98</div>
+    </div>
+    <div class="record-item">
+      <div class="cat-icon food">🍕</div>
+      <div class="info">
+        <div class="cat-name">餐饮</div>
+        <div class="note">晚餐 — 达美乐披萨</div>
+      </div>
+      <div class="amount expense">-¥82</div>
+    </div>
+  </div>
+
+  <!-- Recent Activity -->
+  <div class="section-header">
+    <h3>最近动态</h3>
+    <a href="#" onclick="alert('全部动态')">更多</a>
+  </div>
+
+  <div class="activity-feed">
+    <div class="activity-item">
+      <div class="dot green"></div>
+      <div class="body">
+        <div class="text"><b>张明</b> 添加了一笔记账 <b>¥12,000</b>（工资收入）</div>
+        <div class="time">今天 09:30</div>
+      </div>
+    </div>
+    <div class="activity-item">
+      <div class="dot blue"></div>
+      <div class="body">
+        <div class="text"><b>李婷</b> 完成了待办 <b>「缴纳物业费」</b></div>
+        <div class="time">昨天 16:20</div>
+      </div>
+    </div>
+    <div class="activity-item">
+      <div class="dot orange"></div>
+      <div class="body">
+        <div class="text"><b>张明</b> 添加了加油记录 — ¥280 · 42L</div>
+        <div class="time">昨天 12:15</div>
+      </div>
+    </div>
+    <div class="activity-item">
+      <div class="dot green"></div>
+      <div class="body">
+        <div class="text"><b>李婷</b> 创建了家庭日志 <b>「周末露营计划」</b></div>
+        <div class="time">2 天前 22:00</div>
+      </div>
+    </div>
+    <div class="activity-item">
+      <div class="dot red"></div>
+      <div class="body">
+        <div class="text"><b>系统</b> 6 月预算已使用 68%</div>
+        <div class="time">3 天前 08:00</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Overlay for Plus menu -->
+<div class="fab-overlay" id="fabOverlay" onclick="closeFab()"></div>
+<div class="fab-menu" id="fabMenu">
+  <div class="item" onclick="closeFab();alert('跳转到加油页')">
+    <div class="circle green">⛽</div>
+    <span class="label">加油</span>
+  </div>
+  <div class="item" onclick="closeFab();alert('跳转到记账页')">
+    <div class="circle blue">💰</div>
+    <span class="label">记账</span>
+  </div>
+  <div class="item" onclick="closeFab();alert('跳转到事件页')">
+    <div class="circle orange">📅</div>
+    <span class="label">事件</span>
+  </div>
+</div>
+
+<!-- Tab Bar -->
+<div class="tab-bar">
+  <div class="tab-item active" onclick="highlight(this)">
+    <span class="tab-icon">🏠</span>
+    <span class="tab-label">首页</span>
+  </div>
+  <div class="tab-item" onclick="highlight(this)">
+    <span class="tab-icon">👨‍👩‍👧‍👦</span>
+    <span class="tab-label">家庭</span>
+  </div>
+
+  <div class="tab-plus" onclick="toggleFab()">
+    <span>+</span>
+  </div>
+
+  <div class="tab-item" onclick="highlight(this)">
+    <span class="tab-icon">🚗</span>
+    <span class="tab-label">车辆</span>
+  </div>
+  <div class="tab-item" onclick="highlight(this)">
+    <span class="tab-icon">👤</span>
+    <span class="tab-label">我的</span>
+  </div>
+</div>
+
+<script>
+function highlight(el) {
+  document.querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+}
+function toggleFab() {
+  document.getElementById('fabOverlay').classList.toggle('active');
+}
+function closeFab() {
+  document.getElementById('fabOverlay').classList.remove('active');
+}
+</script>
+</body>
+</html>

@@ -121,6 +121,7 @@ router.get(
         size,
         items: logs.map((l) => ({
           id: l.id,
+          userId: l.user.id,
           logType: l.logType,
           logDate: l.logDate,
           title: l.title,

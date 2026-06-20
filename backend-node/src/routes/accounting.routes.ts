@@ -5,6 +5,7 @@ import { authMiddleware } from '../middleware/auth';
 import { success } from '../utils/response';
 import { asyncHandler, AppError } from '../middleware/error';
 import { EntityService } from '../services/entity.service';
+import { createSystemLog } from '../utils/timeline';
 
 const router = Router();
 
@@ -191,6 +192,23 @@ router.post(
       },
     });
 
+    const categoryName = category?.name || (type === 1 ? '收入' : '支出');
+    const verb = type === 1 ? '创建了记账收入' : '创建了记账支出';
+    const actionText = `${verb} [${categoryName}: ${amount}元]`;
+
+    try {
+      await createSystemLog({
+        userId: user.id,
+        familyId,
+        action: actionText,
+        entityId: entityId ?? null,
+        logType: 'consumption',
+        content: remark
+      });
+    } catch (e) {
+      console.error('Failed to create system timeline log:', e);
+    }
+
     res.json(success({ id: record.id }));
   })
 );
@@ -336,6 +354,7 @@ router.get(
           categoryId: r.categoryId,
           categoryName: r.category.name,
           createdBy: r.user.nickname,
+          userId: r.userId,
           entityId: r.entityId,
           entityName: r.entity?.name ?? null,
           entityType: r.entity?.type ?? null,

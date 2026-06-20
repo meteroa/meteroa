@@ -62,6 +62,9 @@ export const api = {
   getUserInfo() {
     return request("/user/info");
   },
+  updateUser(data) {
+    return request("/user/info", "PUT", data);
+  },
 
   // Family
   getFamilies() {
@@ -84,6 +87,15 @@ export const api = {
   },
   getFamilyMembers() {
     return request("/family/members");
+  },
+  updateFamily(familyId, name) {
+    return request(`/family/${familyId}`, "PUT", { name });
+  },
+  deleteFamily(familyId) {
+    return request(`/family/${familyId}`, "DELETE");
+  },
+  removeFamilyMember(familyId, userId) {
+    return request(`/family/${familyId}/members/${userId}`, "DELETE");
   },
 
   // Accounting - categories
@@ -132,6 +144,13 @@ export const api = {
   updateVehicle(id, data) {
     return request(`/vehicles/${id}`, "PUT", data);
   },
+  getVehicleOperations(vehicleId, params = {}) {
+    const q = Object.entries(params)
+      .filter(([, v]) => v !== undefined && v !== '')
+      .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+      .join('&');
+    return request(`/vehicles/${vehicleId}/operations${q ? '?' + q : ''}`);
+  },
 
   // Fuel
   createFuelRecord(vehicleId, data) {
@@ -145,6 +164,12 @@ export const api = {
   getFuelStats(vehicleId, year) {
     let q = year ? `?year=${year}` : "";
     return request(`/vehicles/${vehicleId}/fuel/stats${q}`);
+  },
+  updateFuelRecord(vehicleId, fuelId, data) {
+    return request(`/vehicles/${vehicleId}/fuel/${fuelId}`, "PUT", data);
+  },
+  deleteFuelRecord(vehicleId, fuelId) {
+    return request(`/vehicles/${vehicleId}/fuel/${fuelId}`, "DELETE");
   },
 
   // Vehicle Expenses
@@ -216,10 +241,11 @@ export const api = {
   },
 
   // Family Logs
-  getFamilyLogs(logType, logDate, page = 1, size = 20) {
+  getFamilyLogs(logType, logDate, page = 1, size = 20, associatedEntityId) {
     let q = `?page=${page}&size=${size}`;
     if (logType) q += `&logType=${logType}`;
     if (logDate) q += `&logDate=${logDate}`;
+    if (associatedEntityId) q += `&associatedEntityId=${associatedEntityId}`;
     return request(`/family/logs${q}`);
   },
   createFamilyLog(data) {
@@ -317,5 +343,56 @@ export const api = {
   },
   readAllNotifications() {
     return request("/notifications/read-all", "POST");
+  },
+
+  // Event Timeline
+  getEventTimeline(params = {}) {
+    const q = Object.entries(params)
+      .filter(([, v]) => v !== undefined && v !== '')
+      .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+      .join('&');
+    return request(`/events/timeline${q ? '?' + q : ''}`);
+  },
+
+  // Asset Changes
+  getAssetChanges(assetId) {
+    return request(`/family/assets/${assetId}/changes`);
+  },
+
+  // Data Export
+  exportData(format = 'json', scope = 'all', yearMonth) {
+    let q = `format=${format}&scope=${scope}`;
+    if (yearMonth) q += `&yearMonth=${yearMonth}`;
+    return request(`/data/export?${q}`);
+  },
+  exportDataCsv(scope, yearMonth) {
+    let q = `scope=${scope}`;
+    if (yearMonth) q += `&yearMonth=${yearMonth}`;
+    return request(`/data/export/csv?${q}`);
+  },
+
+  // Entity System
+  getEntities(type) {
+    const q = type ? `?type=${encodeURIComponent(type)}` : '';
+    return request(`/entities${q}`);
+  },
+  getEntityTree(type) {
+    const q = type ? `?type=${encodeURIComponent(type)}` : '';
+    return request(`/entities/tree${q}`);
+  },
+  getEntity(id) {
+    return request(`/entities/${id}`);
+  },
+  getEntitySummary(id, includeChildren = true) {
+    return request(`/entities/${id}/summary?includeChildren=${includeChildren}`);
+  },
+  createEntity(data) {
+    return request('/entities', 'POST', data);
+  },
+  updateEntity(id, data) {
+    return request(`/entities/${id}`, 'PUT', data);
+  },
+  deleteEntity(id) {
+    return request(`/entities/${id}`, 'DELETE');
   },
 };

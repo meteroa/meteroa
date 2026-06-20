@@ -15,19 +15,31 @@
     {
       "path": "pages/family/index",
       "style": {
-        "navigationBarTitleText": "家庭管理"
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/family/log-add",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/family/manage",
+      "style": {
+        "navigationStyle": "custom"
       }
     },
     {
       "path": "pages/asset/index",
       "style": {
-        "navigationBarTitleText": "资产管理"
+        "navigationStyle": "custom"
       }
     },
     {
       "path": "pages/todo/index",
       "style": {
-        "navigationBarTitleText": "家庭待办"
+        "navigationStyle": "custom"
       }
     },
     {
@@ -37,9 +49,15 @@
       }
     },
     {
+      "path": "pages/entity/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
       "path": "pages/statistics/index",
       "style": {
-        "navigationBarTitleText": "统计报表"
+        "navigationStyle": "custom"
       }
     },
     {
@@ -51,25 +69,55 @@
     {
       "path": "pages/vehicle/list",
       "style": {
-        "navigationBarTitleText": "油耗列表"
+        "navigationStyle": "custom"
       }
     },
     {
       "path": "pages/vehicle/refuel",
       "style": {
-        "navigationBarTitleText": "新增加油"
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/vehicle/refuel-add",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/vehicle/expense",
+      "style": {
+        "navigationStyle": "custom"
       }
     },
     {
       "path": "pages/vehicle/expense-add",
       "style": {
-        "navigationBarTitleText": "车辆费用录入"
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/vehicle/log",
+      "style": {
+        "navigationStyle": "custom"
       }
     },
     {
       "path": "pages/vehicle/log-add",
       "style": {
-        "navigationBarTitleText": "车辆日志录入"
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/vehicle/operations",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/settings/index",
+      "style": {
+        "navigationStyle": "custom"
       }
     },
     {
@@ -97,30 +145,6 @@
       }
     }
   ],
-  "tabBar": {
-    "color": "#7a7a7a",
-    "selectedColor": "#1fbe6b",
-    "borderStyle": "white",
-    "backgroundColor": "#ffffff",
-    "list": [
-      {
-        "pagePath": "pages/tabbar/home/index",
-        "text": "首页"
-      },
-      {
-        "pagePath": "pages/family/index",
-        "text": "家庭"
-      },
-      {
-        "pagePath": "pages/tabbar/vehicle/index",
-        "text": "车辆"
-      },
-      {
-        "pagePath": "pages/tabbar/my/index",
-        "text": "我的"
-      }
-    ]
-  },
   "globalStyle": {
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "FamilyHub",

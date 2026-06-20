@@ -25,6 +25,7 @@
 - **统一技术栈:** 前后端均使用 JavaScript/TypeScript，便于维护
 - **Prisma ORM:** 类型安全的数据库访问，自动生成客户端
 - **生态丰富:** npm 生态包丰富，开发工具链成熟
+- **Web SPA:** Vite + Vue 3 + TailwindCSS 桌面管理端，与移动端共享后端 API
 
 ---
 
@@ -133,6 +134,7 @@ classDiagram
 | 鉴权 | JWT (HS256) | 移动端简单可靠 |
 | 开发数据库 | SQLite | 零部署，方便本地快速验证 |
 | 生产数据库 | MySQL/PostgreSQL | 满足长期部署，Prisma 无缝切换 |
+| Web 管理端 | Vue 3 + TailwindCSS v4 + ECharts 6 | 桌面端响应式 SPA，Vite 5 构建 |
 | 部署 | Docker + Node.js | 容器化部署，易于运维 |
 
 ---
@@ -236,29 +238,52 @@ classDiagram
 - 按年份筛选油耗记录
 - 顶部展示年度汇总：年度油费、年度平均油耗、年度累计里程
 - 列表展示每次记录日期、对应油耗值、当时总里程
-- 油耗异常值用强调色显示，便于识别
+- **油耗异常值标记**：油耗超过 12L/100km 时红色标记"异常"
 - 点击列表项进入记录详情页，查看本次加油的完整字段
 
 #### 油耗首页与统计页
 
 - 首页展示最新油耗值
-- 展示油耗评级，按自定义分档规则输出 A/B/C/D 等级
+- ~~展示油耗评级~~（已移除，评级功能简化）
 - 展示关键统计指标：平均油耗、平均行程、平均油费、累计行程、累计油费、总计优惠
 - 支持按"全部/年度/指定车辆"维度筛选统计口径
 
 #### 趋势分析
 
-- 提供油耗变化趋势图，按时间展示每次油耗点位
-- 支持叠加城市参考高位/低位油耗区间，作为对比线
-- 支持识别异常波动区间，为后续维护提醒做基础
+- 提供油耗变化趋势图，按时间展示每次油耗点位（移动端 Canvas 折线 + Web 端 SVG 折线）
+- **异常值标记**：油耗超过 12L/100km 时红色高亮
+- ~~城市参考高位/低位油耗区间~~（已简化，仅显示时间点位）
 
-### 3.5 第 4 阶段：UI 适配与高级功能（下一步）
+### 3.5 第 4 阶段：UI 适配与高级功能（✅ 已完成）
 
-- 前端实体选择器 / 归属切换器组件
-- "按成员/按资产"筛选功能
-- 仪表盘数据按实体维度重组
-- 离线缓存支持
-- 图表优化
+- ✅ 前端实体选择器 / 归属切换器组件（EntityPicker + EntitySwitcher）
+- ✅ "按成员/按资产"筛选功能（EntitySwitcher 全局筛选 + EntityPicker 表单归属）
+- ✅ 仪表盘数据按实体维度重组（EntitySummary 费用 + 待办汇总）
+- ✅ 离线缓存支持（PWA: manifest.json + service worker 网络优先策略）
+- ✅ 图表优化（Web ECharts + 移动端 Canvas/SVG 折线）
+
+### 3.6 第 4.5 阶段：Web SPA 管理端（✅ 已完成）
+
+- **技术栈：** Vite 5 + Vue 3.5 + Pinia + Vue Router 4 + TailwindCSS v4 + ECharts 6
+- **认证体系：** Login/Register 页面，JWT 拦截器，401 自动跳转，centralized auth store
+- **响应式布局：** 桌面侧边栏 + 移动抽屉式导航，家庭切换下拉
+- **12 视图完整实现：**
+  - Dashboard（月度概览 + 快捷入口 + 近期动态）
+  - Accounting（按日期分组 + 编辑弹窗 + 分页）
+  - Statistics（ECharts 饼图 + 柱状图，月/年切换，lazy-load）
+  - Family（创建/加入/切换家庭 + 邀请码刷新）
+  - Assets（CRUD + 变更历史弹窗）
+  - Vehicles（列表 + 详情页签：信息/加油/费用）
+  - Todos（创建/切换状态/删除 + 筛选 + 优先级）
+  - Timeline（类型筛选 + 加载更多）
+  - Data（JSON/CSV 导出，按范围选择）
+  - NotFound 404
+- **基础设施：**
+  - 统一 Toast 通知组件（success/error/info + 自动消失）
+  - 路由过渡动画（fade）
+  - SEO meta 标签 + 首屏加载 spinner
+  - API 代理（dev → localhost:8000/api）
+  - Vendor chunk 分包（echarts/vue/utils）
 
 ---
 
@@ -273,8 +298,9 @@ classDiagram
 | M5 | 后端迁移至 Node.js + Express + TypeScript | ✅ 已完成 |
 | M6 | **实体系统架构重构** | ✅ 已完成 |
 | M6.5 | **三模块体系（总账/车辆/协同）** | ✅ 已完成 |
-| M7 | 数据迁移与兼容性验证 | 待执行 |
-| M8 | 前端实体系统 UI 适配 | 待开始 |
+| M6.8 | **Web SPA 管理端** | ✅ 已完成 |
+| M7 | 数据迁移与兼容性验证 | ✅ 已完成（脚本就绪，新项目无需迁移） |
+| M8 | 前端实体系统 UI 适配 | ✅ 已完成 |
 | M9 | 集成测试与部署 | 待开始 |
 
 ---
@@ -340,69 +366,38 @@ classDiagram
 ### 6.1 代码结构
 
 ```text
-backend-node/
-  src/
-    index.ts                    # 入口点
-    app.ts                      # Express 应用配置
-    config/
-      index.ts                  # 环境配置
-    middleware/
-      auth.ts                   # JWT 认证中间件
-      error.ts                  # 错误处理
-    services/
-      entity.service.ts         # 实体递归查询引擎（含关系查询）
-    utils/
-      password.ts               # PBKDF2 密码哈希
-      jwt.ts                    # 自定义 JWT 实现
-      response.ts               # API 响应格式化
-      phone.ts                  # 手机号脱敏
-    routes/
-      index.ts                  # 路由聚合
-      auth.routes.ts            # 认证路由
-      user.routes.ts            # 用户路由
-      family.routes.ts          # 家庭路由
-      accounting.routes.ts      # 记账路由（多级类目 + entityId 筛选 + 跨模块级联删除）
-      vehicle.routes.ts         # 车辆路由（基于 Entity + VehicleDetail，含新字段）
-      vehicle-expense.routes.ts # 车辆费用路由 ★ NEW（保养/保险/杂项 + 记账同步 + 报表）
-      vehicle-log.routes.ts     # 车辆日志路由 ★ NEW（里程/违章/年检/自定义）
-      budget.routes.ts          # 预算路由 ★ NEW（设定/查询/分析）
-      entity.routes.ts          # 实体路由（含关系数据）
-      relation.routes.ts        # 关系路由（实体关系 + 记录关联）
-      todo.routes.ts            # 待办路由（支持 entityId 筛选）
-      notification.routes.ts    # 通知路由
-      upload.routes.ts          # 上传路由
-    scripts/
-      seed.ts                   # 默认分类种子数据（含交通子分类）
-      migrate-to-entities.ts    # 数据迁移脚本 ★ NEW
-  prisma/
-    schema.prisma               # Prisma 数据模型（实体-关系架构）
-  package.json
-  tsconfig.json
-  Dockerfile
-  .env
-
-mobile/
-  App.vue
-  main.js
-  pages.json
-  manifest.json
-  uni.scss
-  components/
-    FHHeader.vue
-    FHMetricGrid.vue
-  pages/
-    login/index.vue
-    register/index.vue
-    family/index.vue
-    statistics/index.vue
-    vehicle/list.vue
-    vehicle/refuel.vue
-    tabbar/home/index.vue
-    tabbar/accounting/index.vue
-    tabbar/vehicle/index.vue
-    tabbar/my/index.vue
-  utils/
-    api.js
+familyhub/
+├── package.json              # Monorepo 根脚本 (dev/build/prisma)
+├── backend-node/
+│   ├── src/
+│   │   ├── index.ts          # 入口点
+│   │   ├── app.ts            # Express 应用配置
+│   │   ├── config/           # 环境配置
+│   │   ├── middleware/       # 认证 & 错误处理
+│   │   ├── routes/           # API 路由模块 (20 routes)
+│   │   ├── services/         # 业务逻辑
+│   │   └── utils/            # 密码、JWT、响应工具
+│   ├── prisma/
+│   │   └── schema.prisma     # 数据库模型
+│   └── package.json
+├── mobile/
+│   ├── src/
+│   │   ├── pages/            # 20+ 页面
+│   │   ├── components/       # 可复用组件
+│   │   ├── utils/api.js      # 统一 API 客户端
+│   │   └── config/           # 应用配置
+│   └── package.json
+└── web/
+    ├── src/
+    │   ├── api/               # Axios 客户端 + 类型化 API 模块
+    │   ├── stores/            # Pinia (auth, family)
+    │   ├── router/            # Vue Router + 认证守卫
+    │   ├── layouts/           # 响应式侧边栏 + 家庭切换
+    │   ├── views/             # 12 视图
+    │   ├── composables/       # Toast 通知
+    │   └── components/        # AppToast 全局组件
+    ├── public/favicon.svg     # 绿色 "F" 图标
+    └── package.json
 ```
 
 ### 6.2 已实现接口
@@ -576,6 +571,33 @@ npm run dev:app-android
 
 # 构建 Android
 npm run build:app-android
+```
+
+### Web 管理端 (web)
+
+```bash
+# 安装依赖
+npm install
+
+# 开发模式（自动代理 /api → localhost:8000）
+npm run dev
+
+# 生产构建
+npm run build
+
+# 预览构建结果
+npm run preview
+```
+
+### Monorepo 统一命令
+
+```bash
+# 在项目根目录
+npm run dev           # 同时启动后端 + Web 前端
+npm run dev:backend   # 仅后端
+npm run dev:web       # 仅 Web
+npm run dev:mobile    # 仅移动端 H5
+npm run build         # 后端 + Web 生产构建
 ```
 
 ---

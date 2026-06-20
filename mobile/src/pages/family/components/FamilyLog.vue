@@ -1,75 +1,139 @@
 <template>
-  <view class="log-module">
-    <!-- 筛选栏 -->
-    <view class="filter-bar">
-      <view class="filter-item" :class="{ active: currentType === '' }" @click="currentType = ''">全部</view>
-      <view class="filter-item" :class="{ active: currentType === 'milestone' }" @click="currentType = 'milestone'">里程碑</view>
-      <view class="filter-item" :class="{ active: currentType === 'event' }" @click="currentType = 'event'">事件</view>
-      <view class="filter-item" :class="{ active: currentType === 'memory' }" @click="currentType = 'memory'">回忆</view>
-    </view>
+  <view style="position: relative;">
+    <!-- Filters Row -->
+    <view class="filter-row">
+      <!-- Type Filter Dropdown -->
+      <view class="dropdown-container">
+        <view class="dropdown-trigger" @click="toggleTypeDropdown">
+          <text class="dropdown-label">类型：</text>
+          <text class="dropdown-value">{{ selectedTypeLabel }}</text>
+          <tm-icon :name="showTypeDropdown ? 'arrow-up-s-line' : 'arrow-down-s-line'" size="14" color="#5f6368"></tm-icon>
+        </view>
+        <view class="dropdown-menu" v-if="showTypeDropdown">
+          <view 
+            v-for="opt in typeOptions" 
+            :key="opt.value" 
+            class="dropdown-item" 
+            :class="{ active: selectedType === opt.value }"
+            @click="selectType(opt.value)">
+            {{ opt.label }}
+          </view>
+        </view>
+      </view>
 
-    <!-- 时间线列表 -->
-    <view v-for="log in logs" :key="log.id" class="log-card" @longpress="handleDelete(log.id)">
-      <view class="log-date-badge">{{ log.logDate }}</view>
-      <view class="log-type-tag" :class="'log-type--' + log.logType">{{ typeLabels[log.logType] || log.logType }}</view>
-      <view class="log-title">{{ log.title }}</view>
-      <view class="log-content" v-if="log.content">{{ log.content }}</view>
-      <view class="log-footer">
-        <text class="log-creator">{{ log.creator?.nickname }}</text>
-        <text class="log-entity" v-if="log.entity">{{ log.entity.name }}</text>
+      <!-- Association Filter Dropdown (Multi-select) -->
+      <view class="dropdown-container">
+        <view class="dropdown-trigger" @click="toggleAssocDropdown">
+          <text class="dropdown-label">关联：</text>
+          <text class="dropdown-value">{{ selectedAssocLabel }}</text>
+          <tm-icon :name="showAssocDropdown ? 'arrow-up-s-line' : 'arrow-down-s-line'" size="14" color="#5f6368"></tm-icon>
+        </view>
+        <view class="dropdown-menu wide" v-if="showAssocDropdown">
+          <!-- All Option -->
+          <view class="dropdown-item checkbox-item" @click="toggleSelectAllEntities" :class="{ active: selectedEntityIds.length === 0 }">
+            <view class="custom-check" :class="{ checked: selectedEntityIds.length === 0 }"></view>
+            <text>全部展示</text>
+          </view>
+          <!-- Active entities -->
+          <view 
+            v-for="ent in entities" 
+            :key="ent.id" 
+            class="dropdown-item checkbox-item"
+            :class="{ active: selectedEntityIds.includes(ent.id) }"
+            @click.stop="toggleSelectEntity(ent.id)">
+            <view class="custom-check" :class="{ checked: selectedEntityIds.includes(ent.id) }"></view>
+            <text>{{ typeIcons[ent.type] || '📋' }} {{ ent.name }}</text>
+          </view>
+          <!-- Actions footer -->
+          <view class="dropdown-actions">
+            <button class="dropdown-btn-clear" @click.stop="clearAssocFilters">重置</button>
+            <button class="dropdown-btn-ok" @click.stop="showAssocDropdown = false">确定</button>
+          </view>
+        </view>
       </view>
     </view>
 
-    <view v-if="logs.length === 0" class="empty-state">
-      <text>暂无家庭日志</text>
-    </view>
+    <!-- Dropdown click mask to close dropdowns when clicking outside -->
+    <view class="dropdown-mask" v-if="showTypeDropdown || showAssocDropdown" @click="closeDropdowns"></view>
 
-    <!-- 添加按钮 -->
-    <view class="fab" @click="openAddDialog">
-      <uni-icons type="plusempty" size="24" color="#fff" />
-    </view>
-
-    <!-- 添加/编辑弹窗 -->
-    <uni-popup ref="popup" type="bottom" background-color="#fff">
-      <view class="popup-content">
-        <view class="popup-header">
-          <text class="popup-title">记录家庭日志</text>
-          <uni-icons type="closeempty" size="24" @click="closeDialog" />
-        </view>
-
-        <view class="form-item">
-          <text class="label">标题</text>
-          <input class="input" v-model="form.title" placeholder="发生了什么？" />
-        </view>
-
-        <view class="form-item">
-          <text class="label">详细内容</text>
-          <textarea class="textarea" v-model="form.content" placeholder="补充描述（可选）" />
-        </view>
-
-        <view class="form-item">
-          <text class="label">日期</text>
-          <picker mode="date" @change="onDateChange">
-            <view class="uni-input">{{ form.logDate || '请选择日期' }}</view>
-          </picker>
-        </view>
-
-        <view class="form-item">
-          <text class="label">类型</text>
-          <picker @change="onTypeChange" :value="typeIndex" :range="typeOptions" range-key="label">
-            <view class="uni-input">{{ typeOptions[typeIndex]?.label }}</view>
-          </picker>
-        </view>
-
-        <button class="submit-btn" @click="submitForm">保存</button>
+    <!-- Unified Events List -->
+    <view class="events-list">
+      <view v-if="filteredEvents.length === 0" style="text-align: center; padding: 120rpx 0;">
+        <tm-text label="没有找到符合筛选条件的事件" font-size="28" color="#8f9499"></tm-text>
       </view>
-    </uni-popup>
+
+      <view 
+        v-for="event in filteredEvents" 
+        :key="event.id" 
+        class="event-card"
+        :class="{ 'system-card': event.category === 'system' }"
+        @longpress="handleLongPress(event)">
+        
+        <!-- Manual Note Card -->
+        <view v-if="event.category === 'manual'">
+          <view class="card-header">
+            <text :class="['type-badge', event.type]">{{ typeLabels[event.type] || event.type }}</text>
+            <text class="category-lbl manual">✏️ 生活记事</text>
+          </view>
+          
+          <view class="event-title">{{ event.title }}</view>
+          <view v-if="event.content" class="event-content">{{ event.content }}</view>
+          
+          <!-- Associated Entities tags -->
+          <view v-if="event.relatedEntities && event.relatedEntities.length > 0" class="event-associates">
+            <text class="assoc-lbl">关联档案：</text>
+            <view class="assoc-tags">
+              <view v-for="ent in event.relatedEntities" :key="ent.id" class="assoc-tag">
+                {{ typeIcons[ent.type] || '📋' }} {{ ent.name }}
+              </view>
+            </view>
+          </view>
+
+          <view class="card-footer">
+            <text>👤 {{ event.creator?.nickname || '未知' }} · {{ event.date }}</text>
+            <text class="longpress-hint">长按可删除</text>
+          </view>
+        </view>
+
+        <!-- System Activity Card -->
+        <view v-else-if="event.category === 'system'" class="system-inner">
+          <view class="card-header">
+            <text class="type-badge system">{{ systemTypeLabels[event.type] || '动态' }}</text>
+            <text class="category-lbl system">🤖 家庭动态</text>
+          </view>
+
+          <view class="system-body">
+            <text class="system-icon">{{ systemIcons[event.type] || '📋' }}</text>
+            <view class="system-main">
+              <view class="event-title system">{{ event.title }}</view>
+              <view v-if="event.content" class="event-content system">{{ event.content }}</view>
+            </view>
+          </view>
+
+          <!-- Resolved Associated Entity for System event -->
+          <view v-if="event.relatedEntities && event.relatedEntities.length > 0" class="event-associates system">
+            <text class="assoc-lbl">关联档案：</text>
+            <view class="assoc-tags">
+              <view v-for="ent in event.relatedEntities" :key="ent.id" class="assoc-tag">
+                {{ typeIcons[ent.type] || '📋' }} {{ ent.name }}
+              </view>
+            </view>
+          </view>
+
+          <view class="card-footer">
+            <text>📅 {{ event.date }}</text>
+            <text class="readonly-hint">系统自动记录</text>
+          </view>
+        </view>
+
+      </view>
+    </view>
   </view>
 </template>
 
-<script setup>
-import { ref, computed, onMounted, watch } from 'vue';
-import { api } from '../../../utils/api.js';
+<script setup lang="ts">
+import { ref, computed, onMounted } from 'vue';
+import { api } from '../../../utils/api';
 
 const props = defineProps({
   members: { type: Array, default: () => [] }
@@ -77,80 +141,260 @@ const props = defineProps({
 
 const emit = defineEmits(['refresh']);
 
-const logs = ref([]);
-const currentType = ref('');
-const popup = ref(null);
+// Data states
+const manualLogs = ref<any[]>([]);
+const timelineEvents = ref<any[]>([]);
+const entities = ref<any[]>([]);
 
-const typeLabels = { general: '日常', milestone: '里程碑', event: '事件', memory: '回忆' };
+// Dropdown filter states
+const showTypeDropdown = ref(false);
+const showAssocDropdown = ref(false);
+
+const selectedType = ref('all'); // 'all' | 'manual' | 'system'
+const selectedEntityIds = ref<number[]>([]);
+
 const typeOptions = [
-  { value: 'general', label: '日常' },
-  { value: 'milestone', label: '里程碑' },
-  { value: 'event', label: '事件' },
-  { value: 'memory', label: '回忆' },
+  { value: 'all', label: '全部展示' },
+  { value: 'manual', label: '生活记事' },
+  { value: 'system', label: '家庭动态' }
 ];
-const typeIndex = ref(0);
 
-const form = ref({ title: '', content: '', logDate: '', logType: 'general' });
+const selectedTypeLabel = computed(() => {
+  const opt = typeOptions.find(o => o.value === selectedType.value);
+  return opt ? opt.label : '全部展示';
+});
 
-async function loadLogs() {
+const selectedAssocLabel = computed(() => {
+  if (selectedEntityIds.value.length === 0) return '全部展示';
+  if (selectedEntityIds.value.length === 1) {
+    const ent = entities.value.find(e => e.id === selectedEntityIds.value[0]);
+    return ent ? ent.name : '全部展示';
+  }
+  return `已选 ${selectedEntityIds.value.length} 项`;
+});
+
+// Icon and type mappings
+const typeLabels: Record<string, string> = { general: '日常', milestone: '里程碑', event: '事件', memory: '回忆' };
+const typeIcons: Record<string, string> = { person: '👤', vehicle: '🚗', house: '🏠', pet: '🐾', account: '💰', device: '📱', other: '📋' };
+const entityTypeLabels: Record<string, string> = { person: '成员', vehicle: '车辆', house: '房产', pet: '宠物', account: '账户', device: '设备', other: '其他' };
+
+const systemTypeLabels: Record<string, string> = {
+  consumption: '消费',
+  task_created: '待办新增',
+  task_completed: '待办完成',
+  asset_change: '资产变更',
+  refuel: '加油充电',
+  expense: '车辆费用',
+  vehicle_log: '车辆日志'
+};
+const systemIcons: Record<string, string> = {
+  consumption: '💰',
+  task_created: '📝',
+  task_completed: '✅',
+  asset_change: '💎',
+  refuel: '⛽',
+  expense: '💵',
+  vehicle_log: '🔧'
+};
+
+// Toggle dropdown triggers
+function toggleTypeDropdown() {
+  showTypeDropdown.value = !showTypeDropdown.value;
+  showAssocDropdown.value = false;
+}
+
+function toggleAssocDropdown() {
+  showAssocDropdown.value = !showAssocDropdown.value;
+  showTypeDropdown.value = false;
+}
+
+function closeDropdowns() {
+  showTypeDropdown.value = false;
+  showAssocDropdown.value = false;
+}
+
+function selectType(val: string) {
+  selectedType.value = val;
+  showTypeDropdown.value = false;
+}
+
+// Entity multi-select logic — use new array assignment for guaranteed reactivity
+function toggleSelectEntity(id: number) {
+  const current = selectedEntityIds.value;
+  if (current.includes(id)) {
+    selectedEntityIds.value = current.filter(i => i !== id);
+  } else {
+    selectedEntityIds.value = [...current, id];
+  }
+}
+
+function toggleSelectAllEntities() {
+  selectedEntityIds.value = [];
+}
+
+function clearAssocFilters() {
+  selectedEntityIds.value = [];
+}
+
+// Load backend data
+async function loadManualLogs() {
   try {
-    const res = await api.getFamilyLogs(currentType.value);
+    const res = await api.getFamilyLogs(undefined, undefined, 1, 100);
     if (res.code === 200 && res.data) {
-      logs.value = res.data.items || res.data;
+      manualLogs.value = res.data.items || res.data || [];
     }
   } catch (e) {
-    uni.showToast({ title: '加载失败', icon: 'none' });
+    uni.showToast({ title: '生活记事加载失败', icon: 'none' });
   }
 }
 
-watch(currentType, () => loadLogs());
-
-function openAddDialog() {
-  form.value = { title: '', content: '', logDate: '', logType: 'general' };
-  typeIndex.value = 0;
-  popup.value.open();
-}
-
-function closeDialog() {
-  popup.value.close();
-}
-
-function onDateChange(e) {
-  form.value.logDate = e.detail.value;
-}
-
-function onTypeChange(e) {
-  typeIndex.value = e.detail.value;
-  form.value.logType = typeOptions[typeIndex.value].value;
-}
-
-async function submitForm() {
-  if (!form.value.title) return uni.showToast({ title: '请输入标题', icon: 'none' });
-  if (!form.value.logDate) return uni.showToast({ title: '请选择日期', icon: 'none' });
-
+async function loadTimeline() {
   try {
-    const res = await api.createFamilyLog(form.value);
-    if (res.code === 200) {
-      uni.showToast({ title: '记录成功', icon: 'success' });
-      closeDialog();
-      loadLogs();
+    const res = await api.getEventTimeline({ page: 1, size: 100 });
+    if (res.code === 200 && res.data) {
+      timelineEvents.value = res.data.items || res.data || [];
     }
   } catch (e) {
-    uni.showToast({ title: '保存失败', icon: 'none' });
+    uni.showToast({ title: '家庭动态加载失败', icon: 'none' });
   }
 }
 
-function handleDelete(id) {
+async function loadEntities() {
+  try {
+    const res = await api.getEntities();
+    if (res.code === 200 && res.data) {
+      entities.value = res.data.items || res.data || [];
+    }
+  } catch (e) {
+    console.error('加载关联对象失败', e);
+  }
+}
+
+async function refreshAll() {
+  uni.showLoading({ title: '刷新中...' });
+  await Promise.all([loadManualLogs(), loadTimeline(), loadEntities()]);
+  uni.hideLoading();
+}
+
+// Combine and sort events
+const allEvents = computed(() => {
+  const list: any[] = [];
+
+  // Map manual logs (生活记事)
+  manualLogs.value.forEach((l: any) => {
+    list.push({
+      id: `manual_${l.id}`,
+      originalId: l.id,
+      category: 'manual',
+      title: l.title,
+      content: l.content,
+      date: l.logDate,
+      type: l.logType,
+      relatedEntities: l.relatedEntities || [],
+      entityId: l.entityId,
+      creator: l.creator || l.user,
+      createdAt: l.createdAt
+    });
+  });
+
+  // Map timeline events (家庭动态), excluding type: 'log'
+  timelineEvents.value.forEach((item: any) => {
+    if (item.type === 'log') return;
+    
+    // Resolve entity info if present
+    const relatedEntities: any[] = [];
+    if (item.entityId) {
+      const ent = entities.value.find(e => e.id === item.entityId);
+      if (ent) {
+        relatedEntities.push(ent);
+      }
+    }
+
+    list.push({
+      id: `system_${item.id}`,
+      originalId: item.id,
+      category: 'system',
+      title: item.title,
+      content: item.content,
+      date: item.date,
+      type: item.type,
+      relatedEntities,
+      entityId: item.entityId,
+      creator: null,
+      createdAt: item.createdAt,
+      userId: item.userId
+    });
+  });
+
+  // Sort by date desc, then by createdAt desc
+  list.sort((a, b) => {
+    const dateCompare = b.date.localeCompare(a.date);
+    if (dateCompare !== 0) return dateCompare;
+    const timeA = a.createdAt || '';
+    const timeB = b.createdAt || '';
+    return timeB.localeCompare(timeA);
+  });
+
+  return list;
+});
+
+// Apply local filters in memory
+const filteredEvents = computed(() => {
+  let list = allEvents.value;
+
+  // 1. 类型筛选 (Type Filter)
+  if (selectedType.value === 'manual') {
+    list = list.filter(e => e.category === 'manual');
+  } else if (selectedType.value === 'system') {
+    list = list.filter(e => e.category === 'system');
+  }
+
+  // 2. 关联筛选 (Entity Filter - Multi-select)
+  if (selectedEntityIds.value.length > 0) {
+    list = list.filter(e => {
+      // Direct entityId match
+      if (e.entityId && selectedEntityIds.value.includes(e.entityId)) {
+        return true;
+      }
+      // Related entities match
+      if (e.relatedEntities && e.relatedEntities.some((re: any) => selectedEntityIds.value.includes(re.id))) {
+        return true;
+      }
+      // Synced person entity matches creator (userId)
+      if (e.creator && e.creator.id) {
+        const matchingPerson = entities.value.find(ent => ent.type === 'person' && ent.ownerId === e.creator.id);
+        if (matchingPerson && selectedEntityIds.value.includes(matchingPerson.id)) {
+          return true;
+        }
+      }
+      if (e.userId) {
+        const matchingPerson = entities.value.find(ent => ent.type === 'person' && ent.ownerId === e.userId);
+        if (matchingPerson && selectedEntityIds.value.includes(matchingPerson.id)) {
+          return true;
+        }
+      }
+      return false;
+    });
+  }
+
+  return list;
+});
+
+// Delete manual log
+function handleLongPress(event: any) {
+  if (event.category !== 'manual') return; // Read-only system events
+  
   uni.showModal({
-    title: '确认删除',
-    content: '确定要删除这条日志吗？',
+    title: '确认删除事件',
+    content: `确定要删除生活记事 [${event.title}] 吗？`,
     success: async (res) => {
       if (res.confirm) {
         try {
-          const r = await api.deleteFamilyLog(id);
+          const r = await api.deleteFamilyLog(event.originalId);
           if (r.code === 200) {
             uni.showToast({ title: '删除成功', icon: 'success' });
-            loadLogs();
+            loadManualLogs();
+            emit('refresh');
           }
         } catch (e) {
           uni.showToast({ title: '删除失败', icon: 'none' });
@@ -160,109 +404,337 @@ function handleDelete(id) {
   });
 }
 
-onMounted(() => loadLogs());
+onMounted(() => {
+  refreshAll();
+});
 </script>
 
 <style scoped>
-.filter-bar {
+/* Filters Row */
+.filter-row {
   display: flex;
   gap: 16rpx;
-  margin-bottom: 24rpx;
+  margin-bottom: 28rpx;
+  z-index: 102;
+  position: relative;
 }
 
-.filter-item {
+.dropdown-container {
+  position: relative;
+  flex: 1;
+}
+
+.dropdown-trigger {
+  height: 80rpx;
+  border: 1.5px solid #e5e5e5;
+  border-radius: 18rpx;
+  background: #ffffff;
+  padding: 0 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   font-size: 26rpx;
-  padding: 8rpx 20rpx;
-  border-radius: 30rpx;
-  background: #fff;
-  color: #666;
+  color: #000;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-sizing: border-box;
 }
 
-.filter-item.active {
-  background: var(--fh-green-soft);
-  color: var(--fh-green);
+.dropdown-trigger:active {
+  background: #f9fafb;
+  border-color: #1fbe6b;
+}
+
+.dropdown-label {
+  color: #5f6368;
   font-weight: 500;
 }
 
-.log-card {
-  background: #fff;
-  border-radius: 16rpx;
-  padding: 24rpx 28rpx;
+.dropdown-value {
+  flex: 1;
+  font-weight: 600;
+  color: #1fbe6b;
+  text-align: left;
+  margin-left: 6rpx;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dropdown-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: 8rpx;
+  background: #ffffff;
+  border: 1.5px solid #e5e5e5;
+  border-radius: 18rpx;
+  box-shadow: 0 10rpx 30rpx rgba(0,0,0,0.08);
+  z-index: 105;
+  max-height: 480rpx;
+  overflow-y: auto;
+  padding: 8rpx 0;
+  box-sizing: border-box;
+}
+
+.dropdown-menu.wide {
+  min-width: 310rpx;
+  right: 0;
+}
+
+.dropdown-item {
+  padding: 22rpx 24rpx;
+  font-size: 26rpx;
+  color: #374151;
+  cursor: pointer;
+  transition: background 0.15s;
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  box-sizing: border-box;
+}
+
+.dropdown-item:active {
+  background: #f3f4f6;
+}
+
+.dropdown-item.active {
+  color: #1fbe6b;
+  font-weight: 600;
+  background: #eefcf3;
+}
+
+.checkbox-item {
+  justify-content: flex-start;
+}
+
+.custom-check {
+  width: 32rpx;
+  height: 32rpx;
+  border: 3rpx solid #d1d5db;
+  border-radius: 8rpx;
+  margin-right: 12rpx;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+.custom-check.checked {
+  background: #1fbe6b;
+  border-color: #1fbe6b;
+}
+.custom-check.checked::after {
+  content: '✓';
+  color: #fff;
+  font-size: 20rpx;
+  font-weight: 700;
+}
+
+.dropdown-actions {
+  display: flex;
+  padding: 16rpx 20rpx;
+  border-top: 1rpx solid #f3f4f6;
+  gap: 12rpx;
+  background: #fafafa;
+  position: sticky;
+  bottom: 0;
+  z-index: 106;
+}
+
+.dropdown-btn-clear {
+  flex: 1;
+  height: 60rpx;
+  font-size: 22rpx;
+  font-weight: 500;
+  color: #5f6368;
+  background: #ffffff;
+  border: 1rpx solid #d1d5db;
+  border-radius: 10rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  line-height: normal;
+}
+.dropdown-btn-clear::after {
+  border: none;
+}
+
+.dropdown-btn-ok {
+  flex: 1.5;
+  height: 60rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #ffffff;
+  background: #1fbe6b;
+  border: none;
+  border-radius: 10rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  line-height: normal;
+  box-shadow: 0 2rpx 8rpx rgba(31,190,107,0.15);
+}
+.dropdown-btn-ok::after {
+  border: none;
+}
+
+.dropdown-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 101;
+  background: transparent;
+}
+
+/* Event List & Cards */
+.events-list {
+  display: flex;
+  flex-direction: column;
+  gap: 24rpx;
+  padding-bottom: 60rpx;
+}
+
+.event-card {
+  background: #ffffff;
+  border-radius: 24rpx;
+  padding: 32rpx;
+  border: 1rpx solid #e5e5e5;
+  box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.01);
+  box-sizing: border-box;
+}
+
+.event-card.system-card {
+  border-left: 6rpx solid #3b82f6; /* blue accent for automatic Timeline */
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   margin-bottom: 16rpx;
-  box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.03);
 }
 
-.log-date-badge {
-  font-size: 22rpx;
-  color: #999;
-  margin-bottom: 8rpx;
-}
-
-.log-type-tag {
-  font-size: 22rpx;
-  padding: 4rpx 12rpx;
-  border-radius: 6rpx;
+.type-badge {
   display: inline-block;
-  margin-bottom: 8rpx;
+  padding: 4rpx 16rpx;
+  border-radius: 12rpx;
+  font-size: 20rpx;
+  font-weight: 600;
 }
+.type-badge.milestone { background: #e8f5e9; color: #2e7d32; }
+.type-badge.event { background: #fff3e0; color: #e65100; }
+.type-badge.memory { background: #e3f2fd; color: #1565c0; }
+.type-badge.general { background: #f3e5f5; color: #6a1b9a; }
+.type-badge.system { background: #eff6ff; color: #1d4ed8; }
 
-.log-type--milestone { background: #fff3e0; color: #f57c00; }
-.log-type--event { background: #e3f2fd; color: #1976d2; }
-.log-type--memory { background: #fce4ec; color: #c62828; }
-.log-type--general { background: #e8f5e9; color: #2e7d32; }
-
-.log-title {
-  font-size: 30rpx;
+.category-lbl {
+  font-size: 22rpx;
   font-weight: 500;
-  color: #333;
+}
+.category-lbl.manual { color: #1fbe6b; }
+.category-lbl.system { color: #3b82f6; }
+
+.event-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #1a202c;
+  line-height: 1.4;
   margin-bottom: 8rpx;
 }
+.event-title.system {
+  margin-bottom: 4rpx;
+}
 
-.log-content {
+.event-content {
   font-size: 26rpx;
-  color: #666;
+  color: #4a5568;
   line-height: 1.5;
+  margin-bottom: 16rpx;
+}
+.event-content.system {
+  margin-bottom: 0;
+  font-size: 25rpx;
+  color: #64748b;
+}
+
+/* System event inner design */
+.system-inner {
+  display: flex;
+  flex-direction: column;
+}
+.system-body {
+  display: flex;
+  gap: 16rpx;
+  align-items: flex-start;
   margin-bottom: 12rpx;
 }
-
-.log-footer {
+.system-icon {
+  font-size: 52rpx;
+  flex-shrink: 0;
+  width: 72rpx;
+  height: 72rpx;
   display: flex;
-  gap: 16rpx;
-  font-size: 22rpx;
-  color: #999;
-}
-
-.log-entity {
-  color: var(--fh-green);
-}
-
-.fab {
-  position: fixed;
-  right: 40rpx;
-  bottom: 60rpx;
-  width: 100rpx;
-  height: 100rpx;
-  background: var(--fh-green);
-  border-radius: 50%;
-  display: flex;
-  justify-content: center;
   align-items: center;
-  box-shadow: 0 4rpx 16rpx rgba(31, 190, 107, 0.4);
+  justify-content: center;
+  background: linear-gradient(135deg, #f0f9f4 0%, #e8f5ef 100%);
+  border-radius: 50%;
+}
+.system-main {
+  flex: 1;
 }
 
-.popup-content { padding: 40rpx; }
-.popup-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 40rpx; }
-.popup-title { font-size: 32rpx; font-weight: bold; }
-.form-item { margin-bottom: 30rpx; }
-.form-item .label { display: block; font-size: 28rpx; color: #666; margin-bottom: 10rpx; }
-.form-item .input, .uni-input {
-  width: 100%; height: 80rpx; background: #f5f7f6; border-radius: 12rpx; padding: 0 20rpx;
-  font-size: 28rpx; box-sizing: border-box;
+/* Associated entities tags */
+.event-associates {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  margin-top: 12rpx;
+  margin-bottom: 16rpx;
+  flex-wrap: wrap;
 }
-.textarea {
-  width: 100%; min-height: 120rpx; background: #f5f7f6; border-radius: 12rpx; padding: 20rpx;
-  font-size: 28rpx; box-sizing: border-box;
+.event-associates.system {
+  margin-top: 8rpx;
 }
-.submit-btn { background: var(--fh-green); color: white; border-radius: 40rpx; margin-top: 40rpx; font-size: 32rpx; }
-.empty-state { text-align: center; padding: 80rpx 0; color: #999; font-size: 28rpx; }
+.assoc-lbl {
+  font-size: 22rpx;
+  color: #8f9499;
+  font-weight: 600;
+}
+.assoc-tags {
+  display: flex;
+  gap: 10rpx;
+  flex-wrap: wrap;
+}
+.assoc-tag {
+  font-size: 20rpx;
+  background: #f3f4f6;
+  color: #4b5563;
+  padding: 4rpx 14rpx;
+  border-radius: 8rpx;
+  font-weight: 600;
+}
+
+.card-footer {
+  font-size: 22rpx;
+  color: #9ca3af;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1rpx solid #f3f4f6;
+  padding-top: 14rpx;
+}
+.longpress-hint {
+  color: #9ca3af;
+  font-size: 20rpx;
+}
+.readonly-hint {
+  color: #9ca3af;
+  font-size: 20rpx;
+}
 </style>

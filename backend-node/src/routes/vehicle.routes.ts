@@ -47,6 +47,8 @@ router.post(
       insuranceExpiry,
       inspectionExpiry,
       parentId, // 可选：关联到哪个人实体下
+      icon = 'car', // 读取自定义图片，默认使用 'car'
+      meta,
     } = req.body;
     const user = req.user!;
     const familyId = await requireFamilyId(user.currentFamilyId);
@@ -61,9 +63,10 @@ router.post(
           familyId,
           type: 'vehicle',
           name: vehicleName,
-          icon: 'car',
+          icon: icon, // 保存自定义图片或默认图标
           parentId: parentId ?? null,
           ownerId: user.id,
+          meta: meta ? (typeof meta === 'string' ? meta : JSON.stringify(meta)) : null,
         },
       });
 
@@ -120,6 +123,7 @@ router.get(
           ownerId: e.ownerId,
           ownerName: e.owner?.nickname ?? null,
           parentId: e.parentId,
+          icon: e.icon,
           brand: e.vehicleDetail?.brand ?? '',
           series: e.vehicleDetail?.series ?? '',
           modelYear: e.vehicleDetail?.modelYear ?? '',
@@ -152,6 +156,7 @@ router.get(
         name: entity.name,
         ownerId: entity.ownerId,
         parentId: entity.parentId,
+        icon: entity.icon,
         brand: detail.brand,
         series: detail.series,
         modelYear: detail.modelYear,
@@ -193,6 +198,7 @@ router.put(
       insuranceExpiry,
       inspectionExpiry,
       parentId,
+      icon,
     } = req.body;
     const user = req.user!;
     const familyId = await requireFamilyId(user.currentFamilyId);
@@ -215,10 +221,13 @@ router.put(
     if (inspectionExpiry !== undefined) detailUpdate.inspectionExpiry = inspectionExpiry;
 
     // 更新 Entity
+    const { meta } = req.body;
     const entityUpdate: Record<string, unknown> = {
       updatedAt: new Date().toISOString(),
     };
     if (parentId !== undefined) entityUpdate.parentId = parentId;
+    if (icon !== undefined) entityUpdate.icon = icon;
+    if (meta !== undefined) entityUpdate.meta = meta ? (typeof meta === 'string' ? meta : JSON.stringify(meta)) : null;
     // 同步更新实体名称
     const newPlate = plate ?? detail.plate;
     const newBrand = brand ?? detail.brand;
@@ -390,6 +399,9 @@ router.get(
         orderBy: [{ mileage: 'desc' }, { id: 'desc' }],
         skip: (page - 1) * size,
         take: size,
+        include: {
+          user: { select: { id: true } },
+        },
       }),
     ]);
 
@@ -400,6 +412,7 @@ router.get(
         size,
         items: records.map((r) => ({
           id: r.id,
+          userId: r.user.id,
           fuelDate: r.fuelDate,
           fuelTime: r.fuelTime,
           mileage: r.mileage,
@@ -419,6 +432,120 @@ router.get(
         })),
       })
     );
+  })
+);
+
+/**
+ * PUT /vehicles/:id/fuel/:fuelId — 更新加油记录
+ */
+router.put(
+  '/:id/fuel/:fuelId',
+  authMiddleware,
+  asyncHandler(async (req: AuthRequest, res) => {
+    const entityId = parseInt(req.params.id);
+    const fuelId = parseInt(req.params.fuelId);
+    const {
+      fuelDate,
+      fuelTime,
+      mileage,
+      unitPrice,
+      volume,
+      actualAmount,
+      isFullTank,
+      fuelWarning,
+      station,
+      fuelLabel,
+      remark,
+    } = req.body;
+    const user = req.user!;
+    const familyId = await requireFamilyId(user.currentFamilyId);
+    await requireVehicleEntity(entityId, familyId);
+
+    const existing = await prisma.fuelRecord.findFirst({
+      where: { id: fuelId, entityId },
+    });
+    if (!existing) throw new AppError(404, 'Fuel record not found');
+
+    const updateData: Record<string, unknown> = {};
+    if (fuelDate !== undefined) updateData.fuelDate = fuelDate;
+    if (fuelTime !== undefined) updateData.fuelTime = fuelTime;
+    if (mileage !== undefined) updateData.mileage = mileage;
+    if (unitPrice !== undefined) updateData.unitPrice = String(unitPrice);
+    if (volume !== undefined) updateData.volume = String(volume);
+    if (actualAmount !== undefined) updateData.actualAmount = String(actualAmount);
+    if (isFullTank !== undefined) updateData.isFullTank = isFullTank ? 1 : 0;
+    if (fuelWarning !== undefined) updateData.fuelWarning = fuelWarning ? 1 : 0;
+    if (station !== undefined) updateData.station = station;
+    if (fuelLabel !== undefined) updateData.fuelLabel = fuelLabel;
+    if (remark !== undefined) updateData.remark = remark;
+
+    // Recalculate consumption if mileage or volume changed and isFullTank
+    if ((mileage !== undefined || volume !== undefined) && (isFullTank ?? existing.isFullTank === 1)) {
+      const newMileage = mileage ?? existing.mileage;
+      const prevRecord = await prisma.fuelRecord.findFirst({
+        where: { entityId, isFullTank: 1, mileage: { lt: newMileage }, id: { not: fuelId } },
+        orderBy: { mileage: 'desc' },
+      });
+      if (prevRecord) {
+        const distance = newMileage - prevRecord.mileage;
+        if (distance > 0) {
+          const newVolume = volume !== undefined ? volume : existing.volume;
+          updateData.consumption = String(Math.round((parseFloat(newVolume) / distance) * 100 * 100) / 100);
+        }
+      }
+    }
+
+    if (Object.keys(updateData).length > 0) {
+      await prisma.fuelRecord.update({
+        where: { id: fuelId },
+        data: updateData,
+      });
+    }
+
+    // Update vehicle mileage if higher
+    if (mileage && mileage > existing.mileage) {
+      const { detail } = await requireVehicleEntity(entityId, familyId);
+      if (mileage > detail.currentMileage) {
+        await prisma.vehicleDetail.update({
+          where: { id: detail.id },
+          data: { currentMileage: mileage },
+        });
+      }
+    }
+
+    res.json(success({ id: fuelId }));
+  })
+);
+
+/**
+ * DELETE /vehicles/:id/fuel/:fuelId — 删除加油记录（同步删除记账）
+ */
+router.delete(
+  '/:id/fuel/:fuelId',
+  authMiddleware,
+  asyncHandler(async (req: AuthRequest, res) => {
+    const entityId = parseInt(req.params.id);
+    const fuelId = parseInt(req.params.fuelId);
+    const user = req.user!;
+    const familyId = await requireFamilyId(user.currentFamilyId);
+    await requireVehicleEntity(entityId, familyId);
+
+    const existing = await prisma.fuelRecord.findFirst({
+      where: { id: fuelId, entityId },
+    });
+    if (!existing) throw new AppError(404, 'Fuel record not found');
+
+    await prisma.$transaction(async (tx) => {
+      await tx.fuelRecord.delete({ where: { id: fuelId } });
+      // 同步删除关联的记账记录
+      if (existing.accountingRecordId) {
+        await tx.accountingRecord.delete({
+          where: { id: existing.accountingRecordId },
+        });
+      }
+    });
+
+    res.json(success(null));
   })
 );
 
@@ -506,6 +633,107 @@ router.get(
         trend,
       })
     );
+  })
+);
+
+/**
+ * GET /vehicles/:id/operations — 获取合并的历史记录列表（加油、费用、日志）
+ */
+router.get(
+  '/:id/operations',
+  authMiddleware,
+  asyncHandler(async (req: AuthRequest, res) => {
+    const entityId = parseInt(req.params.id);
+    const user = req.user!;
+    const familyId = await requireFamilyId(user.currentFamilyId);
+    await requireVehicleEntity(entityId, familyId);
+
+    const type = req.query.type as string | undefined; // all, fuel, expense, log
+    const sortBy = req.query.sortBy as string | undefined; // time, cost
+    const page = parseInt(req.query.page as string) || 1;
+    const size = Math.min(parseInt(req.query.size as string) || 20, 100);
+
+    const promises: Promise<any[]>[] = [];
+
+    if (!type || type === 'all' || type === 'fuel') {
+      promises.push(
+        prisma.fuelRecord.findMany({
+          where: { entityId },
+          orderBy: { fuelDate: 'desc' },
+        }).then(items => items.map(item => ({
+          id: `fuel-${item.id}`,
+          recordId: item.id,
+          type: 'fuel',
+          date: item.fuelDate,
+          time: item.fuelTime || '00:00',
+          amount: parseFloat(item.actualAmount) || 0,
+          title: `加油 - ${item.fuelLabel || ''}`,
+          description: item.remark || '',
+          mileage: item.mileage,
+          meta: { volume: item.volume, unitPrice: item.unitPrice, isFullTank: item.isFullTank === 1 }
+        })))
+      );
+    }
+
+    if (!type || type === 'all' || type === 'expense') {
+      promises.push(
+        prisma.vehicleExpense.findMany({
+          where: { entityId },
+          orderBy: { expenseDate: 'desc' },
+        }).then(items => items.map(item => ({
+          id: `expense-${item.id}`,
+          recordId: item.id,
+          type: 'expense',
+          date: item.expenseDate,
+          time: '00:00',
+          amount: parseFloat(item.amount) || 0,
+          title: item.title,
+          description: item.description || '',
+          mileage: item.mileage,
+          meta: { expenseType: item.expenseType }
+        })))
+      );
+    }
+
+    if (!type || type === 'all' || type === 'log') {
+      promises.push(
+        prisma.vehicleLog.findMany({
+          where: { entityId },
+          orderBy: { logDate: 'desc' },
+        }).then(items => items.map(item => ({
+          id: `log-${item.id}`,
+          recordId: item.id,
+          type: 'log',
+          date: item.logDate,
+          time: '00:00',
+          amount: 0,
+          title: item.title,
+          description: item.content || '',
+          mileage: item.mileage,
+          meta: { logType: item.logType }
+        })))
+      );
+    }
+
+    const allResults = await Promise.all(promises);
+    let combined = allResults.flat();
+
+    // Sort
+    if (sortBy === 'cost') {
+      combined.sort((a, b) => b.amount - a.amount || new Date(b.date).getTime() - new Date(a.date).getTime());
+    } else {
+      // Default time sort
+      combined.sort((a, b) => {
+        const dateA = new Date(`${a.date}T${a.time}`);
+        const dateB = new Date(`${b.date}T${b.time}`);
+        return dateB.getTime() - dateA.getTime();
+      });
+    }
+
+    const total = combined.length;
+    const items = combined.slice((page - 1) * size, page * size);
+
+    res.json(success({ total, page, size, items }));
   })
 );
 

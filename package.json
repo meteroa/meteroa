@@ -1,0 +1,23 @@
+{
+  "name": "familyhub",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FamilyHub — 家庭协作管理平台 (Monorepo)",
+  "scripts": {
+    "dev:backend": "cd backend-node && pnpm dev",
+    "dev:web": "cd web && npm run dev",
+    "dev:mobile": "cd mobile && pnpm dev:h5",
+    "dev": "concurrently -n backend,web -c green,blue \"pnpm dev:backend\" \"pnpm dev:web\"",
+    "build:backend": "cd backend-node && pnpm build",
+    "build:web": "cd web && npm run build",
+    "build:mobile": "cd mobile && pnpm build:h5",
+    "build": "pnpm build:backend && pnpm build:web",
+    "prisma:generate": "cd backend-node && pnpm prisma:generate",
+    "prisma:migrate": "cd backend-node && pnpm prisma:migrate",
+    "prisma:studio": "cd backend-node && pnpm prisma:studio",
+    "seed": "cd backend-node && pnpm seed"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

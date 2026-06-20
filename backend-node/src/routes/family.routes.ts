@@ -253,4 +253,161 @@ router.get(
   })
 );
 
+/**
+ * PUT /family/:id — 修改家庭名称
+ */
+router.put(
+  '/:id',
+  authMiddleware,
+  asyncHandler(async (req: AuthRequest, res) => {
+    const familyId = parseInt(req.params.id);
+    const { name } = req.body;
+    const user = req.user!;
+
+    if (!name || name.length < 1 || name.length > 100) {
+      throw new AppError(422, 'name: String should have at least 1 character');
+    }
+
+    const membership = await prisma.familyMember.findFirst({
+      where: { familyId, userId: user.id },
+    });
+
+    if (!membership) {
+      throw new AppError(403, 'Not a member of this family');
+    }
+
+    const family = await prisma.familyGroup.findUnique({
+      where: { id: familyId },
+    });
+
+    if (!family) {
+      throw new AppError(404, 'Family not found');
+    }
+
+    if (family.ownerId !== user.id) {
+      throw new AppError(403, 'Only family owner can modify family info');
+    }
+
+    const updated = await prisma.familyGroup.update({
+      where: { id: familyId },
+      data: { name },
+    });
+
+    res.json(success({ id: updated.id, name: updated.name }));
+  })
+);
+
+/**
+ * DELETE /family/:id — 解散（Owner）或退出（Member）家庭
+ */
+router.delete(
+  '/:id',
+  authMiddleware,
+  asyncHandler(async (req: AuthRequest, res) => {
+    const familyId = parseInt(req.params.id);
+    const user = req.user!;
+
+    const membership = await prisma.familyMember.findFirst({
+      where: { familyId, userId: user.id },
+    });
+
+    if (!membership) {
+      throw new AppError(403, 'Not a member of this family');
+    }
+
+    const family = await prisma.familyGroup.findUnique({
+      where: { id: familyId },
+    });
+
+    if (!family) {
+      throw new AppError(404, 'Family not found');
+    }
+
+    if (family.ownerId === user.id) {
+      // Owner: Delete everything in the family
+      await prisma.familyMember.deleteMany({ where: { familyId } });
+      await prisma.vehicleDetail.deleteMany({ where: { entity: { familyId } } });
+      await prisma.entity.deleteMany({ where: { familyId } });
+      await prisma.accountingRecord.deleteMany({ where: { familyId } });
+      await prisma.accountingCategory.deleteMany({ where: { familyId } });
+      await prisma.fuelRecord.deleteMany({ where: { familyId } });
+      await prisma.familyTodo.deleteMany({ where: { familyId } });
+      await prisma.notification.deleteMany({ where: { familyId } });
+      await prisma.vehicleExpense.deleteMany({ where: { familyId } });
+      await prisma.vehicleLog.deleteMany({ where: { familyId } });
+      await prisma.budget.deleteMany({ where: { familyId } });
+      await prisma.familyLog.deleteMany({ where: { familyId } });
+      await prisma.familyAsset.deleteMany({ where: { familyId } });
+      await prisma.dataExport.deleteMany({ where: { familyId } });
+
+      await prisma.familyGroup.delete({ where: { id: familyId } });
+    } else {
+      // Member: Just leave the family
+      await prisma.familyMember.delete({
+        where: { id: membership.id },
+      });
+    }
+
+    // Reset user currentFamilyId if it was the active one
+    if (user.currentFamilyId === familyId) {
+      const remainingMembership = await prisma.familyMember.findFirst({
+        where: { userId: user.id },
+      });
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { currentFamilyId: remainingMembership ? remainingMembership.familyId : null },
+      });
+    }
+
+    res.json(success({ success: true }));
+  })
+);
+
+/**
+ * DELETE /family/:id/members/:userId — 移除成员（仅 Owner 可操作）
+ */
+router.delete(
+  '/:id/members/:userId',
+  authMiddleware,
+  asyncHandler(async (req: AuthRequest, res) => {
+    const familyId = parseInt(req.params.id);
+    const targetUserId = parseInt(req.params.userId);
+    const user = req.user!;
+
+    const family = await prisma.familyGroup.findUnique({
+      where: { id: familyId },
+    });
+
+    if (!family) {
+      throw new AppError(404, 'Family not found');
+    }
+
+    if (family.ownerId !== user.id) {
+      throw new AppError(403, 'Only family owner can remove members');
+    }
+
+    if (targetUserId === user.id) {
+      throw new AppError(400, 'Owner cannot remove themselves');
+    }
+
+    await prisma.familyMember.deleteMany({
+      where: { familyId, userId: targetUserId },
+    });
+
+    // Reset target user's currentFamilyId if they were active in this family
+    const targetUser = await prisma.user.findUnique({ where: { id: targetUserId } });
+    if (targetUser && targetUser.currentFamilyId === familyId) {
+      const remaining = await prisma.familyMember.findFirst({
+        where: { userId: targetUserId },
+      });
+      await prisma.user.update({
+        where: { id: targetUserId },
+        data: { currentFamilyId: remaining ? remaining.familyId : null },
+      });
+    }
+
+    res.json(success({ success: true }));
+  })
+);
+
 export default router;
