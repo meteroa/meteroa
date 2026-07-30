@@ -69,24 +69,28 @@
     </scroll-view>
 
     <!-- 1. 新增档案模态框 (Add Modal) -->
-    <view class="modal-overlay" :class="{ active: openCreate }" @click.self="openCreate = false">
-      <view class="modal">
-        <view class="modal-header" style="justify-content: center;">
+    <view class="modal-overlay" :class="{ show: openCreate, active: openCreate }" @click="openCreate = false">
+      <view class="modal-sheet" @click.stop>
+        <view class="modal-handle"></view>
+        <view class="modal-header">
           <text class="modal-title">添加档案</text>
+          <view class="modal-close" @click="openCreate = false">✕</view>
         </view>
-        <view class="modal-body">
-          <!-- 类型选择 -->
-          <view class="type-selector">
-            <button 
-              v-for="opt in typePickerOptions" 
-              :key="opt.value" 
-              class="type-btn" 
-              :class="{ active: form.type === opt.value }" 
-              @click="selectAddType(opt.value)"
-            >
-              <text class="icon">{{ opt.icon }}</text>
-              <text>{{ opt.label }}</text>
-            </button>
+        <scroll-view scroll-y class="modal-body">
+          <!-- 类型选择 (Grid Picker) -->
+          <view class="form-group">
+            <text class="form-label">档案类型</text>
+            <view class="picker-grid">
+              <view
+                v-for="opt in typePickerOptions"
+                :key="opt.value"
+                :class="['picker-option', { selected: form.type === opt.value }]"
+                @click="selectAddType(opt.value)"
+              >
+                <text class="picker-emoji">{{ opt.icon }}</text>
+                <text class="picker-label">{{ opt.label }}</text>
+              </view>
+            </view>
           </view>
 
           <!-- 图片上传 -->
@@ -406,12 +410,12 @@
               <button class="remove-btn" @click="removeCustomProperty(form, idx)">✕</button>
             </view>
           </view>
-      </view> <!-- .modal-body -->
-      <view class="modal-footer">
-        <button class="cancel-btn" @click="openCreate = false">取消</button>
-        <button class="save-btn" @click="handleCreate">保存</button>
-      </view>
-      </view> <!-- .modal -->
+        </scroll-view> <!-- .modal-body -->
+        <view class="modal-footer">
+          <view class="btn-cancel" @click="openCreate = false">取消</view>
+          <view class="btn-confirm" @click="handleCreate">保存</view>
+        </view>
+      </view> <!-- .modal-sheet -->
     </view> <!-- .modal-overlay -->
 
     <!-- 2. 档案详情模态框 (Detail Modal) -->

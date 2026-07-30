@@ -95,7 +95,7 @@ pnpm install
 pnpm dev
 ```
 
-Server runs at http://localhost:8000 (configurable via PORT env var)
+Server runs at http://localhost:8001 (configurable via PORT env var)
 
 ### Mobile App
 
@@ -115,7 +115,7 @@ npm run dev     # Development server at http://localhost:5173
 npm run build   # Production build
 ```
 
-The dev server proxies `/api` requests to `http://localhost:8000`.
+The dev server proxies `/api` requests to `http://localhost:8001`.
 
 ## Design Tokens
 

@@ -36,24 +36,30 @@
     <!-- Asset 明细列表 -->
     <view style="display: flex; justify-content: space-between; align-items: center; margin-top: 32rpx; margin-bottom: 20rpx;">
       <text class="section-title" style="margin: 0;">资产明细</text>
-      <view @click="openAddDialog" style="color: #1fbe6b; font-size: 26rpx; font-weight: 600; display: flex; align-items: center; gap: 4rpx; cursor: pointer;">
-        <tm-icon name="add-line" size="14" color="#1fbe6b"></tm-icon>
-        <text>添加资产</text>
-      </view>
     </view>
     <view class="asset-list">
-      <view v-for="item in assets" :key="item.id" class="asset-item" @click="handleAssetClick(item)" @longpress="handleDelete(item.id)">
-        <view class="icon-box" :style="{ background: getAssetIconBg(item.assetType) }">
-          <text :style="{ color: getAssetIconColor(item.assetType) }" style="font-size: 40rpx;">
-            {{ getAssetEmoji(item.assetType) }}
-          </text>
+      <view v-for="item in assets" :key="item.id" class="record-card-wrap">
+        <view class="asset-item" :style="{ transform: `translateX(${item._swipeX || 0}rpx)` }"
+          @touchstart="onTouchStart($event, item)" @touchmove="onTouchMove($event, item)" @touchend="onTouchEnd(item)"
+          @click="handleAssetClick(item)">
+          <view class="icon-box" :style="{ background: getAssetIconBg(item.assetType) }">
+            <text :style="{ color: getAssetIconColor(item.assetType) }" style="font-size: 40rpx;">
+              {{ getAssetEmoji(item.assetType) }}
+            </text>
+          </view>
+          <view class="info">
+            <view class="name">{{ item.name }}</view>
+            <view class="sub">{{ item.assetTypeLabel }} · {{ item.purchaseDate || '无购入日期' }}</view>
+          </view>
+          <view class="val" :style="{ color: getAssetIconColor(item.assetType) }">
+            ¥{{ formatShortMoney(item.value) }}
+          </view>
         </view>
-        <view class="info">
-          <view class="name">{{ item.name }}</view>
-          <view class="sub">{{ item.assetTypeLabel }} · {{ item.purchaseDate || '无购入日期' }}</view>
-        </view>
-        <view class="val" :style="{ color: getAssetIconColor(item.assetType) }">
-          ¥{{ formatShortMoney(item.value) }}
+        <view class="swipe-actions">
+          <view class="swipe-btn delete" @click="handleDelete(item.id)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            <text>删除</text>
+          </view>
         </view>
       </view>
       <view v-if="assets.length === 0" style="text-align: center; padding: 60rpx 0; background: #fff; border-radius: 24rpx; border: 1rpx solid #e5e5e5; font-size: 26rpx; color: #8f9499;">
@@ -61,46 +67,73 @@
       </view>
     </view>
 
-    <tm-modal v-model:show="showAddDialog" title="添加家庭资产" :height="750">
-      <view style="margin-bottom: 30rpx;">
-        <tm-text label="资产名称" font-size="28" color="#666" _style="margin-bottom: 10rpx; display: block;"></tm-text>
-        <tm-input v-model="form.name" placeholder="如：三室两厅住宅"></tm-input>
+    <!-- Bottom Sheet Form -->
+    <FHInputModal
+      v-model:visible="showAddDialog"
+      title="添加家庭资产"
+      @confirm="submitForm"
+    >
+      <view class="form-group">
+        <text class="form-label">资产名称</text>
+        <input class="form-input" v-model="form.name" placeholder="如：三室两厅住宅" />
       </view>
-      <view style="margin-bottom: 30rpx;">
-        <tm-text label="资产类型" font-size="28" color="#666" _style="margin-bottom: 10rpx; display: block;"></tm-text>
-        <picker @change="onTypeChange" :value="typeIndex" :range="typeOptions" range-key="label">
-          <view style="height: 80rpx; background: #f5f7f6; border-radius: 12rpx; padding: 0 20rpx; display: flex; align-items: center; font-size: 28rpx; color: #333;">{{ typeOptions[typeIndex]?.label }}</view>
-        </picker>
+      <view class="form-group">
+        <text class="form-label">资产类型</text>
+        <FHPickerGrid
+          :options="[
+            { value: 'real_estate', label: '房产', emoji: '🏠' },
+            { value: 'vehicle', label: '车辆', emoji: '🚗' },
+            { value: 'deposit', label: '存款/理财', emoji: '💰' },
+            { value: 'investment', label: '股票/基金', emoji: '📈' },
+            { value: 'other', label: '其他', emoji: '📦' }
+          ]"
+          v-model="form.assetType"
+          :cols="2"
+        />
       </view>
-      <view style="margin-bottom: 30rpx;">
-        <tm-text label="估算价值（元）" font-size="28" color="#666" _style="margin-bottom: 10rpx; display: block;"></tm-text>
-        <tm-input v-model="form.value" placeholder="请输入价值" type="digit"></tm-input>
+      <view class="form-group">
+        <text class="form-label">估算价值（元）</text>
+        <input class="form-input" type="digit" v-model="form.value" placeholder="请输入价值" />
       </view>
-      <view style="margin-bottom: 30rpx;">
-        <tm-text label="购入日期" font-size="28" color="#666" _style="margin-bottom: 10rpx; display: block;"></tm-text>
-        <picker mode="date" @change="onDateChange">
-          <view style="height: 80rpx; background: #f5f7f6; border-radius: 12rpx; padding: 0 20rpx; display: flex; align-items: center; font-size: 28rpx; color: #333;">{{ form.purchaseDate || '可选' }}</view>
-        </picker>
+      <view class="form-row">
+        <view class="form-group">
+          <text class="form-label">购入日期</text>
+          <FHWheelDatePicker v-model="form.purchaseDate" placeholder="可选日期" />
+        </view>
+        <view class="form-group">
+          <text class="form-label">存放位置</text>
+          <input class="form-input" v-model="form.location" placeholder="可选" />
+        </view>
       </view>
-      <view style="margin-bottom: 30rpx;">
-        <tm-text label="存放位置" font-size="28" color="#666" _style="margin-bottom: 10rpx; display: block;"></tm-text>
-        <tm-input v-model="form.location" placeholder="可选"></tm-input>
+      <view class="form-group">
+        <text class="form-label">🏷️ 关联实体</text>
+        <FHEntitySelector v-model="form.entityIds" />
       </view>
-      <view style="margin-bottom: 30rpx;">
-        <tm-text label="备注说明" font-size="28" color="#666" _style="margin-bottom: 10rpx; display: block;"></tm-text>
-        <tm-input v-model="form.description" placeholder="可选"></tm-input>
+      <view class="form-group">
+        <text class="form-label">备注说明</text>
+        <FHMentionTextarea v-model="form.description" placeholder="可选，输入 @ 关联实体" />
       </view>
-      <tm-button color="green" :block="true" @click="submitForm" :round="40">
-        <tm-icon name="check-line" size="18" color="white"></tm-icon>
-        <tm-text label="保存" color="white" font-size="28" _style="margin-left: 8rpx;"></tm-text>
-      </tm-button>
-    </tm-modal>
+    </FHInputModal>
+
+    <!-- Delete Confirmation Modal -->
+    <FHDeleteModal
+      v-model:visible="showDeleteModal"
+      title="确定处置此资产吗？"
+      sub-title="资产将标记为已处置"
+      @confirm="confirmDelete"
+    />
   </view>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted, nextTick, getCurrentInstance } from 'vue';
 import { api } from '../../../utils/api';
+import FHInputModal from '../../../components/FHInputModal.vue';
+import FHPickerGrid from '../../../components/FHPickerGrid.vue';
+import FHDeleteModal from '../../../components/FHDeleteModal.vue';
+import FHWheelDatePicker from '../../../components/FHWheelDatePicker.vue';
+import FHMentionTextarea from '../../../components/FHMentionTextarea.vue';
+import FHEntitySelector from '../../../components/FHEntitySelector.vue';
 
 const instance = getCurrentInstance();
 
@@ -108,6 +141,13 @@ const assets = ref<any[]>([]);
 const stats = ref<any>({ totalValue: 0, totalCount: 0 });
 const chartData = ref<any[]>([]);
 const showAddDialog = ref(false);
+
+defineExpose({ openAddDialog });
+
+// Swipe state
+let touchStartX = 0;
+let touchStartY = 0;
+let swipedItem: any = null;
 
 const getAssetTypeVal = (type: string) => {
   if (!stats.value || !stats.value.byType) return '¥0';
@@ -165,7 +205,7 @@ const typeOptions = [
 ];
 const typeIndex = ref(0);
 
-const form = ref({ name: '', assetType: 'property', value: '', purchaseDate: '', location: '', description: '' });
+const form = ref({ name: '', assetType: 'property', value: '', purchaseDate: '', location: '', description: '', entityIds: [] as number[] });
 
 function formatMoney(num: any) {
   if (!num && num !== 0) return '¥0.00';
@@ -191,7 +231,7 @@ async function loadAssets() {
   try {
     const res = await api.getFamilyAssets();
     if (res.code === 200) {
-      assets.value = res.data || [];
+      assets.value = (res.data || []).map((a: any) => ({ ...a, _swipeX: 0 }));
     }
   } catch (e) {
     uni.showToast({ title: '加载失败', icon: 'none' });
@@ -262,7 +302,7 @@ function drawPieChart() {
 }
 
 function openAddDialog() {
-  form.value = { name: '', assetType: 'property', value: '', purchaseDate: '', location: '', description: '' };
+  form.value = { name: '', assetType: 'property', value: '', purchaseDate: '', location: '', description: '', entityIds: [] };
   typeIndex.value = 0;
   showAddDialog.value = true;
 }
@@ -274,6 +314,42 @@ function onTypeChange(e: any) {
 
 function onDateChange(e: any) {
   form.value.purchaseDate = e.detail.value;
+}
+
+function onOverlayClick(e: any) {
+  if (e.target === e.currentTarget) {
+    showAddDialog.value = false;
+  }
+}
+
+// Swipe gesture handlers
+function onTouchStart(e: any, item: any) {
+  touchStartX = e.touches[0].clientX;
+  touchStartY = e.touches[0].clientY;
+  if (swipedItem && swipedItem !== item) {
+    swipedItem._swipeX = 0;
+  }
+}
+
+function onTouchMove(e: any, item: any) {
+  const dx = e.touches[0].clientX - touchStartX;
+  const dy = e.touches[0].clientY - touchStartY;
+  if (Math.abs(dx) < Math.abs(dy)) return;
+  if (dx < -30) {
+    item._swipeX = -160;
+    swipedItem = item;
+  } else if (dx > 30) {
+    item._swipeX = 0;
+    if (swipedItem === item) swipedItem = null;
+  }
+}
+
+function onTouchEnd(item: any) {
+  if ((item._swipeX || 0) > -80) {
+    item._swipeX = 0;
+  } else {
+    item._swipeX = -160;
+  }
 }
 
 async function submitForm() {
@@ -292,24 +368,29 @@ async function submitForm() {
   }
 }
 
+const showDeleteModal = ref(false);
+const deletingAssetId = ref<number | null>(null);
+
 function handleDelete(id: number) {
-  uni.showModal({
-    title: '确认删除',
-    content: '资产将标记为已处置，确定？',
-    success: async (res) => {
-      if (res.confirm) {
-        try {
-          const r = await api.deleteFamilyAsset(id);
-          if (r.code === 200) {
-            uni.showToast({ title: '已处置', icon: 'success' });
-            loadAll();
-          }
-        } catch (e) {
-          uni.showToast({ title: '操作失败', icon: 'none' });
-        }
-      }
+  const item = assets.value.find((a: any) => a.id === id);
+  if (item) item._swipeX = 0;
+  if (swipedItem && swipedItem.id === id) swipedItem = null;
+  deletingAssetId.value = id;
+  showDeleteModal.value = true;
+}
+
+async function confirmDelete() {
+  if (!deletingAssetId.value) return;
+  try {
+    const r = await api.deleteFamilyAsset(deletingAssetId.value);
+    if (r.code === 200) {
+      uni.showToast({ title: '已处置', icon: 'success' });
+      showDeleteModal.value = false;
+      loadAll();
     }
-  });
+  } catch (e) {
+    uni.showToast({ title: '操作失败', icon: 'none' });
+  }
 }
 
 onMounted(() => loadAll());
@@ -342,11 +423,39 @@ onMounted(() => loadAll());
 }
 
 .asset-list { display: flex; flex-direction: column; gap: 16rpx; }
-.asset-item { display: flex; align-items: center; gap: 24rpx; padding: 28rpx; background: #ffffff; border: 1rpx solid #e5e5e5; border-radius: 24rpx; box-sizing: border-box; }
+
+/* Record Cards with Swipe */
+.record-card-wrap { position: relative; margin-bottom: 16rpx; overflow: hidden; border-radius: 24rpx; }
+.asset-item { display: flex; align-items: center; gap: 24rpx; padding: 28rpx; background: #ffffff; border: 1rpx solid #e5e5e5; border-radius: 24rpx; box-sizing: border-box; position: relative; z-index: 1; transition: transform 0.2s ease; }
 .asset-item:active { background: #f9fafb; }
 .asset-item .icon-box { width: 84rpx; height: 84rpx; border-radius: 24rpx; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .asset-item .info { flex: 1; min-width: 0; }
 .asset-item .info .name { font-size: 28rpx; font-weight: 600; color: #000000; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .asset-item .info .sub { font-size: 24rpx; color: #8f9499; margin-top: 4rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .asset-item .val { font-size: 30rpx; font-weight: 600; text-align: right; }
+
+/* Swipe Actions */
+.swipe-actions { position: absolute; right: 0; top: 0; bottom: 0; display: flex; z-index: 0; }
+.swipe-btn { width: 80rpx; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 20rpx; font-weight: 500; color: #fff; gap: 4rpx; }
+.swipe-btn.delete { background: #ea5b5b; border-radius: 0 24rpx 24rpx 0; }
+
+/* Bottom Sheet Modal */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 101; align-items: flex-end; justify-content: center; }
+.modal-overlay.show { display: flex; }
+.modal-sheet { background: #fff; border-radius: 40rpx 40rpx 0 0; width: 100%; max-height: 85vh; display: flex; flex-direction: column; animation: sheetUp .25s ease; }
+@keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.modal-handle { width: 72rpx; height: 8rpx; background: #e5e5e5; border-radius: 4rpx; margin: 20rpx auto 0; }
+.modal-header { display: flex; justify-content: space-between; align-items: center; padding: 28rpx 32rpx 16rpx; }
+.modal-title { font-size: 34rpx; font-weight: 700; color: #000; }
+.modal-close { font-size: 36rpx; color: #8f9499; padding: 8rpx; }
+.modal-body { padding: 0 32rpx 16rpx; flex: 1; overflow-y: auto; }
+.form-group { margin-bottom: 28rpx; }
+.form-label { font-size: 26rpx; color: #5f6368; font-weight: 500; margin-bottom: 12rpx; display: block; }
+.form-input { width: 100%; padding: 20rpx 24rpx; border: 1rpx solid #e5e5e5; border-radius: 20rpx; font-size: 28rpx; background: #fafafa; color: #000; box-sizing: border-box; }
+.form-input:focus { border-color: #1fbe6b; background: #fff; }
+.form-picker { width: 100%; padding: 20rpx 24rpx; border: 1rpx solid #e5e5e5; border-radius: 20rpx; font-size: 28rpx; background: #fafafa; color: #000; box-sizing: border-box; }
+.modal-footer { padding: 16rpx 32rpx calc(16rpx + env(safe-area-inset-bottom)); display: flex; gap: 20rpx; border-top: 1rpx solid #f0f0f0; }
+.modal-btn { flex: 1; padding: 28rpx; border-radius: 24rpx; font-size: 30rpx; font-weight: 600; text-align: center; }
+.modal-btn.cancel { background: #f6f7f8; color: #5f6368; }
+.modal-btn.confirm { background: #1fbe6b; color: #fff; }
 </style>

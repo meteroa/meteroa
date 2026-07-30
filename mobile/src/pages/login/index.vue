@@ -24,16 +24,16 @@
         <view class="brand-logo">
           <svg viewBox="0 0 100 100" fill="none">
             <circle cx="50" cy="50" r="46" fill="#1a1d2e"/>
-            <circle cx="50" cy="50" r="42" fill="none" stroke="#1fbe6b" stroke-width="0.3" opacity="0.06"/>
-            <polygon points="50,7 52,14 58,14.5 53,18.5 55,25 50,21 45,25 47,18.5 42,14.5 48,14" fill="#f5a623"/>
-            <circle cx="18" cy="24" r="1.2" fill="#f5a623" opacity="0.3"/>
-            <circle cx="86" cy="22" r="1" fill="#f5a623" opacity="0.2"/>
-            <circle cx="86" cy="54" r="0.8" fill="#f5a623" opacity="0.15"/>
-            <circle cx="14" cy="54" r="0.8" fill="#f5a623" opacity="0.12"/>
-            <path d="M 22,84 C 28,58 30,36 32,20 C 40,28 47,35 50,40 C 53,35 60,28 68,20 C 70,36 72,58 78,84" stroke="#1fbe6b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="50" cy="56" r="13" fill="none" stroke="#f5a623" stroke-width="2.8"/>
-            <line x1="36" y1="56" x2="64" y2="56" stroke="#1fbe6b" stroke-width="0.8" opacity="0.12"/>
-            <line x1="28" y1="84" x2="72" y2="84" stroke="#f5a623" stroke-width="0.6" opacity="0.15"/>
+            <circle cx="50" cy="50" r="42" fill="none" stroke="#07c160" stroke-width="0.3" opacity="0.06"/>
+            <polygon points="50,7 52,14 58,14.5 53,18.5 55,25 50,21 45,25 47,18.5 42,14.5 48,14" fill="#07c160"/>
+            <circle cx="18" cy="24" r="1.2" fill="#07c160" opacity="0.3"/>
+            <circle cx="86" cy="22" r="1" fill="#07c160" opacity="0.2"/>
+            <circle cx="86" cy="54" r="0.8" fill="#07c160" opacity="0.15"/>
+            <circle cx="14" cy="54" r="0.8" fill="#07c160" opacity="0.12"/>
+            <path d="M 22,84 C 28,58 30,36 32,20 C 40,28 47,35 50,40 C 53,35 60,28 68,20 C 70,36 72,58 78,84" stroke="#07c160" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="50" cy="56" r="13" fill="none" stroke="#07c160" stroke-width="2.8"/>
+            <line x1="36" y1="56" x2="64" y2="56" stroke="#07c160" stroke-width="0.8" opacity="0.12"/>
+            <line x1="28" y1="84" x2="72" y2="84" stroke="#07c160" stroke-width="0.6" opacity="0.15"/>
           </svg>
         </view>
         <text class="brand-sub">Meteroa</text>
@@ -197,16 +197,17 @@ async function handleLogin() {
 
 <style scoped>
 .login-page {
-  --accent: #1fbe6b;
-  --accent-hover: #1cb062;
+  --accent: #07c160;
+  --accent-hover: #10b160;
+  --accent-active: #059050;
   --bg: #f6f7f8;
   --surface: #ffffff;
-  --fg: #000000;
-  --muted: #5f6368;
-  --meta: #8f9499;
-  --danger: #ea5b5b;
-  --border: #e5e5e5;
-  --font: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --fg: #1a1a1a;
+  --muted: #555555;
+  --meta: #888888;
+  --danger: #fa5151;
+  --border: #e0e0e0;
+  --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Helvetica Neue", Helvetica, Arial, sans-serif;
 
   display: flex;
   flex-direction: column;

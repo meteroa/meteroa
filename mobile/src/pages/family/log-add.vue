@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <view class="page-wrap">
     <FHHeader fallback-url="/pages/family/index" />
 
@@ -13,18 +13,13 @@
         <!-- Content input -->
         <view class="form-item">
           <text class="form-label">描述说明</text>
-          <textarea v-model="form.content" placeholder="补充详细描述（可选）" class="form-textarea"></textarea>
+          <FHMentionTextarea v-model="form.content" placeholder="补充详细描述..." />
         </view>
 
         <!-- Date picker -->
         <view class="form-item">
           <text class="form-label">事件日期 *</text>
-          <picker mode="date" @change="onDateChange" :value="form.logDate">
-            <view class="picker-box">
-              <text>{{ form.logDate || '请选择日期' }}</text>
-              <tm-icon name="calendar-2-line" size="16" color="#9ca3af"></tm-icon>
-            </view>
-          </picker>
+          <FHWheelDatePicker v-model="form.logDate" placeholder="请选择事件日期" />
         </view>
 
         <!-- Type picker -->
@@ -44,21 +39,8 @@
 
         <!-- Multi-Select Entities Picker -->
         <view class="form-item" style="margin-top: 32rpx;">
-          <text class="form-label">关联实体（可多选）</text>
-          <view v-if="loadingEntities" class="loading-entities">加载中...</view>
-          <view v-else class="entities-selector">
-            <view v-for="grp in groupedEntities" :key="grp.type" class="entity-group">
-              <text class="group-title">{{ grp.label }}</text>
-              <view class="entity-chips">
-                <view v-for="ent in grp.items" :key="ent.id" 
-                  class="entity-chip" 
-                  :class="{ active: selectedEntityIds.includes(ent.id) }" 
-                  @click="toggleEntity(ent.id)">
-                  {{ getEntityIconEmoji(ent.type) }} {{ ent.name }}
-                </view>
-              </view>
-            </view>
-          </view>
+          <text class="form-label">🏷️ 关联实体（可多选）</text>
+          <FHEntitySelector v-model="selectedEntityIds" />
         </view>
 
         <view class="submit-btn" @click="submitForm">保存事件</view>
@@ -73,6 +55,9 @@ import { ref, computed, onMounted } from 'vue';
 import { api } from '../../utils/api';
 import FHHeader from "../../components/FHHeader.vue";
 import FHTabbar from "../../components/FHTabbar.vue";
+import FHWheelDatePicker from "../../components/FHWheelDatePicker.vue";
+import FHMentionTextarea from "../../components/FHMentionTextarea.vue";
+import FHEntitySelector from "../../components/FHEntitySelector.vue";
 
 const form = ref({
   title: '',
@@ -97,51 +82,13 @@ const typeExplanations: Record<string, string> = {
 };
 
 const selectedEntityIds = ref<number[]>([]);
-const entities = ref<any[]>([]);
 const loadingEntities = ref(false);
 
 const typeIcons: Record<string, string> = { person: '👤', vehicle: '🚗', house: '🏠', pet: '🐾', account: '💰', device: '📱', other: '📋' };
 const typeLabels: Record<string, string> = { person: '家庭成员', vehicle: '车辆', house: '房产', pet: '宠物', account: '账户', device: '设备', other: '其他' };
 
-function getEntityIconEmoji(type: string) {
-  return typeIcons[type] || '📋';
-}
-
-const groupedEntities = computed(() => {
-  const map: Record<string, any[]> = {};
-  entities.value.forEach((e: any) => {
-    if (!map[e.type]) map[e.type] = [];
-    map[e.type].push(e);
-  });
-  return Object.entries(map).map(([type, items]) => ({
-    type,
-    label: typeLabels[type] || type,
-    items
-  }));
-});
-
-function toggleEntity(id: number) {
-  const idx = selectedEntityIds.value.indexOf(id);
-  if (idx >= 0) {
-    selectedEntityIds.value.splice(idx, 1);
-  } else {
-    selectedEntityIds.value.push(id);
-  }
-}
-
-async function loadEntities() {
-  loadingEntities.value = true;
-  try {
-    const res = await api.getEntities();
-    if (res.code === 200 && res.data) {
-      entities.value = res.data.items || res.data || [];
-    }
-  } catch (e) {
-    console.error(e);
-  } finally {
-    loadingEntities.value = false;
-  }
-}
+// Grouped entities logic can be removed if using FHEntitySelector, 
+// keeping selectedEntityIds for v-model.
 
 function onDateChange(e: any) {
   form.value.logDate = e.detail.value;
@@ -196,7 +143,7 @@ async function submitForm() {
 }
 
 onMounted(() => {
-  loadEntities();
+  // Pre-fill form if needed
 });
 </script>
 

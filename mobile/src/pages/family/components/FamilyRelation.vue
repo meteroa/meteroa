@@ -19,7 +19,7 @@
       <view class="rel-section-title" style="margin-bottom: 24rpx;">关系图谱</view>
       <canvas canvas-id="relationCanvas" class="graph-canvas" id="relationCanvas"
         @touchstart="onCanvasTouch" @touchmove="onCanvasMove" @touchend="onCanvasTouchEnd"></canvas>
-      
+
       <!-- Selected node details -->
       <view v-if="selectedNode" style="margin-top: 24rpx; padding: 20rpx 24rpx; background: #f6f7f8; border-radius: 16rpx; border: 1rpx solid #e5e5e5; text-align: left;">
         <tm-text :label="selectedNode.name" font-size="28" color="#333" _style="font-weight: 600;"></tm-text>
@@ -38,18 +38,22 @@
     <view class="rel-section" style="margin-top: 32rpx;">
       <view style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20rpx;">
         <view class="rel-section-title" style="margin: 0;">关系明细</view>
-        <view @click="openAddDialog" style="color: #1fbe6b; font-size: 26rpx; font-weight: 600; display: flex; align-items: center; gap: 4rpx; cursor: pointer;">
-          <tm-icon name="add-line" size="14" color="#1fbe6b"></tm-icon>
-          <text>添加关系</text>
-        </view>
       </view>
-      <view v-for="rel in relations" :key="rel.id" class="relation-item-card" @longpress="handleDeleteRelation(rel.id)">
-        <view style="display: flex; align-items: center; justify-content: space-between;">
-          <tm-text :label="rel.source.name" font-size="28" color="#333" _style="font-weight: 500;"></tm-text>
-          <view style="font-size: 24rpx; color: #1fbe6b; padding: 6rpx 20rpx; border-radius: 20rpx; background: rgba(31,190,107,0.1); font-weight: 600;">
-            {{ formatKinship(rel) }}
+      <view v-for="rel in relations" :key="rel.id" class="record-card-wrap">
+        <view class="relation-item-card" :style="{ transform: `translateX(${rel._swipeX || 0}rpx)` }"
+          @touchstart="onTouchStart($event, rel)" @touchmove="onTouchMove($event, rel)" @touchend="onTouchEnd(rel)">
+          <view style="display: flex; align-items: center; justify-content: space-between;">
+            <tm-text :label="rel.source.name" font-size="28" color="#333" _style="font-weight: 500;"></tm-text>
+            <view style="font-size: 24rpx; color: #1fbe6b; padding: 6rpx 20rpx; border-radius: 20rpx; background: rgba(31,190,107,0.1); font-weight: 600;">
+              {{ formatKinship(rel) }}
+            </view>
+            <tm-text :label="rel.target.name" font-size="28" color="#333" _style="font-weight: 500;"></tm-text>
           </view>
-          <tm-text :label="rel.target.name" font-size="28" color="#333" _style="font-weight: 500;"></tm-text>
+        </view>
+        <view class="swipe-actions">
+          <view class="swipe-btn delete" @click="handleDeleteRelation(rel.id)">
+            <text>删除</text>
+          </view>
         </view>
       </view>
       <view v-if="relations.length === 0" style="text-align: center; padding: 60rpx 0;">
@@ -57,48 +61,68 @@
       </view>
     </view>
 
-    <tm-modal v-model:show="showAddDialog" title="添加家庭关系" :height="600">
+    <!-- Bottom Sheet Form -->
+    <FHInputModal
+      v-model:visible="showAddDialog"
+      title="添加家庭关系"
+      @confirm="submitRelation"
+    >
       <view v-if="persons.length === 0" style="text-align: center; padding: 40rpx 0;">
-        <tm-text label="请先在家庭档案中创建家庭成员（type=person）" font-size="26" color="#8f9499"></tm-text>
+        <text style="font-size: 26rpx; color: #8f9499;">请先在家庭档案中创建家庭成员</text>
       </view>
-
       <view v-else>
-        <view style="margin-bottom: 30rpx;">
-          <tm-text label="成员A" font-size="28" color="#666" _style="margin-bottom: 10rpx; display: block;"></tm-text>
+        <view class="form-group">
+          <text class="form-label">成员A</text>
           <picker @change="onSourceChange" :value="sourceIndex" :range="personOptions" range-key="label">
-            <view style="height: 80rpx; background: #f5f7f6; border-radius: 12rpx; padding: 0 20rpx; display: flex; align-items: center; font-size: 28rpx; color: #333;">{{ personOptions[sourceIndex]?.label || '请选择' }}</view>
+            <view class="form-picker">{{ personOptions[sourceIndex]?.label || '请选择' }}</view>
           </picker>
         </view>
-        <view style="margin-bottom: 30rpx;">
-          <tm-text label="关系类型" font-size="28" color="#666" _style="margin-bottom: 10rpx; display: block;"></tm-text>
-          <picker @change="onRelTypeChange" :value="relTypeIndex" :range="relTypeOptions" range-key="label">
-            <view style="height: 80rpx; background: #f5f7f6; border-radius: 12rpx; padding: 0 20rpx; display: flex; align-items: center; font-size: 28rpx; color: #333;">{{ relTypeOptions[relTypeIndex]?.label }}</view>
-          </picker>
+        <view class="form-group">
+          <text class="form-label">关系类型</text>
+          <FHPickerGrid
+            :options="[
+              { value: 'parent', label: '父母', emoji: '👨‍👩‍👦' },
+              { value: 'spouse', label: '夫妻', emoji: '👩‍❤️‍👨' },
+              { value: 'child', label: '子女', emoji: '👶' },
+              { value: 'other', label: '亲戚/其他', emoji: '🤝' }
+            ]"
+            v-model="relType"
+            :cols="2"
+          />
         </view>
-        <view style="margin-bottom: 30rpx;">
-          <tm-text label="成员B" font-size="28" color="#666" _style="margin-bottom: 10rpx; display: block;"></tm-text>
+        <view class="form-group">
+          <text class="form-label">成员B</text>
           <picker @change="onTargetChange" :value="targetIndex" :range="personOptions" range-key="label">
-            <view style="height: 80rpx; background: #f5f7f6; border-radius: 12rpx; padding: 0 20rpx; display: flex; align-items: center; font-size: 28rpx; color: #333;">{{ personOptions[targetIndex]?.label || '请选择' }}</view>
+            <view class="form-picker">{{ personOptions[targetIndex]?.label || '请选择' }}</view>
           </picker>
         </view>
-        <tm-button color="green" :block="true" @click="submitRelation" :round="40">
-          <tm-icon name="check-line" size="18" color="white"></tm-icon>
-          <tm-text label="保存" color="white" font-size="28" _style="margin-left: 8rpx;"></tm-text>
-        </tm-button>
       </view>
-    </tm-modal>
+    </FHInputModal>
+
+    <!-- Delete Confirmation Modal -->
+    <FHDeleteModal
+      v-model:visible="showDeleteModal"
+      title="确认删除关系？"
+      sub-title="删除后双向关系也会移除"
+      @confirm="confirmDelete"
+    />
   </view>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, nextTick, getCurrentInstance } from 'vue';
 import { api } from '../../../utils/api';
+import FHInputModal from '../../../components/FHInputModal.vue';
+import FHPickerGrid from '../../../components/FHPickerGrid.vue';
+import FHDeleteModal from '../../../components/FHDeleteModal.vue';
 
 const instance = getCurrentInstance();
 
 const props = defineProps({
   members: { type: Array, default: () => [] }
 });
+
+defineExpose({ openAddDialog });
 
 const graphData = ref<any>({ nodes: [], edges: [] });
 const persons = ref<any[]>([]);
@@ -111,6 +135,11 @@ const showAddDialog = ref(false);
 const sourceIndex = ref(0);
 const targetIndex = ref(0);
 const relTypeIndex = ref(0);
+
+// Swipe gesture
+let touchStartX = 0;
+let touchStartY = 0;
+let swipedItem: any = null;
 
 const typeIcons: Record<string, string> = { vehicle: '🚗', house: '🏠', pet: '🐾', account: '💰', device: '📱', other: '📋' };
 const typeLabels: Record<string, string> = { vehicle: '车辆', house: '房产', pet: '宠物', account: '账户', device: '设备', other: '其他' };
@@ -192,7 +221,7 @@ async function loadRelations() {
   try {
     const res = await api.getFamilyRelations();
     if (res.code === 200) {
-      relations.value = res.data || [];
+      relations.value = (res.data || []).map((r: any) => ({ ...r, _swipeX: 0 }));
     }
   } catch (e) {
     console.error(e);
@@ -222,14 +251,14 @@ function formatKinship(rel: any): string {
   const sourceId = rel.source.id;
   const targetId = rel.target.id;
   const relationType = rel.relationType;
-  
+
   const sourceGender = getGenderById(sourceId);
   const targetGender = getGenderById(targetId);
-  
+
   if (relationType === 'spouse') {
     return '夫妻';
   }
-  
+
   if (relationType === 'parent') {
     if (sourceGender === 'male') {
       if (targetGender === 'male') return '父子';
@@ -242,7 +271,7 @@ function formatKinship(rel: any): string {
     }
     return '父母';
   }
-  
+
   if (relationType === 'child') {
     if (targetGender === 'male') {
       if (sourceGender === 'male') return '父子';
@@ -255,7 +284,7 @@ function formatKinship(rel: any): string {
     }
     return '子女';
   }
-  
+
   if (relationType === 'sibling') {
     if (sourceGender === 'male') {
       if (targetGender === 'male') return '兄弟';
@@ -268,18 +297,18 @@ function formatKinship(rel: any): string {
     }
     return '兄弟姐妹';
   }
-  
+
   return rel.label || relationType;
 }
 
 function formatCanvasKinship(r: any): string {
   const sourceGender = getGenderById(r.source);
   const targetGender = getGenderById(r.target);
-  
+
   if (r.relationType === 'spouse') {
     return '配偶';
   }
-  
+
   if (r.relationType === 'parent') {
     if (r.direction === 'outgoing') {
       if (sourceGender === 'male') return '父亲';
@@ -291,7 +320,7 @@ function formatCanvasKinship(r: any): string {
       return '子女';
     }
   }
-  
+
   if (r.relationType === 'child') {
     if (r.direction === 'outgoing') {
       if (sourceGender === 'male') return '儿子';
@@ -303,7 +332,7 @@ function formatCanvasKinship(r: any): string {
       return '父母';
     }
   }
-  
+
   if (r.relationType === 'sibling') {
     if (r.direction === 'outgoing') {
       if (sourceGender === 'male' && targetGender === 'male') return '哥哥/弟弟';
@@ -317,14 +346,14 @@ function formatCanvasKinship(r: any): string {
       return '兄弟姐妹';
     }
   }
-  
+
   return r.label || r.relationType;
 }
 
 function formatEdgeLabel(edge: any): string {
   const sourceGender = getGenderById(edge.source);
   const targetGender = getGenderById(edge.target);
-  
+
   if (edge.relationType === 'spouse') return '配偶';
   if (edge.relationType === 'parent') {
     if (sourceGender === 'male') return '父亲';
@@ -451,21 +480,59 @@ function onCanvasTouch(e: any) {
 function onCanvasMove() {}
 function onCanvasTouchEnd() {}
 
+// Swipe gesture handlers
+function onTouchStart(e: any, item: any) {
+  touchStartX = e.touches[0].clientX;
+  touchStartY = e.touches[0].clientY;
+  if (swipedItem && swipedItem !== item) {
+    swipedItem._swipeX = 0;
+  }
+}
+
+function onTouchMove(e: any, item: any) {
+  const dx = e.touches[0].clientX - touchStartX;
+  const dy = e.touches[0].clientY - touchStartY;
+  if (Math.abs(dx) < Math.abs(dy)) return;
+  if (dx < -30) {
+    item._swipeX = -160;
+    swipedItem = item;
+  } else if (dx > 30) {
+    item._swipeX = 0;
+    if (swipedItem === item) swipedItem = null;
+  }
+}
+
+function onTouchEnd(item: any) {
+  if ((item._swipeX || 0) > -80) {
+    item._swipeX = 0;
+  } else {
+    item._swipeX = -160;
+  }
+}
+
+// Modal overlay click
+function onOverlayClick() {
+  showAddDialog.value = false;
+}
+
+const relType = ref('parent');
+const showDeleteModal = ref(false);
+const deletingRelationId = ref<number | null>(null);
+
 function openAddDialog() {
   sourceIndex.value = 0;
   targetIndex.value = 0;
-  relTypeIndex.value = 0;
+  relType.value = 'parent';
   showAddDialog.value = true;
 }
 
 function onSourceChange(e: any) { sourceIndex.value = e.detail.value; }
 function onTargetChange(e: any) { targetIndex.value = e.detail.value; }
-function onRelTypeChange(e: any) { relTypeIndex.value = e.detail.value; }
 
 async function submitRelation() {
   const sourceEntityId = personOptions.value[sourceIndex.value]?.value;
   const targetEntityId = personOptions.value[targetIndex.value]?.value;
-  const relationType = relTypeOptions[relTypeIndex.value]?.value;
+  const relationType = relType.value;
 
   if (!sourceEntityId || !targetEntityId) return uni.showToast({ title: '请选择两个成员', icon: 'none' });
   if (sourceEntityId === targetEntityId) return uni.showToast({ title: '不能选择相同成员', icon: 'none' });
@@ -487,23 +554,22 @@ async function submitRelation() {
 }
 
 function handleDeleteRelation(id: number) {
-  uni.showModal({
-    title: '确认删除',
-    content: '删除后双向关系也会移除，确定？',
-    success: async (res) => {
-      if (res.confirm) {
-        try {
-          const r = await api.deleteFamilyRelation(id);
-          if (r.code === 200) {
-            uni.showToast({ title: '删除成功', icon: 'success' });
-            loadAll();
-          }
-        } catch (e) {
-          uni.showToast({ title: '删除失败', icon: 'none' });
-        }
-      }
+  deletingRelationId.value = id;
+  showDeleteModal.value = true;
+}
+
+async function confirmDelete() {
+  if (!deletingRelationId.value) return;
+  try {
+    const r = await api.deleteFamilyRelation(deletingRelationId.value);
+    if (r.code === 200) {
+      uni.showToast({ title: '删除成功', icon: 'success' });
+      showDeleteModal.value = false;
+      loadAll();
     }
-  });
+  } catch (e) {
+    uni.showToast({ title: '删除失败', icon: 'none' });
+  }
 }
 
 onMounted(() => loadAll());
@@ -527,6 +593,31 @@ onMounted(() => loadAll());
   background: #ffffff;
 }
 
-.relation-item-card { background: #ffffff; border: 1rpx solid #e5e5e5; border-radius: 24rpx; padding: 32rpx; margin-bottom: 16rpx; box-sizing: border-box; }
+/* Record Cards with Swipe */
+.record-card-wrap { position: relative; margin-bottom: 16rpx; overflow: hidden; border-radius: 24rpx; }
+.relation-item-card { background: #fff; border: 1rpx solid #e5e5e5; border-radius: 24rpx; padding: 32rpx; position: relative; z-index: 1; transition: transform 0.2s ease; box-sizing: border-box; }
 .relation-item-card:active { background-color: #f9fafb; }
+
+/* Swipe Actions */
+.swipe-actions { position: absolute; right: 0; top: 0; bottom: 0; display: flex; z-index: 0; }
+.swipe-btn { width: 80rpx; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 20rpx; font-weight: 500; color: #fff; gap: 4rpx; }
+.swipe-btn.delete { background: #ea5b5b; border-radius: 0 24rpx 24rpx 0; }
+
+/* Bottom Sheet Modal */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 101; align-items: flex-end; justify-content: center; }
+.modal-overlay.show { display: flex; }
+.modal-sheet { background: #fff; border-radius: 40rpx 40rpx 0 0; width: 100%; max-height: 85vh; display: flex; flex-direction: column; animation: sheetUp .25s ease; }
+@keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.modal-handle { width: 72rpx; height: 8rpx; background: #e5e5e5; border-radius: 4rpx; margin: 20rpx auto 0; }
+.modal-header { display: flex; justify-content: space-between; align-items: center; padding: 28rpx 32rpx 16rpx; }
+.modal-title { font-size: 34rpx; font-weight: 700; color: #000; }
+.modal-close { font-size: 36rpx; color: #8f9499; padding: 8rpx; }
+.modal-body { padding: 0 32rpx 16rpx; flex: 1; overflow-y: auto; }
+.form-group { margin-bottom: 28rpx; }
+.form-label { font-size: 26rpx; color: #5f6368; font-weight: 500; margin-bottom: 12rpx; display: block; }
+.form-picker { width: 100%; padding: 20rpx 24rpx; border: 1rpx solid #e5e5e5; border-radius: 20rpx; font-size: 28rpx; background: #fafafa; color: #000; box-sizing: border-box; }
+.modal-footer { padding: 16rpx 32rpx calc(16rpx + env(safe-area-inset-bottom)); display: flex; gap: 20rpx; border-top: 1rpx solid #f0f0f0; }
+.modal-btn { flex: 1; padding: 28rpx; border-radius: 24rpx; font-size: 30rpx; font-weight: 600; text-align: center; }
+.modal-btn.cancel { background: #f6f7f8; color: #5f6368; }
+.modal-btn.confirm { background: #1fbe6b; color: #fff; }
 </style>

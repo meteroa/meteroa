@@ -1,21 +1,39 @@
 :root {
+  /* WeChat Design System Tokens */
   --fh-bg-page: #f6f7f8;
+  --fh-bg-canvas: #ededed;
   --fh-bg-card: #ffffff;
-  --fh-bg-soft: rgba(0, 0, 0, 0.04);
-  --fh-bg-muted: rgba(0, 0, 0, 0.08);
-  --fh-bg-hero: linear-gradient(135deg, #ecfff1 0%, #e9f6ff 50%, #fff7df 100%);
-  --fh-text-primary: #000000;
-  --fh-text-secondary: #5f6368;
-  --fh-text-muted: #8f9499;
-  --fh-line: rgba(0, 0, 0, 0.08);
-  --fh-green: #1fbe6b;
-  --fh-green-soft: #dff7e9;
-  --fh-red: #ea5b5b;
-  --fh-blue: #4c8df6;
-  --fh-yellow: #f5b942;
+  --fh-bg-surface: #f7f7f7;
+  --fh-bg-soft: rgba(7, 193, 96, 0.06);
+  --fh-bg-muted: rgba(0, 0, 0, 0.04);
+  --fh-bg-hero: linear-gradient(135deg, #e8f8f0 0%, #f4fbf7 50%, #ffffff 100%);
+  
+  --fh-text-primary: #1a1a1a;
+  --fh-text-secondary: #555555;
+  --fh-text-muted: #888888;
+  --fh-text-link: #576b95;
+  
+  --fh-line: #e0e0e0;
+  --fh-line-soft: #eeeeee;
+  
+  --fh-green: #07c160;
+  --fh-green-hover: #10b160;
+  --fh-green-active: #059050;
+  --fh-green-soft: #e6f8ef;
+  
+  --fh-red: #fa5151;
+  --fh-red-soft: #fde8e8;
+  --fh-orange: #fab702;
+  --fh-blue: #576b95;
+  --fh-blue-soft: #edf2fc;
+  
   --fh-radius-xs: 8rpx;
   --fh-radius-sm: 16rpx;
   --fh-radius-md: 24rpx;
+  --fh-radius-lg: 32rpx;
   --fh-radius-pill: 999rpx;
-  --fh-shadow: 0 16rpx 40rpx rgba(18, 28, 45, 0.06);
+  
+  --fh-shadow-sm: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+  --fh-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06);
 }
+

@@ -2,7 +2,7 @@ import axios from 'axios'
 import type { ApiResponse } from './types'
 
 const client = axios.create({
-  baseURL: '/api',
+  baseURL: import.meta.env.VITE_API_URL || '/api',
   timeout: 15000,
   headers: { 'Content-Type': 'application/json' },
 })

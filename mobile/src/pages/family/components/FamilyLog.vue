@@ -10,10 +10,10 @@
           <tm-icon :name="showTypeDropdown ? 'arrow-up-s-line' : 'arrow-down-s-line'" size="14" color="#5f6368"></tm-icon>
         </view>
         <view class="dropdown-menu" v-if="showTypeDropdown">
-          <view 
-            v-for="opt in typeOptions" 
-            :key="opt.value" 
-            class="dropdown-item" 
+          <view
+            v-for="opt in typeOptions"
+            :key="opt.value"
+            class="dropdown-item"
             :class="{ active: selectedType === opt.value }"
             @click="selectType(opt.value)">
             {{ opt.label }}
@@ -35,9 +35,9 @@
             <text>全部展示</text>
           </view>
           <!-- Active entities -->
-          <view 
-            v-for="ent in entities" 
-            :key="ent.id" 
+          <view
+            v-for="ent in entities"
+            :key="ent.id"
             class="dropdown-item checkbox-item"
             :class="{ active: selectedEntityIds.includes(ent.id) }"
             @click.stop="toggleSelectEntity(ent.id)">
@@ -62,67 +62,88 @@
         <tm-text label="没有找到符合筛选条件的事件" font-size="28" color="#8f9499"></tm-text>
       </view>
 
-      <view 
-        v-for="event in filteredEvents" 
-        :key="event.id" 
-        class="event-card"
-        :class="{ 'system-card': event.category === 'system' }"
-        @longpress="handleLongPress(event)">
-        
-        <!-- Manual Note Card -->
-        <view v-if="event.category === 'manual'">
-          <view class="card-header">
-            <text :class="['type-badge', event.type]">{{ typeLabels[event.type] || event.type }}</text>
-            <text class="category-lbl manual">✏️ 生活记事</text>
-          </view>
-          
-          <view class="event-title">{{ event.title }}</view>
-          <view v-if="event.content" class="event-content">{{ event.content }}</view>
-          
-          <!-- Associated Entities tags -->
-          <view v-if="event.relatedEntities && event.relatedEntities.length > 0" class="event-associates">
-            <text class="assoc-lbl">关联档案：</text>
-            <view class="assoc-tags">
-              <view v-for="ent in event.relatedEntities" :key="ent.id" class="assoc-tag">
-                {{ typeIcons[ent.type] || '📋' }} {{ ent.name }}
-              </view>
+      <!-- Manual event card with swipe-to-delete -->
+      <view
+        v-for="event in filteredEvents"
+        :key="event.id">
+
+        <view v-if="event.category === 'manual'" class="record-card-wrap">
+          <view class="swipe-actions">
+            <view class="swipe-btn delete" @click="onSwipeDelete(event)">
+              <text style="font-size: 32rpx;">🗑️</text>
+              <text>删除</text>
             </view>
           </view>
+          <view
+            class="event-card"
+            @touchstart="onTouchStart($event, event)"
+            @touchmove.stop.prevent="onTouchMove($event, event)"
+            @touchend="onTouchEnd(event)"
+            :style="{ transform: `translateX(${event._swipeX || 0}rpx)` }">
 
-          <view class="card-footer">
-            <text>👤 {{ event.creator?.nickname || '未知' }} · {{ event.date }}</text>
-            <text class="longpress-hint">长按可删除</text>
+            <!-- Manual Note Card -->
+            <view>
+              <view class="card-header">
+                <text :class="['type-badge', event.type]">{{ typeLabels[event.type] || event.type }}</text>
+                <text class="category-lbl manual">✏️ 生活记事</text>
+              </view>
+
+              <view class="event-title">{{ event.title }}</view>
+              <view v-if="event.content" class="event-content">{{ event.content }}</view>
+
+              <!-- Associated Entities tags -->
+              <view v-if="event.relatedEntities && event.relatedEntities.length > 0" class="event-associates">
+                <text class="assoc-lbl">关联对象：</text>
+                <view class="assoc-tags">
+                  <view v-for="ent in event.relatedEntities" :key="ent.id" class="assoc-tag" @click.stop="goToEntityDetail(ent)">
+                    {{ typeIcons[ent.type] || '📋' }} {{ ent.name }}
+                  </view>
+                </view>
+              </view>
+
+              <view class="card-footer">
+                <text>👤 {{ event.creator?.nickname || '未知' }} · {{ formatEventTime(event.date, event.createdAt) }}</text>
+              </view>
+            </view>
           </view>
         </view>
 
-        <!-- System Activity Card -->
-        <view v-else-if="event.category === 'system'" class="system-inner">
-          <view class="card-header">
-            <text class="type-badge system">{{ systemTypeLabels[event.type] || '动态' }}</text>
-            <text class="category-lbl system">🤖 家庭动态</text>
-          </view>
-
-          <view class="system-body">
-            <text class="system-icon">{{ systemIcons[event.type] || '📋' }}</text>
-            <view class="system-main">
-              <view class="event-title system">{{ event.title }}</view>
-              <view v-if="event.content" class="event-content system">{{ event.content }}</view>
+        <!-- System Activity Card (no swipe) -->
+        <view
+          v-else-if="event.category === 'system'"
+          class="event-card system-card">
+          <view class="system-inner">
+            <view class="card-header">
+              <text class="type-badge system">{{ systemTypeLabels[event.type] || '动态' }}</text>
+              <text class="category-lbl system">🤖 家庭动态</text>
             </view>
-          </view>
 
-          <!-- Resolved Associated Entity for System event -->
-          <view v-if="event.relatedEntities && event.relatedEntities.length > 0" class="event-associates system">
-            <text class="assoc-lbl">关联档案：</text>
-            <view class="assoc-tags">
-              <view v-for="ent in event.relatedEntities" :key="ent.id" class="assoc-tag">
-                {{ typeIcons[ent.type] || '📋' }} {{ ent.name }}
+            <view class="system-body">
+              <text class="system-icon">{{ systemIcons[event.type] || '📋' }}</text>
+              <view class="system-main">
+                <view style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 6rpx; line-height: 1.5;">
+                  <text style="font-size: 28rpx; font-weight: 700; color: #1a202c;">{{ event.operator || '家庭成员' }}</text>
+                  <text style="font-size: 26rpx; color: #4a5568;">{{ renderEventAction(event) }}</text>
+                </view>
+                <text v-if="event.targetName" style="font-size: 22rpx; color: #64748b; margin-top: 4rpx; display: block;">关联对象：{{ event.targetName }}</text>
+                <view v-if="event.content" class="event-content system">{{ event.content }}</view>
               </view>
             </view>
-          </view>
 
-          <view class="card-footer">
-            <text>📅 {{ event.date }}</text>
-            <text class="readonly-hint">系统自动记录</text>
+            <!-- Resolved Associated Entity for System event -->
+            <view v-if="event.relatedEntities && event.relatedEntities.length > 0" class="event-associates system">
+              <text class="assoc-lbl">关联对象：</text>
+              <view class="assoc-tags">
+                <view v-for="ent in event.relatedEntities" :key="ent.id" class="assoc-tag" @click.stop="goToEntityDetail(ent)">
+                  {{ typeIcons[ent.type] || '📋' }} {{ ent.name }}
+                </view>
+              </view>
+            </view>
+
+            <view class="card-footer">
+              <text>📅 {{ formatEventTime(event.date, event.createdAt) }}</text>
+              <text class="readonly-hint">系统自动记录</text>
+            </view>
           </view>
         </view>
 
@@ -140,6 +161,42 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['refresh']);
+
+// Event template mapping for system cards
+const EVENT_TEMPLATES: Record<string, string> = {
+  consumption: '记录了一笔 {attributes.amount} 元的 {attributes.category}费',
+  expense: '记录了一笔 {attributes.amount} 元的 {attributes.expenseType}费',
+  task_created: '新增了一项待办：{attributes.taskName}',
+  task_completed: '完成了一项待办：{attributes.taskName}',
+  asset_change: '更新了资产 {attributes.assetName}',
+  refuel: '添加了加油/充电记录',
+  vehicle_log: '添加了车辆日志',
+};
+
+function renderEventAction(event: any): string {
+  const template = EVENT_TEMPLATES[event.type] || '添加了一条新记录';
+  return template.replace(/\{(\w+(?:\.\w+)*)\}/g, (_: string, path: string) => {
+    const parts = path.split('.');
+    let val: any = event;
+    for (const p of parts) val = val?.[p];
+    return val ?? '未知';
+  });
+}
+
+function formatEventTime(date: string, createdAt: string): string {
+  if (createdAt) {
+    try {
+      const d = new Date(createdAt.replace(/-/g, '/'));
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      const h = String(d.getHours()).padStart(2, '0');
+      const min = String(d.getMinutes()).padStart(2, '0');
+      return `${y}-${m}-${day} ${h}:${min}`;
+    } catch { /* fall through */ }
+  }
+  return date || '';
+}
 
 // Data states
 const manualLogs = ref<any[]>([]);
@@ -276,6 +333,46 @@ async function refreshAll() {
   uni.hideLoading();
 }
 
+// Swipe-to-delete state
+let touchStartX = 0;
+let touchStartY = 0;
+let swipedItem: any = null;
+
+function onTouchStart(e: any, item: any) {
+  touchStartX = e.touches[0].clientX;
+  touchStartY = e.touches[0].clientY;
+  if (swipedItem && swipedItem !== item) {
+    swipedItem._swipeX = 0;
+  }
+}
+
+function onTouchMove(e: any, item: any) {
+  const dx = e.touches[0].clientX - touchStartX;
+  const dy = e.touches[0].clientY - touchStartY;
+  if (Math.abs(dx) < Math.abs(dy)) return;
+  if (dx < -30) {
+    item._swipeX = -160;
+    swipedItem = item;
+  } else if (dx > 30) {
+    item._swipeX = 0;
+    if (swipedItem === item) swipedItem = null;
+  }
+}
+
+function onTouchEnd(item: any) {
+  if ((item._swipeX || 0) > -80) {
+    item._swipeX = 0;
+  } else {
+    item._swipeX = -160;
+  }
+}
+
+function onSwipeDelete(event: any) {
+  event._swipeX = 0;
+  if (swipedItem === event) swipedItem = null;
+  handleLongPress(event);
+}
+
 // Combine and sort events
 const allEvents = computed(() => {
   const list: any[] = [];
@@ -291,16 +388,17 @@ const allEvents = computed(() => {
       date: l.logDate,
       type: l.logType,
       relatedEntities: l.relatedEntities || [],
-      entityId: l.entityId,
+      entityId: l.entity?.id || l.entityId,
       creator: l.creator || l.user,
-      createdAt: l.createdAt
+      createdAt: l.createdAt,
+      _swipeX: 0,
     });
   });
 
   // Map timeline events (家庭动态), excluding type: 'log'
   timelineEvents.value.forEach((item: any) => {
     if (item.type === 'log') return;
-    
+
     // Resolve entity info if present
     const relatedEntities: any[] = [];
     if (item.entityId) {
@@ -322,7 +420,11 @@ const allEvents = computed(() => {
       entityId: item.entityId,
       creator: null,
       createdAt: item.createdAt,
-      userId: item.userId
+      userId: item.userId,
+      operator: item.operator || item.metadata?.creatorName || '家庭成员',
+      targetName: item.targetName || item.metadata?.entityName || null,
+      targetType: item.targetType || null,
+      attributes: item.attributes || {},
     });
   });
 
@@ -383,7 +485,7 @@ const filteredEvents = computed(() => {
 // Delete manual log
 function handleLongPress(event: any) {
   if (event.category !== 'manual') return; // Read-only system events
-  
+
   uni.showModal({
     title: '确认删除事件',
     content: `确定要删除生活记事 [${event.title}] 吗？`,
@@ -401,6 +503,12 @@ function handleLongPress(event: any) {
         }
       }
     }
+  });
+}
+
+function goToEntityDetail(ent: any) {
+  uni.navigateTo({
+    url: `/pages/entity/detail?id=${ent.id}`
   });
 }
 
@@ -607,6 +715,9 @@ onMounted(() => {
   border: 1rpx solid #e5e5e5;
   box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.01);
   box-sizing: border-box;
+  position: relative;
+  z-index: 1;
+  transition: transform 0.15s ease;
 }
 
 .event-card.system-card {
@@ -729,12 +840,42 @@ onMounted(() => {
   border-top: 1rpx solid #f3f4f6;
   padding-top: 14rpx;
 }
-.longpress-hint {
-  color: #9ca3af;
-  font-size: 20rpx;
-}
 .readonly-hint {
   color: #9ca3af;
   font-size: 20rpx;
+}
+
+/* Swipe-to-delete */
+.record-card-wrap {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24rpx;
+  margin-bottom: 24rpx;
+}
+
+.swipe-actions {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  z-index: 0;
+}
+
+.swipe-btn {
+  width: 80rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 20rpx;
+  font-weight: 500;
+  color: #fff;
+  gap: 4rpx;
+}
+
+.swipe-btn.delete {
+  background: #ea5b5b;
+  border-radius: 0 24rpx 24rpx 0;
 }
 </style>

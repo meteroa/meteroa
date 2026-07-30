@@ -43,14 +43,14 @@
 
         <!-- Quick Entry Row matching demo -->
         <view class="quick-entry-row">
-          <button class="btn-quick-primary" @click="goRefuel">{{ isEV ? '⚡ 充电记录' : '⛽ 加油记录' }}</button>
-          <button class="btn-quick-secondary" @click="goExpense">💰 费用记录</button>
-          <button class="btn-quick-secondary" @click="goLog">📝 事件记录</button>
+          <button class="btn-quick-primary" @click="goRefuel">{{ isEV ? '⚡ 充能记录' : '⛽ 充能记录' }}</button>
+          <button class="btn-quick-secondary" @click="goExpense">💰 车辆费用</button>
+          <button class="btn-quick-secondary" @click="goLog">📝 车辆日志</button>
         </view>
 
         <!-- Fuel Stats Grid (4 columns) -->
         <view class="section-header">
-          <text class="section-title">{{ isEV ? '电耗统计' : '油耗统计' }}</text>
+          <text class="section-title">{{ isEV ? '电耗统计' : '能耗统计' }}</text>
           <text class="section-more" @click="goList">详情</text>
         </view>
         <view class="stats-grid">
@@ -59,7 +59,7 @@
               <text class="stat-val-num">{{ fuelStats.avgConsumption || '--' }}</text>
               <text class="stat-unit">{{ isEV ? 'kWh/100km' : 'L/100km' }}</text>
             </view>
-            <text class="stat-lbl">{{ isEV ? '平均电耗' : '平均油耗' }}</text>
+            <text class="stat-lbl">{{ isEV ? '平均电耗' : '平均能耗' }}</text>
           </view>
           <view class="stat-card">
             <view class="stat-val color-blue">
@@ -82,12 +82,23 @@
           </view>
         </view>
 
-        <!-- Fuel Trend Chart -->
+        <!-- 6-Month Energy Consumption Bar Chart -->
         <view class="section-header" v-if="trendCats.length > 0">
-          <text class="section-title">{{ isEV ? '电耗趋势 (近半年)' : '油耗趋势 (近半年)' }}</text>
+          <text class="section-title">近6个月能耗趋势</text>
         </view>
         <view class="chart-card" v-if="trendCats.length > 0">
-          <text class="chart-title">近 6 个月{{ isEV ? '电耗 (kWh/100km)' : '油耗 (L/100km)' }}</text>
+          <text class="chart-title">{{ isEV ? '能耗 (kWh/100km)' : '能耗 (L/100km)' }}</text>
+          <view class="trend-chart-area">
+            <FHChart type="column" :categories="trendCats" :series="trendSeries" :height="160" :colors="['#1fbe6b']" />
+          </view>
+        </view>
+
+        <!-- Fuel Trend Line Chart -->
+        <view class="section-header" v-if="trendCats.length > 0">
+          <text class="section-title">{{ isEV ? '电耗走势 (近半年)' : '能耗走势 (近半年)' }}</text>
+        </view>
+        <view class="chart-card" v-if="trendCats.length > 0">
+          <text class="chart-title">近 6 个月{{ isEV ? '电耗 (kWh/100km)' : '能耗 (L/100km)' }}</text>
           <view class="trend-chart-area">
             <FHChart type="line" :categories="trendCats" :series="trendSeries" :height="160" :colors="['#1fbe6b']" />
           </view>
@@ -203,20 +214,24 @@ function getVehicleImage(icon: string) {
 
 const totalCost = computed(() => {
   if (!lifecycleStats.value) return 0;
-  return (Number(lifecycleStats.value.fuelCost) || 0) +
-    (Number(lifecycleStats.value.maintenanceCost) || 0) +
-    (Number(lifecycleStats.value.insuranceCost) || 0) +
-    (Number(lifecycleStats.value.otherCost) || 0);
+  return Number(lifecycleStats.value.grandTotal) || 0;
 });
 
+const LIFECYCLE_COLORS: Record<string, string> = {
+  fuel: '#1fbe6b', maintenance: '#4c8df6', insurance: '#f5b942',
+  tax: '#ec4899', parking: '#8b5cf6', toll: '#06b6d4',
+  wash: '#f97316', other: '#8f9499',
+};
+
 const lifecycleItems = computed(() => {
-  const l = lifecycleStats.value || {};
-  return [
-    { label: isEV.value ? "总电费" : "总油费", value: "¥" + formatShortNum(l.fuelCost || 0), percent: getPercent(l.fuelCost), color: "#1fbe6b" },
-    { label: "保养 / 维修", value: "¥" + formatShortNum(l.maintenanceCost || 0), percent: getPercent(l.maintenanceCost), color: "#4c8df6" },
-    { label: "保险", value: "¥" + formatShortNum(l.insuranceCost || 0), percent: getPercent(l.insuranceCost), color: "#f5b942" },
-    { label: "其他杂项", value: "¥" + formatShortNum(l.otherCost || 0), percent: getPercent(l.otherCost), color: "#8f9499" },
-  ];
+  const stats = lifecycleStats.value;
+  if (!stats || !stats.breakdown) return [];
+  return stats.breakdown.map((b: any) => ({
+    label: b.type === 'fuel' ? (isEV.value ? '总电费' : '总油费') : b.label,
+    value: '¥' + formatShortNum(b.total),
+    percent: b.percent,
+    color: LIFECYCLE_COLORS[b.type] || '#8f9499',
+  }));
 });
 
 const avgDistance = computed(() => {
@@ -366,10 +381,10 @@ onMounted(() => { loadVehicles(); });
 
 <style scoped>
 .page-wrap { display: flex; flex-direction: column; height: 100vh; background: #f6f7f8; overflow: hidden; box-sizing: border-box; }
-.content-scroll { flex: 1; overflow-x: hidden; padding: 24rpx; box-sizing: border-box; }
+.content-scroll { flex: 1; height: 0; overflow-y: auto; overflow-x: hidden; padding: 24rpx; box-sizing: border-box; }
 
 /* Vehicle Hero Card */
-.vehicle-hero { position: relative; overflow: hidden; background: linear-gradient(135deg, #1a1a2e 0%, #2d2d5e 100%); border-radius: 32rpx; padding: 40rpx; color: #fff; box-shadow: 0 8rpx 24rpx rgba(26, 26, 46, 0.15); animation: fadeIn 0.3s ease; }
+.vehicle-hero { position: relative; overflow: hidden; background: linear-gradient(135deg, #1a1a2e 0%, #2d2d5e 100%); border-radius: 32rpx; padding: 40rpx; color: #ffffff; box-shadow: 0 8rpx 24rpx rgba(26, 26, 46, 0.15); animation: fadeIn 0.3s ease; }
 .vhero-bg-circle { position: absolute; top: -100rpx; right: -40rpx; width: 400rpx; height: 400rpx; background: rgba(255, 255, 255, 0.04); border-radius: 50%; pointer-events: none; }
 .vhero-left { position: relative; z-index: 3; display: flex; flex-direction: column; width: 60%; }
 .vhero-brand { font-size: 26rpx; opacity: 0.7; }
@@ -386,69 +401,69 @@ onMounted(() => { loadVehicles(); });
 
 /* Quick Entry Row */
 .quick-entry-row { display: flex; gap: 16rpx; margin-top: 24rpx; }
-.btn-quick-primary { flex: 1; padding: 24rpx 12rpx; background: #1fbe6b; color: #fff; border: none; border-radius: 24rpx; font-size: 26rpx; font-weight: 600; text-align: center; white-space: nowrap; }
-.btn-quick-primary:active { opacity: 0.85; }
-.btn-quick-secondary { flex: 1; padding: 24rpx 12rpx; background: #fff; color: #000; border: 1.5px solid #e5e5e5; border-radius: 24rpx; font-size: 26rpx; font-weight: 500; text-align: center; white-space: nowrap; }
-.btn-quick-secondary:active { background: #f9fafb; }
+.btn-quick-primary { flex: 1; padding: 24rpx 12rpx; background: #07c160; color: #ffffff; border: none; border-radius: 24rpx; font-size: 26rpx; font-weight: 600; text-align: center; white-space: nowrap; transition: background 0.15s ease; }
+.btn-quick-primary:active { background: #059050; }
+.btn-quick-secondary { flex: 1; padding: 24rpx 12rpx; background: #ffffff; color: #1a1a1a; border: 1.5px solid #e0e0e0; border-radius: 24rpx; font-size: 26rpx; font-weight: 500; text-align: center; white-space: nowrap; }
+.btn-quick-secondary:active { background: #f7f7f7; }
 
 /* Section Header */
 .section-header { display: flex; justify-content: space-between; align-items: center; margin: 40rpx 0 20rpx; }
-.section-title { font-size: 32rpx; font-weight: 700; color: #000; }
-.section-more { font-size: 26rpx; color: #1fbe6b; font-weight: 500; }
+.section-title { font-size: 32rpx; font-weight: 600; color: #1a1a1a; }
+.section-more { font-size: 26rpx; color: #576b95; font-weight: 500; }
 
 /* Fuel Stats Grid */
 .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16rpx; animation: fadeIn 0.3s ease 0.08s both; }
-.stat-card { background: #fff; border: 1rpx solid #e5e5e5; border-radius: 24rpx; padding: 28rpx 20rpx; text-align: center; box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.02); }
+.stat-card { background: #ffffff; border: 1rpx solid #e0e0e0; border-radius: 24rpx; padding: 28rpx 20rpx; text-align: center; box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.03); }
 .stat-val { font-size: 32rpx; font-weight: 700; line-height: 1.2; display: flex; flex-direction: row; align-items: baseline; justify-content: center; gap: 4rpx; }
 .stat-val-num { display: inline; }
-.stat-unit { font-size: 18rpx; font-weight: 400; color: #8f9499; }
-.color-green { color: #1fbe6b; }
-.color-blue { color: #4c8df6; }
-.color-orange { color: #f5b942; }
-.stat-lbl { font-size: 20rpx; color: #8f9499; margin-top: 8rpx; display: block; }
+.stat-unit { font-size: 18rpx; font-weight: 400; color: #888888; }
+.color-green { color: #07c160; }
+.color-blue { color: #576b95; }
+.color-orange { color: #fab702; }
+.stat-lbl { font-size: 20rpx; color: #888888; margin-top: 8rpx; display: block; }
 
 /* Chart Card */
-.chart-card { background: #fff; border: 1rpx solid #e5e5e5; border-radius: 24rpx; padding: 32rpx; animation: fadeIn 0.3s ease 0.15s both; }
-.chart-title { font-size: 26rpx; font-weight: 600; margin-bottom: 24rpx; color: #5f6368; display: block; }
+.chart-card { background: #ffffff; border: 1rpx solid #e0e0e0; border-radius: 24rpx; padding: 32rpx; animation: fadeIn 0.3s ease 0.15s both; }
+.chart-title { font-size: 26rpx; font-weight: 600; margin-bottom: 24rpx; color: #555555; display: block; }
 .trend-chart-area { height: 320rpx; }
 
 /* Lifecycle Cost Breakdown */
-.lifecycle-card { background: #fff; border: 1rpx solid #e5e5e5; border-radius: 24rpx; padding: 0 32rpx; box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.02); }
+.lifecycle-card { background: #ffffff; border: 1rpx solid #e0e0e0; border-radius: 24rpx; padding: 0 32rpx; box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.03); }
 .lifecycle-list { display: flex; flex-direction: column; }
-.lifecycle-item { display: flex; justify-content: space-between; align-items: center; padding: 28rpx 0; border-bottom: 1rpx solid #e5e5e5; }
+.lifecycle-item { display: flex; justify-content: space-between; align-items: center; padding: 28rpx 0; border-bottom: 1rpx solid #e0e0e0; }
 .lifecycle-info { display: flex; align-items: center; gap: 20rpx; }
 .lifecycle-dot { width: 16rpx; height: 16rpx; border-radius: 50%; }
-.lifecycle-name { font-size: 28rpx; color: #333; }
-.lifecycle-name.bold { font-weight: 600; color: #000; }
+.lifecycle-name { font-size: 28rpx; color: #555555; }
+.lifecycle-name.bold { font-weight: 600; color: #1a1a1a; }
 .lifecycle-amount { font-size: 28rpx; font-weight: 600; }
-.lifecycle-amount.bold { font-weight: 700; font-size: 34rpx; color: #000; }
-.total-item { border-bottom: none; border-top: 2rpx dashed #e5e5e5; margin-top: 8rpx; padding-top: 36rpx; padding-bottom: 16rpx; background: linear-gradient(to right, #f0fdf4, #ffffff); margin-left: -32rpx; margin-right: -32rpx; padding-left: 32rpx; padding-right: 32rpx; border-radius: 0; }
-.bg-fg { background-color: #1fbe6b; }
+.lifecycle-amount.bold { font-weight: 700; font-size: 34rpx; color: #1a1a1a; }
+.total-item { border-bottom: none; border-top: 2rpx dashed #e0e0e0; margin-top: 8rpx; padding-top: 36rpx; padding-bottom: 16rpx; background: linear-gradient(to right, #e6f8ef, #ffffff); margin-left: -32rpx; margin-right: -32rpx; padding-left: 32rpx; padding-right: 32rpx; border-radius: 0; }
+.bg-fg { background-color: #07c160; }
 
 /* Operations List */
 .operations-list { display: flex; flex-direction: column; gap: 16rpx; }
-.operation-item { display: flex; align-items: center; gap: 24rpx; padding: 28rpx; background: #fff; border: 1rpx solid #e5e5e5; border-radius: 24rpx; cursor: pointer; box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.02); }
+.operation-item { display: flex; align-items: center; gap: 24rpx; padding: 28rpx; background: #ffffff; border: 1rpx solid #e0e0e0; border-radius: 24rpx; cursor: pointer; box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.03); }
 .op-icon { width: 80rpx; height: 80rpx; border-radius: 24rpx; display: flex; align-items: center; justify-content: center; font-size: 36rpx; flex-shrink: 0; }
 .op-info { flex: 1; display: flex; flex-direction: column; gap: 4rpx; }
-.op-title { font-size: 28rpx; font-weight: 500; color: #000; }
-.op-detail { font-size: 22rpx; color: #8f9499; }
+.op-title { font-size: 28rpx; font-weight: 500; color: #1a1a1a; }
+.op-detail { font-size: 22rpx; color: #888888; }
 .op-right { text-align: right; display: flex; flex-direction: column; gap: 4rpx; }
-.op-amount { font-size: 28rpx; font-weight: 600; color: #ea5b5b; }
+.op-amount { font-size: 28rpx; font-weight: 600; color: #fa5151; }
 .op-consumption { font-size: 24rpx; font-weight: 500; }
-.op-consumption.consumption-normal { color: #1fbe6b; }
-.op-consumption.consumption-high { color: #ea5b5b; }
-.op-date { font-size: 22rpx; color: #8f9499; }
+.op-consumption.consumption-normal { color: #07c160; }
+.op-consumption.consumption-high { color: #fa5151; }
+.op-date { font-size: 22rpx; color: #888888; }
 
-.empty-state-card { background: #fff; border-radius: 24rpx; padding: 60rpx 0; text-align: center; border: 1rpx solid #e5e5e5; }
-.empty-text { font-size: 26rpx; color: #8f9499; }
+.empty-state-card { background: #ffffff; border-radius: 24rpx; padding: 60rpx 0; text-align: center; border: 1rpx solid #e0e0e0; }
+.empty-text { font-size: 26rpx; color: #888888; }
 
-.empty-prompt-card { background: #fff; border-radius: 24rpx; padding: 48rpx; text-align: center; border: 1rpx solid #e5e5e5; }
+.empty-prompt-card { background: #ffffff; border-radius: 24rpx; padding: 48rpx; text-align: center; border: 1rpx solid #e0e0e0; }
 .modal-form-wrap { padding-top: 16rpx; display: flex; flex-direction: column; }
-.fuel-type-dropdown { position: absolute; top: 84rpx; left: 0; right: 0; background: #fff; border: 1rpx solid #e2e8f0; border-radius: 12rpx; box-shadow: 0 8rpx 32rpx rgba(0,0,0,0.12); z-index: 10; overflow: hidden; }
-.fuel-type-option { display: flex; align-items: center; justify-content: space-between; padding: 24rpx 20rpx; font-size: 28rpx; color: #333; border-bottom: 1rpx solid #f0f0f0; }
-.fuel-type-option:active { background: #f0fdf4; }
+.fuel-type-dropdown { position: absolute; top: 84rpx; left: 0; right: 0; background: #ffffff; border: 1rpx solid #e0e0e0; border-radius: 12rpx; box-shadow: 0 8rpx 32rpx rgba(0,0,0,0.12); z-index: 10; overflow: hidden; }
+.fuel-type-option { display: flex; align-items: center; justify-content: space-between; padding: 24rpx 20rpx; font-size: 28rpx; color: #1a1a1a; border-bottom: 1rpx solid #eeeeee; }
+.fuel-type-option:active { background: #e6f8ef; }
 .fuel-type-option:last-child { border-bottom: none; }
-.fuel-type-option.selected { color: #1fbe6b; font-weight: 600; background: #f0fdf4; }
+.fuel-type-option.selected { color: #07c160; font-weight: 600; background: #e6f8ef; }
 
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(8px); }

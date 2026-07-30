@@ -14,9 +14,9 @@
       </svg>
     </view>
 
-    <!-- Content Scroll -->
-    <scroll-view scroll-y class="content-scroll" :refresher-enabled="true" :refresher-triggered="refreshing" @refresherrefresh="onRefresherrefresh">
-      
+    <!-- Content -->
+    <scroll-view scroll-y class="content-scroll">
+
       <!-- Hero Card -->
       <view class="hero-card" @click="goToStatistics">
         <view class="hero-circle-1"></view>
@@ -58,9 +58,9 @@
             <view class="quick-icon icon-acc">💰</view>
             <text class="quick-label">账目</text>
           </view>
-          <view class="quick-action" @click="goToRefuel">
-            <view class="quick-icon icon-ref">⛽</view>
-            <text class="quick-label">加油充电</text>
+          <view class="quick-action" @click="goToPurchase">
+            <view class="quick-icon icon-ref" style="background:#dcfce7;">🛒</view>
+            <text class="quick-label">采购计划</text>
           </view>
           <view class="quick-action" @click="goToTodo">
             <view class="quick-icon icon-tod">📋</view>
@@ -74,17 +74,13 @@
             <view class="quick-icon icon-log">📝</view>
             <text class="quick-label">事件</text>
           </view>
-          <view class="quick-action" @click="goToFamilyMembers">
-            <view class="quick-icon icon-rel">🔗</view>
-            <text class="quick-label">关系</text>
-          </view>
         </view>
       </view>
 
       <!-- Recent Transactions Section -->
       <view class="section-header">
-        <text class="section-title">最近收支</text>
-        <text class="section-more" @click="goToStatistics">查看全部</text>
+        <text class="section-title">最近记录</text>
+        <text class="section-more" @click="goToFamilyLogs">查看全部</text>
       </view>
       
       <view class="empty-state-card" v-if="records.length === 0">
@@ -141,22 +137,30 @@
       </view>
 
       <!-- Recent Todos Section -->
-      <view class="section-header" v-if="todos.length > 0">
+      <view class="section-header">
         <text class="section-title">最近待办</text>
         <text class="section-more" @click="goToTodo">全部</text>
       </view>
-      
-      <view class="todo-card" v-if="todos.length > 0">
-        <view class="home-todo-item" v-for="item in todos" :key="item.id" @click="goToTodo">
-          <view :class="['home-todo-check', { done: item.status === 1 }]">
-            <text style="font-size: 16rpx; color: #fff;" v-if="item.status === 1">✓</text>
+
+      <view class="empty-state-card" v-if="todos.length === 0">
+        <text class="empty-text">暂无待办事项</text>
+      </view>
+
+      <view class="record-groups-list" v-else>
+        <view class="record-group">
+          <view class="record-item" v-for="item in todos" :key="item.id" @click="goToTodo">
+            <view class="record-left">
+              <view class="record-icon-bg" :style="{ background: item.status === 1 ? '#e8f5e9' : '#fff3e0' }">
+                <text class="record-emoji">{{ item.status === 1 ? '✅' : '📋' }}</text>
+              </view>
+              <view class="record-info">
+                <text :class="['record-name', { 'todo-done': item.status === 1 }]">{{ item.title }}</text>
+                <text class="record-note" v-if="item.dueDate">截止: {{ item.dueDate }}</text>
+              </view>
+            </view>
+            <text class="todo-pri-badge urgent" v-if="item.priority === 2 && item.status === 0">紧急</text>
+            <text class="todo-pri-badge high" v-if="item.priority === 1 && item.status === 0">高</text>
           </view>
-          <view class="home-todo-body">
-            <text :class="['home-todo-title', { done: item.status === 1 }]">{{ item.title }}</text>
-            <text class="home-todo-meta" v-if="item.dueDate">截止: {{ item.dueDate }}</text>
-          </view>
-          <text class="home-todo-pri urgent" v-if="item.priority === 2 && item.status === 0">紧急</text>
-          <text class="home-todo-pri high" v-if="item.priority === 1 && item.status === 0">高</text>
         </view>
       </view>
 
@@ -198,6 +202,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
+import { onPullDownRefresh } from "@dcloudio/uni-app";
 import FHHeader from "../../../components/FHHeader.vue";
 import FHTabbar from "../../../components/FHTabbar.vue";
 import { api } from "../../../utils/api";
@@ -211,7 +216,6 @@ const todos = ref<any[]>([]);
 const members = ref<any[]>([]);
 const families = ref<any[]>([]);
 const loading = ref(false);
-const refreshing = ref(false);
 
 const showCreateFamily = ref(false);
 const showJoinFamily = ref(false);
@@ -343,10 +347,10 @@ const goBack = () => {
 
 function goToRefuel() { uni.navigateTo({ url: "/pages/vehicle/refuel" }); }
 function goToTodo() { uni.navigateTo({ url: "/pages/todo/index" }); }
+function goToPurchase() { uni.navigateTo({ url: "/pages/purchase/index" }); }
 function goToAsset() { uni.navigateTo({ url: "/pages/asset/index" }); }
 function goToFamily() { uni.navigateTo({ url: "/pages/family/index" }); }
 function goToStatistics() { uni.navigateTo({ url: "/pages/statistics/index" }); }
-function goToFamilyMembers() { uni.navigateTo({ url: "/pages/family/index" }); }
 function goToFamilyLogs() { uni.navigateTo({ url: "/pages/family/index?tab=1" }); }
 function goToDetail(record: any) {
   uni.navigateTo({
@@ -419,11 +423,10 @@ async function handleJoinFamily() {
   }
 }
 
-async function onRefresherrefresh() {
-  refreshing.value = true;
+onPullDownRefresh(async () => {
   await loadData();
-  refreshing.value = false;
-}
+  uni.stopPullDownRefresh();
+});
 
 async function loadData() {
   const token = uni.getStorageSync("familyhub_token");
@@ -477,7 +480,18 @@ async function loadData() {
     }
     
     if (todosRes.status === "fulfilled" && todosRes.value.code === 200 && todosRes.value.data) {
-      todos.value = (todosRes.value.data || []).slice(0, 5);
+      const todoData = todosRes.value.data;
+      const todoList = Array.isArray(todoData) ? todoData : (todoData.items || []);
+      // Filter to recent one month
+      const oneMonthAgo = new Date();
+      oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
+      const monthStr = `${oneMonthAgo.getFullYear()}-${String(oneMonthAgo.getMonth() + 1).padStart(2, '0')}-${String(oneMonthAgo.getDate()).padStart(2, '0')}`;
+      todos.value = todoList
+        .filter((t: any) => {
+          const d = t.dueDate || t.createdAt || '';
+          return d >= monthStr;
+        })
+        .slice(0, 5);
     }
   } catch {} finally {
     loading.value = false;
@@ -493,7 +507,7 @@ onMounted(() => {
 .page-wrap {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  min-height: 100vh;
   background: #f6f7f8;
   padding-bottom: 0;
   box-sizing: border-box;
@@ -521,6 +535,8 @@ onMounted(() => {
 
 .content-scroll {
   flex: 1;
+  height: 0;
+  overflow-y: auto;
   padding: 24rpx;
   box-sizing: border-box;
 }
@@ -528,14 +544,14 @@ onMounted(() => {
 .hero-card {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, #1fbe6b, #16a75a);
+  background: linear-gradient(135deg, #07c160, #059050);
   border-radius: 32rpx;
   padding: 40rpx;
-  color: #fff;
+  color: #ffffff;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  box-shadow: 0 8rpx 24rpx rgba(31, 190, 107, 0.15);
+  box-shadow: 0 8rpx 24rpx rgba(7, 193, 96, 0.15);
   animation: fadeIn 0.35s ease;
 }
 
@@ -678,18 +694,17 @@ onMounted(() => {
 
 .quick-label {
   font-size: 22rpx;
-  color: #5f6368;
+  color: #555555;
   font-weight: 500;
   text-align: center;
   white-space: nowrap;
 }
 
-.icon-acc { background: #1fbe6b; }
-.icon-ref { background: #4c8df6; }
-.icon-tod { background: #f5b942; }
+.icon-acc { background: #07c160; }
+.icon-ref { background: #576b95; }
+.icon-tod { background: #fab702; }
 .icon-ast { background: #8b5cf6; }
 .icon-log { background: #06b6d4; }
-.icon-rel { background: #ec4899; }
 
 .section-header {
   display: flex;
@@ -700,13 +715,13 @@ onMounted(() => {
 
 .section-title {
   font-size: 32rpx;
-  font-weight: 700;
-  color: #000;
+  font-weight: 600;
+  color: #1a1a1a;
 }
 
 .section-more {
   font-size: 26rpx;
-  color: #1fbe6b;
+  color: #576b95;
   font-weight: 500;
 }
 
@@ -715,16 +730,16 @@ onMounted(() => {
 }
 
 .record-group {
-  background: #fff;
+  background: #ffffff;
   border-radius: 24rpx;
   padding: 24rpx 28rpx;
   margin-bottom: 20rpx;
-  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.02);
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.03);
 }
 
 .record-date {
   font-size: 24rpx;
-  color: #8f9499;
+  color: #888888;
   font-weight: 500;
   margin-bottom: 24rpx;
   display: flex;
@@ -733,7 +748,7 @@ onMounted(() => {
 }
 
 .record-date-total {
-  color: #5f6368;
+  color: #555555;
   font-weight: 400;
 }
 
@@ -742,7 +757,7 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   padding: 20rpx 0;
-  border-bottom: 1rpx solid #e5e5e5;
+  border-bottom: 1rpx solid #e0e0e0;
 }
 
 .record-item:last-child {
@@ -779,12 +794,12 @@ onMounted(() => {
 .record-name {
   font-size: 28rpx;
   font-weight: 500;
-  color: #000;
+  color: #1a1a1a;
 }
 
 .record-note {
   font-size: 22rpx;
-  color: #8f9499;
+  color: #888888;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -798,31 +813,31 @@ onMounted(() => {
 }
 
 .amount-expense {
-  color: #ea5b5b;
+  color: #fa5151;
 }
 
 .amount-income {
-  color: #1fbe6b;
+  color: #07c160;
 }
 
 .empty-state-card {
-  background: #fff;
+  background: #ffffff;
   border-radius: 24rpx;
   padding: 60rpx 0;
   text-align: center;
-  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.02);
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.03);
 }
 
 .empty-text {
   font-size: 26rpx;
-  color: #8f9499;
+  color: #888888;
 }
 
 .activity-card {
-  background: #fff;
+  background: #ffffff;
   border-radius: 24rpx;
   padding: 12rpx 28rpx;
-  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.02);
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.03);
   animation: fadeIn 0.35s ease 0.22s both;
 }
 
@@ -835,7 +850,7 @@ onMounted(() => {
   display: flex;
   gap: 16rpx;
   padding: 24rpx 0;
-  border-bottom: 1rpx solid #e5e5e5;
+  border-bottom: 1rpx solid #e0e0e0;
   align-items: flex-start;
 }
 
@@ -851,11 +866,11 @@ onMounted(() => {
   flex-shrink: 0;
 }
 
-.dot.green { background: #1fbe6b; }
-.dot.blue { background: #4c8df6; }
-.dot.orange { background: #f5b942; }
+.dot.green { background: #07c160; }
+.dot.blue { background: #576b95; }
+.dot.orange { background: #fab702; }
 .dot.purple { background: #8b5cf6; }
-.dot.gray { background: #8f9499; }
+.dot.gray { background: #888888; }
 
 .activity-body {
   flex: 1;
@@ -867,20 +882,20 @@ onMounted(() => {
 .activity-text {
   font-size: 26rpx;
   line-height: 1.4;
-  color: #333;
+  color: #1a1a1a;
 }
 
 .normal-text {
-  color: #5f6368;
+  color: #555555;
 }
 
 .activity-time {
   font-size: 22rpx;
-  color: #8f9499;
+  color: #888888;
 }
 
 .family-prompt {
-  background: #fff;
+  background: #ffffff;
   border-radius: 24rpx;
   padding: 32rpx;
   margin-top: 24rpx;
@@ -890,14 +905,14 @@ onMounted(() => {
 .prompt-title {
   font-size: 28rpx;
   font-weight: 600;
-  color: #1f2937;
+  color: #1a1a1a;
   display: block;
   margin-bottom: 8rpx;
 }
 
 .prompt-desc {
   font-size: 22rpx;
-  color: #9ca3af;
+  color: #888888;
   display: block;
   margin-bottom: 24rpx;
 }
@@ -910,8 +925,8 @@ onMounted(() => {
 
 .btn-primary {
   height: 72rpx;
-  background: #1fbe6b;
-  color: #fff;
+  background: #07c160;
+  color: #ffffff;
   font-size: 26rpx;
   font-weight: 600;
   border-radius: 16rpx;
@@ -919,11 +934,14 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
 }
+.btn-primary:active {
+  background: #059050;
+}
 
 .btn-outlined {
   height: 72rpx;
-  border: 2rpx solid #1fbe6b;
-  color: #1fbe6b;
+  border: 2rpx solid #07c160;
+  color: #07c160;
   font-size: 26rpx;
   font-weight: 600;
   border-radius: 16rpx;
@@ -937,22 +955,22 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 28rpx 20rpx;
-  border-bottom: 1rpx solid #f3f4f6;
+  border-bottom: 1rpx solid #e0e0e0;
 }
 
 .switch-family-row:active {
-  background: #f9fafb;
+  background: #f7f7f7;
 }
 
 .switch-family-name {
   font-size: 28rpx;
-  color: #374151;
+  color: #1a1a1a;
   font-weight: 500;
 }
 
 .switch-family-current {
   font-size: 22rpx;
-  color: #1fbe6b;
+  color: #07c160;
   font-weight: 600;
 }
 
@@ -961,77 +979,22 @@ onMounted(() => {
   to { opacity: 1; transform: translateY(0); }
 }
 
-.todo-card {
-  background: #fff;
-  border-radius: 24rpx;
-  padding: 12rpx 28rpx;
-  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.02);
-  animation: fadeIn 0.35s ease 0.28s both;
+.todo-done {
+  text-decoration: line-through;
+  color: #9ca3af !important;
 }
-
-.home-todo-item {
-  display: flex;
-  align-items: center;
-  gap: 16rpx;
-  padding: 20rpx 0;
-  border-bottom: 1rpx solid #e5e5e5;
-}
-
-.home-todo-item:last-child {
-  border-bottom: none;
-}
-
-.home-todo-check {
-  width: 36rpx;
-  height: 36rpx;
-  border-radius: 50%;
-  border: 3rpx solid #d1d5db;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.todo-pri-badge {
+  font-size: 20rpx;
+  font-weight: 600;
+  padding: 4rpx 14rpx;
+  border-radius: 8rpx;
   flex-shrink: 0;
 }
-
-.home-todo-check.done {
-  background: #1fbe6b;
-  border-color: #1fbe6b;
-}
-
-.home-todo-body {
-  flex: 1;
-}
-
-.home-todo-title {
-  font-size: 26rpx;
-  font-weight: 500;
-  color: #1f2937;
-}
-
-.home-todo-title.done {
-  text-decoration: line-through;
-  color: #9ca3af;
-}
-
-.home-todo-meta {
-  font-size: 18rpx;
-  color: #9ca3af;
-  display: block;
-  margin-top: 4rpx;
-}
-
-.home-todo-pri {
-  font-size: 14rpx;
-  font-weight: 600;
-  padding: 4rpx 10rpx;
-  border-radius: 8rpx;
-}
-
-.home-todo-pri.urgent {
+.todo-pri-badge.urgent {
   background: #fef2f2;
   color: #ef4444;
 }
-
-.home-todo-pri.high {
+.todo-pri-badge.high {
   background: #dbeafe;
   color: #3b82f6;
 }

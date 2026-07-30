@@ -1,0 +1,403 @@
+
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>车辆日志 · FamilyHub</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', 'Helvetica Neue', sans-serif;
+      background: #f6f7f8; color: #111; padding: 0 0 80px 0;
+      max-width: 430px; margin: 0 auto; min-height: 100vh;
+    }
+    .header {
+      background: #fff; padding: 12px 16px; display: flex; align-items: center;
+      border-bottom: 1px solid #eee; gap: 12px; position: sticky; top: 0; z-index: 10;
+    }
+    .header .back { width: 28px; height: 28px; border: none; background: none; font-size: 22px; cursor: pointer; color: #333; display: flex; align-items: center; justify-content: center; }
+    .header h1 { font-size: 18px; font-weight: 600; flex: 1; }
+    .header .badge { font-size: 12px; color: #999; font-weight: 400; }
+
+    .chart-card {
+      background: #fff; margin: 12px 16px; border-radius: 14px; padding: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .chart-card .chart-title { font-size: 14px; font-weight: 600; color: #333; margin-bottom: 12px; }
+    .chart-wrap { width: 100%; height: 200px; display: flex; align-items: center; justify-content: center; }
+
+    .pie-container { display: flex; align-items: center; gap: 24px; width: 100%; }
+    .pie-svg { flex-shrink: 0; }
+    .pie-legend { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+    .pie-legend-item { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #555; }
+    .pie-legend-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+    .pie-legend-value { margin-left: auto; font-weight: 500; color: #333; }
+
+    .toolbar {
+      display: flex; gap: 8px; padding: 4px 16px 8px; overflow-x: auto;
+      scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    }
+    .toolbar::-webkit-scrollbar { display: none; }
+    .toolbar .filter-btn {
+      flex-shrink: 0; padding: 6px 14px; border-radius: 20px; border: 1px solid #e0e0e0;
+      background: #fff; font-size: 13px; color: #555; cursor: pointer; white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .toolbar .filter-btn.active { background: #e8f8ef; border-color: #1fbe6b; color: #1fbe6b; font-weight: 500; }
+    .toolbar .filter-btn:active { transform: scale(0.96); }
+
+    .list-meta { padding: 0 16px 6px; display: flex; justify-content: space-between; align-items: center; }
+    .list-meta span { font-size: 12px; color: #999; }
+    .list-meta .sort-btn { font-size: 12px; color: #666; background: none; border: none; cursor: pointer; display: flex; align-items: center; gap: 4px; }
+    .list-meta .sort-btn:active { opacity: 0.6; }
+
+    .list { padding: 0 16px; display: flex; flex-direction: column; gap: 8px; }
+    .list-item {
+      background: #fff; border-radius: 12px; padding: 14px 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04); transition: transform 0.15s;
+    }
+    .list-item:active { transform: scale(0.98); }
+    .list-item .row1 { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .list-item .row1 .label { font-size: 15px; font-weight: 500; color: #222; }
+    .list-item .row1 .tag {
+      font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: 500;
+    }
+    .list-item .row2 { display: flex; justify-content: space-between; align-items: center; }
+    .list-item .row2 .desc { font-size: 13px; color: #777; flex: 1; }
+    .list-item .row2 .actions { display: flex; gap: 6px; }
+    .list-item .row2 .actions button {
+      background: none; border: none; font-size: 16px; cursor: pointer; padding: 4px;
+      border-radius: 6px; transition: background 0.1s; line-height: 1;
+    }
+    .list-item .row2 .actions button:active { background: #f0f0f0; }
+
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #eee;
+      display: flex; justify-content: space-around; align-items: center; height: 64px;
+      padding-bottom: 8px; z-index: 100; max-width: 430px; margin: 0 auto;
+    }
+    .bottom-nav .nav-btn {
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      background: none; border: none; cursor: pointer; font-size: 10px; color: #999; padding: 4px 16px;
+    }
+    .bottom-nav .nav-btn .icon { font-size: 22px; line-height: 1.2; }
+    .bottom-nav .nav-btn.active { color: #1fbe6b; font-weight: 500; }
+
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 200;
+      display: none; align-items: flex-end; justify-content: center;
+    }
+    .modal-overlay.show { display: flex; }
+    .modal-sheet {
+      background: #fff; border-radius: 20px 20px 0 0; width: 100%; max-width: 430px;
+      padding: 24px 20px calc(24px + env(safe-area-inset-bottom, 16px)); animation: slideUp 0.25s ease;
+    }
+    @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    .modal-sheet h3 { font-size: 17px; font-weight: 600; margin-bottom: 16px; text-align: center; }
+    .modal-sheet .field { margin-bottom: 12px; }
+    .modal-sheet .field label { font-size: 12px; color: #888; display: block; margin-bottom: 4px; }
+    .modal-sheet .field input, .modal-sheet .field select, .modal-sheet .field textarea {
+      width: 100%; padding: 10px 12px; border: 1px solid #e0e0e0; border-radius: 10px;
+      font-size: 15px; outline: none; background: #fafafa; font-family: inherit;
+      transition: border-color 0.15s;
+    }
+    .modal-sheet .field input:focus, .modal-sheet .field select:focus, .modal-sheet .field textarea:focus {
+      border-color: #1fbe6b; background: #fff;
+    }
+    .modal-sheet .field textarea { resize: none; min-height: 60px; }
+    .modal-sheet .modal-actions { display: flex; gap: 10px; margin-top: 16px; }
+    .modal-sheet .modal-actions button {
+      flex: 1; padding: 12px 0; border-radius: 12px; font-size: 15px; font-weight: 500;
+      border: none; cursor: pointer; transition: opacity 0.15s;
+    }
+    .modal-sheet .modal-actions button:active { opacity: 0.7; }
+    .modal-sheet .modal-actions .btn-cancel { background: #f0f0f0; color: #555; }
+    .modal-sheet .modal-actions .btn-confirm { background: #1fbe6b; color: #fff; }
+    .modal-sheet .modal-actions .btn-danger { background: #e74c3c; color: #fff; }
+
+    .empty { text-align: center; padding: 40px 0; color: #bbb; font-size: 14px; }
+    .empty::before { content: '📋'; display: block; font-size: 32px; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <button class="back" onclick="window.history.back()">‹</button>
+  <h1>车辆日志</h1>
+  <span class="badge" id="totalBadge">0 条</span>
+</div>
+
+<div class="chart-card">
+  <div class="chart-title">日志类型构成</div>
+  <div class="chart-wrap">
+    <div class="pie-container">
+      <svg class="pie-svg" width="140" height="140" viewBox="0 0 140 140"></svg>
+      <div class="pie-legend" id="pieLegend"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toolbar" id="filterToolbar">
+  <button class="filter-btn active" data-filter="all">全部</button>
+  <button class="filter-btn" data-filter="保养">保养</button>
+  <button class="filter-btn" data-filter="维修">维修</button>
+  <button class="filter-btn" data-filter="保险">保险</button>
+  <button class="filter-btn" data-filter="年检">年检</button>
+  <button class="filter-btn" data-filter="违章">违章</button>
+  <button class="filter-btn" data-filter="事故">事故</button>
+  <button class="filter-btn" data-filter="其他">其他</button>
+</div>
+
+<div class="list-meta">
+  <span id="resultCount">共 0 条</span>
+  <button class="sort-btn" id="sortToggle">📅 日期 ↓</button>
+</div>
+
+<div class="list" id="logList"></div>
+<div class="empty" id="emptyState" style="display:none;">没有匹配的日志</div>
+
+<div class="modal-overlay" id="editModal">
+  <div class="modal-sheet">
+    <h3 id="modalTitle">编辑日志</h3>
+    <div class="field">
+      <label>日期</label>
+      <input type="date" id="editDate" />
+    </div>
+    <div class="field">
+      <label>类型</label>
+      <select id="editType">
+        <option>保养</option><option>维修</option><option>保险</option>
+        <option>年检</option><option>违章</option><option>事故</option><option>其他</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>内容描述</label>
+      <textarea id="editDesc" placeholder="日志内容..."></textarea>
+    </div>
+    <div class="field">
+      <label>费用（元，可选）</label>
+      <input type="number" id="editAmount" placeholder="0" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">取消</button>
+      <button class="btn-confirm" onclick="saveItem()">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="deleteModal">
+  <div class="modal-sheet">
+    <h3>确认删除</h3>
+    <p style="text-align:center;color:#666;font-size:14px;margin-bottom:16px;">确定要删除这条日志吗？</p>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeDelete()">取消</button>
+      <button class="btn-danger" onclick="confirmDelete()">删除</button>
+    </div>
+  </div>
+</div>
+
+<div class="bottom-nav">
+  <button class="nav-btn" onclick="location.href='charging.html'">
+    <span class="icon">⚡</span><span>充电记录</span>
+  </button>
+  <button class="nav-btn" onclick="location.href='vehicle-cost.html'">
+    <span class="icon">💰</span><span>车辆费用</span>
+  </button>
+  <button class="nav-btn active">
+    <span class="icon">📋</span><span>车辆日志</span>
+  </button>
+</div>
+
+<script>
+const TYPE_COLORS = {
+  '保养': '#1fbe6b', '维修': '#f39c12', '保险': '#3498db',
+  '年检': '#9b59b6', '违章': '#e74c3c', '事故': '#e67e22', '其他': '#95a5a6'
+};
+
+let logs = [
+  { id: 1, date: '2025-06-15', type: '保养', desc: '更换机油机滤，空调滤芯清洁', amount: 580 },
+  { id: 2, date: '2025-06-10', type: '维修', desc: '右前轮胎压异常检测，补胎', amount: 80 },
+  { id: 3, date: '2025-06-08', type: '保险', desc: '续保交强险 + 商业险（第三年）', amount: 3850 },
+  { id: 4, date: '2025-05-20', type: '年检', desc: '上线年检（第6年车辆）', amount: 350 },
+  { id: 5, date: '2025-05-12', type: '违章', desc: '违规停车（未在规定区域停放）', amount: 200 },
+  { id: 6, date: '2025-04-28', type: '事故', desc: '倒车剐蹭后保险杠，喷漆处理', amount: 650 },
+  { id: 7, date: '2025-04-15', type: '保养', desc: '刹车油更换，冷却液补充', amount: 320 },
+  { id: 8, date: '2025-03-22', type: '维修', desc: '左后车窗升降异响修复', amount: 180 },
+  { id: 9, date: '2025-03-10', type: '其他', desc: '安装行车记录仪（前后双摄）', amount: 499 },
+  { id: 10, date: '2025-02-18', type: '保养', desc: '7500km 常规保养', amount: 420 },
+  { id: 11, date: '2025-01-25', type: '保险', desc: '车船税缴纳', amount: 360 },
+  { id: 12, date: '2025-01-08', type: '违章', desc: '闯红灯（路口电子警察）', amount: 500 }
+];
+
+let currentFilter = 'all';
+let sortAsc = false;
+let editingId = null;
+let deletingId = null;
+
+function drawPie() {
+  const types = {};
+  logs.forEach(l => { types[l.type] = (types[l.type] || 0) + 1; });
+  const entries = Object.entries(types).sort((a, b) => b[1] - a[1]);
+  const total = logs.length;
+
+  const svg = document.querySelector('.pie-svg');
+  const cx = 70, cy = 70, r = 58;
+  let startAngle = -Math.PI / 2;
+
+  svg.innerHTML = '';
+  entries.forEach(([type, count]) => {
+    const angle = (count / total) * Math.PI * 2;
+    const endAngle = startAngle + angle;
+    const x1 = cx + r * Math.cos(startAngle);
+    const y1 = cy + r * Math.sin(startAngle);
+    const x2 = cx + r * Math.cos(endAngle);
+    const y2 = cy + r * Math.sin(endAngle);
+    const large = angle > Math.PI ? 1 : 0;
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${large} 1 ${x2} ${y2} Z`);
+    path.setAttribute('fill', TYPE_COLORS[type] || '#95a5a6');
+    path.setAttribute('opacity', '0.9');
+    path.setAttribute('stroke', '#fff');
+    path.setAttribute('stroke-width', '1.5');
+    svg.appendChild(path);
+    startAngle = endAngle;
+  });
+
+  const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  circle.setAttribute('cx', cx); circle.setAttribute('cy', cy);
+  circle.setAttribute('r', '28'); circle.setAttribute('fill', '#fff');
+  svg.appendChild(circle);
+
+  const t1 = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  t1.setAttribute('x', cx); t1.setAttribute('y', cy - 4);
+  t1.setAttribute('text-anchor', 'middle');
+  t1.setAttribute('font-size', '20');
+  t1.setAttribute('font-weight', '700');
+  t1.setAttribute('fill', '#111');
+  t1.textContent = total;
+  svg.appendChild(t1);
+
+  const t2 = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  t2.setAttribute('x', cx); t2.setAttribute('y', cy + 12);
+  t2.setAttribute('text-anchor', 'middle');
+  t2.setAttribute('font-size', '10');
+  t2.setAttribute('fill', '#999');
+  t2.textContent = '总条数';
+  svg.appendChild(t2);
+
+  const legendEl = document.getElementById('pieLegend');
+  legendEl.innerHTML = entries.map(([type, count]) =>
+    `<div class="pie-legend-item">
+      <span class="pie-legend-dot" style="background:${TYPE_COLORS[type] || '#95a5a6'}"></span>
+      <span>${type}</span>
+      <span class="pie-legend-value">${count}条</span>
+    </div>`
+  ).join('');
+}
+
+function renderList() {
+  let filtered = currentFilter === 'all' ? [...logs] : logs.filter(l => l.type === currentFilter);
+  filtered.sort((a, b) => sortAsc ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date));
+
+  const listEl = document.getElementById('logList');
+  const emptyEl = document.getElementById('emptyState');
+  const countEl = document.getElementById('resultCount');
+  const badgeEl = document.getElementById('totalBadge');
+
+  badgeEl.textContent = `${logs.length} 条`;
+  countEl.textContent = `共 ${filtered.length} 条`;
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = '';
+    emptyEl.style.display = 'block';
+    return;
+  }
+  emptyEl.style.display = 'none';
+
+  listEl.innerHTML = filtered.map(item => `
+    <div class="list-item" data-id="${item.id}">
+      <div class="row1">
+        <span class="label">${item.desc || '无描述'}</span>
+        <span class="tag" style="background:${TYPE_COLORS[item.type] || '#95a5a6'}20;color:${TYPE_COLORS[item.type] || '#95a5a6'}">${item.type}</span>
+      </div>
+      <div class="row2">
+        <span class="desc">${item.date}${item.amount ? ` · ¥${item.amount}` : ''}</span>
+        <div class="actions">
+          <button onclick="editItem(${item.id})" title="编辑">✏️</button>
+          <button onclick="confirmDeleteItem(${item.id})" title="删除">🗑️</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+document.getElementById('filterToolbar').addEventListener('click', e => {
+  const btn = e.target.closest('.filter-btn');
+  if (!btn) return;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentFilter = btn.dataset.filter;
+  renderList();
+});
+
+document.getElementById('sortToggle').addEventListener('click', () => {
+  sortAsc = !sortAsc;
+  document.getElementById('sortToggle').textContent = sortAsc ? '📅 日期 ↑' : '📅 日期 ↓';
+  renderList();
+});
+
+function editItem(id) {
+  editingId = id;
+  const item = logs.find(l => l.id === id);
+  if (!item) return;
+  document.getElementById('modalTitle').textContent = '编辑日志';
+  document.getElementById('editDate').value = item.date;
+  document.getElementById('editType').value = item.type;
+  document.getElementById('editDesc').value = item.desc;
+  document.getElementById('editAmount').value = item.amount || '';
+  document.getElementById('editModal').classList.add('show');
+}
+
+function saveItem() {
+  const date = document.getElementById('editDate').value;
+  const type = document.getElementById('editType').value;
+  const desc = document.getElementById('editDesc').value.trim();
+  const amount = parseFloat(document.getElementById('editAmount').value) || 0;
+  if (!date || !desc) return;
+  if (editingId) {
+    const item = logs.find(l => l.id === editingId);
+    if (item) Object.assign(item, { date, type, desc, amount });
+  }
+  closeModal();
+  drawPie();
+  renderList();
+}
+
+function closeModal() {
+  document.getElementById('editModal').classList.remove('show');
+  editingId = null;
+}
+
+function confirmDeleteItem(id) {
+  deletingId = id;
+  document.getElementById('deleteModal').classList.add('show');
+}
+
+function confirmDelete() {
+  logs = logs.filter(l => l.id !== deletingId);
+  closeDelete();
+  drawPie();
+  renderList();
+}
+
+function closeDelete() {
+  document.getElementById('deleteModal').classList.remove('show');
+  deletingId = null;
+}
+
+drawPie();
+renderList();
+</script>
+</body>
+</html>

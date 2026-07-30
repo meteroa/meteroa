@@ -11,7 +11,7 @@ import uCharts from "@qiun/ucharts/u-charts.min.js";
 const props = defineProps<{
   type: "pie" | "line" | "column" | "ring" | "radar";
   categories: string[];
-  series: Array<{ name: string; data: number[] }>;
+  series: Array<{ name: string; data: any[] }>;
   width?: number;
   height?: number;
   colors?: string[];
@@ -39,7 +39,30 @@ function renderChart() {
 
   const chartData = {
     categories: props.categories,
-    series: props.series.map((s) => ({ ...s })),
+    series: (() => {
+      if (props.type === 'pie' || props.type === 'ring') {
+        // uCharts pie/ring expects a SINGLE series where data is an array of
+        // objects like [{ name, value }, ...]. If callers pass multiple series
+        // (one per slice), merge them into the single-series format.
+        if (props.series.length === 1 && props.series[0].data.length > 0 && typeof props.series[0].data[0] === 'object') {
+          // Already in object format: [{ value: 4500 }, ...]
+          return props.series.map((s) => ({ ...s }));
+        }
+        // Multiple series or raw number arrays — merge into single series
+        const mergedData: any[] = [];
+        props.series.forEach((s, i) => {
+          s.data.forEach((v: any) => {
+            const val = typeof v === 'number' ? v : (v.value || 0);
+            mergedData.push({
+              name: s.name || props.categories[i] || '',
+              value: val,
+            });
+          });
+        });
+        return [{ name: '', data: mergedData }];
+      }
+      return props.series.map((s) => ({ ...s }));
+    })(),
   };
 
   if (chart) {
@@ -63,7 +86,7 @@ function renderChart() {
     dataPointShape: true,
     categories: props.categories,
     series: chartData.series,
-    color: props.colors || ["#1fbe6b", "#4c8df6", "#f5b942", "#ea5b5b", "#8b5cf6", "#06b6d4"],
+    color: props.colors || ["#07c160", "#576b95", "#fab702", "#fa5151", "#8b5cf6", "#06b6d4"],
     xAxis: { disableGrid: true },
     yAxis: { data: [{ min: 0 }] },
     extra: {

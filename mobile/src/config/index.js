@@ -8,15 +8,26 @@ const isDev = process.env.NODE_ENV === 'development';
 // 2. 在 vite.config.js 中定义环境变量
 // 3. 使用 .env 文件 (需要 vite 插件支持)
 
+// 读取 Vite 环境变量或全局环境变量
+const getEnvApiUrl = () => {
+  if (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) {
+    return import.meta.env.VITE_API_URL;
+  }
+  if (typeof process !== 'undefined' && process.env && process.env.VITE_API_URL) {
+    return process.env.VITE_API_URL;
+  }
+  return 'http://127.0.0.1:8001/api';
+};
+
 const config = {
   // API 基础地址
-  baseUrl: process.env.VITE_API_URL || 'http://127.0.0.1:8000/api',
+  baseUrl: getEnvApiUrl(),
 
   // 是否为开发模式
   isDev,
 
   // 应用名称
-  appName: 'FamilyHub',
+  appName: (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_APP_TITLE) || 'FamilyHub',
 
   // Token 存储键名
   tokenKey: 'familyhub_token',

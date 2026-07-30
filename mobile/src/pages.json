@@ -37,6 +37,12 @@
       }
     },
     {
+      "path": "pages/purchase/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
       "path": "pages/todo/index",
       "style": {
         "navigationStyle": "custom"
@@ -50,6 +56,18 @@
     },
     {
       "path": "pages/entity/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/entity/detail",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/system/categories",
       "style": {
         "navigationStyle": "custom"
       }
@@ -123,7 +141,8 @@
     {
       "path": "pages/tabbar/home/index",
       "style": {
-        "navigationStyle": "custom"
+        "navigationStyle": "custom",
+        "enablePullDownRefresh": true
       }
     },
     {

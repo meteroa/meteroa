@@ -37,8 +37,8 @@ pnpm prisma:migrate
 pnpm dev
 
 # 服务访问地址
-# http://localhost:8000
-# 健康检查: http://localhost:8000/health
+# http://localhost:8001
+# 健康检查: http://localhost:8001/health
 ```
 
 ### 1.3 环境变量
@@ -61,7 +61,7 @@ JWT_ALGORITHM=HS256
 JWT_EXPIRE_DAYS=7
 
 # Server
-PORT=8000
+PORT=8001
 ```
 
 ### 1.4 Web SPA 开发
@@ -73,7 +73,7 @@ cd web
 # 安装依赖
 npm install
 
-# 启动开发服务器（自动代理 /api 到 localhost:8000）
+# 启动开发服务器（自动代理 /api 到 localhost:8001）
 npm run dev
 
 # 访问地址
@@ -164,7 +164,7 @@ DATABASE_URL="file:./data/familyhub-test.db"
 JWT_SECRET_KEY=test-environment-secret-key
 JWT_ALGORITHM=HS256
 JWT_EXPIRE_DAYS=1
-PORT=8000
+PORT=8001
 ```
 
 ---
@@ -179,7 +179,7 @@ PORT=8000
 
 2. **环境变量配置**
    ```env
-   PORT=8000
+   PORT=8001
    DATABASE_URL="file:./data/familyhub.db"
    JWT_SECRET_KEY=your-production-secret-key-must-be-very-long-and-secure
    JWT_ALGORITHM=HS256
@@ -296,13 +296,13 @@ npm run dev
 
 # 后端开发
 cd backend-node
-pnpm dev          # 启动开发服务器 (port 8000)
+pnpm dev          # 启动开发服务器 (port 8001)
 pnpm build        # 构建生产版本
 pnpm start        # 运行生产版本
 
 # Web SPA 开发
 cd web
-npm run dev       # 开发服务器 (port 5173，代理 /api → localhost:8000)
+npm run dev       # 开发服务器 (port 5173，代理 /api → localhost:8001)
 npm run build     # 生产构建
 npm run preview   # 预览生产构建
 
@@ -333,7 +333,7 @@ pnpm build:h5     # H5 构建
                             │
                             ▼
 ┌─────────────────────────────────────────────────────────────┐
-│                    Express 后端服务 (:8000)                 │
+│                    Express 后端服务 (:8001)                 │
 │  - 认证授权 (JWT)                                           │
 │  - REST API (/api)                                          │
 │  - 业务逻辑处理                                             │

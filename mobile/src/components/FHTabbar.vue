@@ -33,11 +33,11 @@
       v-model:activeIndex="currentIndex"
       :list="tabList"
       :out-index="plusIndex"
-      out-bg-color="#1fbe6b"
+      out-bg-color="#07c160"
       out-icon-color="white"
-      selected-color="#1fbe6b"
+      selected-color="#07c160"
       :show-top-border="true"
-      border-color="#f0f0f0"
+      border-color="#e0e0e0"
       @change="handleTabChange"
     >
       <template #out="{ active }">
@@ -49,11 +49,21 @@
 
     <!-- Placeholder to occupy space in normal document flow -->
     <view v-if="visibleTabs.length > 0" class="fh-tabbar-placeholder"></view>
+
+    <!-- Global Modals -->
+    <GlobalRefuelModal v-model:visible="showRefuelModal" @success="onModalSuccess" />
+    <GlobalAccountingModal v-model:visible="showAccountingModal" @success="onModalSuccess" />
+    <GlobalTodoModal v-model:visible="showTodoModal" @success="onModalSuccess" />
+    <GlobalEventModal v-model:visible="showEventModal" @success="onModalSuccess" />
   </view>
 </template>
 
 <script setup lang="ts">
 import { ref, computed } from "vue";
+import GlobalRefuelModal from "./GlobalAddModals/GlobalRefuelModal.vue";
+import GlobalAccountingModal from "./GlobalAddModals/GlobalAccountingModal.vue";
+import GlobalTodoModal from "./GlobalAddModals/GlobalTodoModal.vue";
+import GlobalEventModal from "./GlobalAddModals/GlobalEventModal.vue";
 
 const props = defineProps<{
   current: number;
@@ -154,21 +164,39 @@ function handleTabChange(index: number) {
   emit("change", index);
 }
 
+const showRefuelModal = ref(false);
+const showAccountingModal = ref(false);
+const showTodoModal = ref(false);
+const showEventModal = ref(false);
+
 function handleSubClick(type: string) {
   expanded.value = false;
   switch (type) {
     case "refuel":
-      uni.navigateTo({ url: "/pages/vehicle/refuel" });
+      showRefuelModal.value = true;
       break;
     case "accounting":
-      uni.reLaunch({ url: "/pages/tabbar/accounting/index" });
+      showAccountingModal.value = true;
       break;
     case "todo":
-      uni.navigateTo({ url: "/pages/todo/index?add=true" });
+      showTodoModal.value = true;
       break;
     case "log":
-      uni.navigateTo({ url: "/pages/family/log-add" });
+      showEventModal.value = true;
       break;
+  }
+}
+
+function onModalSuccess() {
+  // Optionally refresh current page data
+  const pages = getCurrentPages();
+  const currentPage = pages[pages.length - 1] as any;
+  if (currentPage && currentPage.$vm && typeof currentPage.$vm.loadData === 'function') {
+    currentPage.$vm.loadData();
+  } else if (currentPage && currentPage.$vm && typeof currentPage.$vm.loadTodos === 'function') {
+    currentPage.$vm.loadTodos();
+  } else if (currentPage && currentPage.$vm && typeof currentPage.$vm.loadRecords === 'function') {
+    currentPage.$vm.loadRecords();
   }
 }
 </script>
@@ -177,6 +205,15 @@ function handleSubClick(type: string) {
 .fh-tabbar-wrapper {
   position: relative;
   z-index: 100;
+}
+
+/* Enlarge tabbar icons */
+::v-deep .tm-tabbar-item-icon {
+  transform: scale(1.15);
+}
+::v-deep .tm-tabbar-item-text {
+  font-size: 22rpx !important;
+  margin-top: 6rpx !important;
 }
 
 .fh-tabbar-overlay {
@@ -193,21 +230,48 @@ function handleSubClick(type: string) {
 /* Horizontal Plus Menu Styles */
 .fh-fab-menu {
   position: fixed;
-  bottom: 180rpx; /* Center above the tab bar */
+  bottom: 180rpx;
   left: 50%;
-  transform: translate(-50%, 20rpx);
+  transform: translate(-50%, 0);
   display: flex;
-  gap: 48rpx;
+  gap: 40rpx;
   z-index: 101;
-  opacity: 0;
   pointer-events: none;
-  transition: all 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 
-.fh-fab-menu.active {
+.fh-fab-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12rpx;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(40rpx) rotate(20deg) scale(0.5);
+  transition: all 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  pointer-events: none;
+}
+
+.fh-fab-menu.active .fh-fab-item {
   opacity: 1;
   pointer-events: auto;
-  transform: translate(-50%, 0);
+}
+
+/* Fan arc: each item gets a different rotation and Y offset */
+.fh-fab-menu.active .fh-fab-item:nth-child(1) {
+  transform: translateY(-20rpx) rotate(-15deg) scale(1);
+  transition-delay: 0s;
+}
+.fh-fab-menu.active .fh-fab-item:nth-child(2) {
+  transform: translateY(-40rpx) rotate(-5deg) scale(1);
+  transition-delay: 0.05s;
+}
+.fh-fab-menu.active .fh-fab-item:nth-child(3) {
+  transform: translateY(-40rpx) rotate(5deg) scale(1);
+  transition-delay: 0.1s;
+}
+.fh-fab-menu.active .fh-fab-item:nth-child(4) {
+  transform: translateY(-20rpx) rotate(15deg) scale(1);
+  transition-delay: 0.15s;
 }
 
 .fh-fab-item {
@@ -243,10 +307,10 @@ function handleSubClick(type: string) {
   white-space: nowrap;
 }
 
-.bg-green { background-color: #1fbe6b; }
-.bg-blue { background-color: #4c8df6; }
+.bg-green { background-color: #07c160; }
+.bg-blue { background-color: #576b95; }
 .bg-purple { background-color: #8b5cf6; }
-.bg-orange { background-color: #f5b942; }
+.bg-orange { background-color: #fab702; }
 
 .fh-plus-btn {
   width: 100rpx;
@@ -255,8 +319,8 @@ function handleSubClick(type: string) {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #1fbe6b;
-  box-shadow: 0 4rpx 20rpx rgba(31, 190, 107, 0.4);
+  background: #07c160;
+  box-shadow: 0 4rpx 20rpx rgba(7, 193, 96, 0.4);
   transform: translateY(-8rpx);
   transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
 }

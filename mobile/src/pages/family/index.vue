@@ -6,11 +6,17 @@
     <view class="family-banner">
       <view class="family-avatar">👨‍👩‍👧‍👦</view>
       <view class="family-info">
-        <view style="display: flex; align-items: center; gap: 12rpx;">
-          <view class="name">{{ familyDetail.name || '我的家庭' }}</view>
-          <view v-if="isOwner" class="edit-name-btn" @click="openEditFamilyName" aria-label="编辑家庭名称">
-            <tm-icon name="edit-line" size="18" color="#1fbe6b"></tm-icon>
-            <text style="font-size: 22rpx; color: #1fbe6b; font-weight: 500; margin-left: 4rpx;">改名</text>
+        <view class="family-info-top">
+          <view style="display: flex; align-items: center; gap: 12rpx;">
+            <view class="name">{{ familyDetail.name || '我的家庭' }}</view>
+            <view v-if="isOwner" class="edit-name-btn" @click="openEditFamilyName" aria-label="编辑家庭名称">
+              <tm-icon name="edit-line" size="18" color="#1fbe6b"></tm-icon>
+              <text style="font-size: 22rpx; color: #1fbe6b; font-weight: 500; margin-left: 4rpx;">改名</text>
+            </view>
+          </view>
+          <view class="header-add-btn" @click="handleTabAdd">
+            <tm-icon name="add-line" size="17" color="#fff"></tm-icon>
+            <text>{{ tabAddLabel }}</text>
           </view>
         </view>
         <view class="meta" style="margin-top: 8rpx; display: flex; flex-direction: column; gap: 8rpx; align-items: flex-start;">
@@ -26,7 +32,7 @@
     </view>
 
     <!-- Modal to edit family name -->
-    <tm-modal v-model:show="showEditNameModal" title="修改家庭名称" :show-cancel="true" confirm-text="确认修改" @confirm="handleSaveFamilyName" height="340">
+<tm-modal v-model:show="showEditNameModal"     title="修改家庭名称" :show-cancel="true" confirm-text="确认修改" @confirm="handleSaveFamilyName" height="340">
       <view style="padding: 24rpx 0;">
         <tm-input v-model="editNameInput" placeholder="请输入新家庭名称"></tm-input>
       </view>
@@ -45,16 +51,16 @@
     <scroll-view scroll-y class="content-scroll">
       <!-- Tab Content -->
       <view class="tab-content" v-if="activeTab === 0">
-        <FamilyLog :members="members" @refresh="loadFamily" />
+        <FamilyLog ref="familyLogRef" :members="members" @refresh="loadFamily" />
       </view>
       <view class="tab-content" v-if="activeTab === 1">
-        <FamilyRelation :members="members" />
+        <FamilyRelation ref="familyRelationRef" :members="members" />
       </view>
       <view class="tab-content" v-if="activeTab === 2">
-        <FamilyAsset />
+        <FamilyAsset ref="familyAssetRef" />
       </view>
       <view class="tab-content" v-if="activeTab === 3">
-        <FamilyTodo :members="members" />
+        <FamilyTodo ref="familyTodoRef" :members="members" />
       </view>
 
       <view style="height: calc(96px + env(safe-area-inset-bottom) + 40rpx);"></view>
@@ -76,8 +82,33 @@ import FHTabbar from "../../components/FHTabbar.vue";
 
 const activeTab = ref(0);
 const tabs = ["事件", "关系", "资产", "待办"];
+const tabAddLabels = ["添加事件", "添加关系", "添加资产", "添加待办"];
 const familyDetail = ref<any>({});
 const members = ref<any[]>([]);
+
+const tabAddLabel = computed(() => tabAddLabels[activeTab.value] || '添加');
+
+// Refs for child components
+const familyLogRef = ref<any>(null);
+const familyRelationRef = ref<any>(null);
+const familyAssetRef = ref<any>(null);
+const familyTodoRef = ref<any>(null);
+
+function handleTabAdd() {
+  if (activeTab.value === 0) {
+    // 事件 - navigate to log-add
+    uni.navigateTo({ url: '/pages/family/log-add' });
+  } else if (activeTab.value === 1) {
+    // 关系 - trigger add relation dialog
+    familyRelationRef.value?.openAddDialog?.();
+  } else if (activeTab.value === 2) {
+    // 资产 - trigger add asset dialog
+    familyAssetRef.value?.openAddDialog?.();
+  } else if (activeTab.value === 3) {
+    // 待办 - trigger add todo dialog
+    familyTodoRef.value?.openAddDialog?.();
+  }
+}
 
 const showEditNameModal = ref(false);
 const editNameInput = ref("");
@@ -147,6 +178,26 @@ onMounted(() => { loadFamily(); });
 .edit-name-btn { display: flex; align-items: center; padding: 8rpx 16rpx; border-radius: 20rpx; background: #eefcf3; cursor: pointer; transition: background 0.2s; }
 .edit-name-btn:active { background: #dcfce7; }
 
+.header-add-btn {
+  background: #f5b942;
+  color: #fff;
+  font-size: 26rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 14rpx 28rpx;
+  border-radius: 36rpx;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 6rpx 16rpx rgba(245, 185, 66, 0.35);
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.header-add-btn:active { opacity: 0.85; }
+
+.family-info-top { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+
 .family-banner { background: #ffffff; padding: 24rpx 32rpx 32rpx; display: flex; align-items: center; gap: 24rpx; border-bottom: 1rpx solid #e5e5e5; flex-shrink: 0; }
 .family-avatar { width: 96rpx; height: 96rpx; border-radius: 28rpx; background: #1fbe6b; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 48rpx; }
 .family-info { flex: 1; }
@@ -161,7 +212,7 @@ onMounted(() => { loadFamily(); });
 .tab-nav-btn.active { color: #000000; font-weight: 600; }
 .tab-nav-btn.active::after { opacity: 1; }
 
-.content-scroll { flex: 1; overflow-x: hidden; }
+.content-scroll { flex: 1; height: 0; overflow-y: auto; overflow-x: hidden; }
 .tab-content { padding: 32rpx 24rpx 0; box-sizing: border-box; }
 
 /* ===== Header ===== */

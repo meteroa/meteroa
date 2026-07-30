@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <view class="page-wrap">
     <FHHeader fallback-url="/pages/tabbar/my/index" />
 
@@ -84,25 +84,43 @@
 
     <!-- Modals -->
     <!-- Create Family Modal -->
-    <tm-modal v-model:show="showCreateModal" title="新建家庭" :show-cancel="true" confirm-text="创建" @confirm="handleCreateFamily">
-      <view style="padding: 24rpx 0;">
-        <tm-input v-model="createNameInput" placeholder="请输入家庭名称"></tm-input>
+    <FHInputModal
+      v-model:visible="showCreateModal"
+      title="新建家庭"
+      confirm-text="创建"
+      @confirm="handleCreateFamily"
+    >
+      <view class="form-group">
+        <text class="form-label">家庭名称</text>
+        <input class="form-input" v-model="createNameInput" placeholder="请输入家庭名称" />
       </view>
-    </tm-modal>
+    </FHInputModal>
 
     <!-- Join Family Modal -->
-    <tm-modal v-model:show="showJoinModal" title="加入家庭" :show-cancel="true" confirm-text="加入" @confirm="handleJoinFamily">
-      <view style="padding: 24rpx 0;">
-        <tm-input v-model="joinInviteCode" placeholder="请输入6位家庭邀请码"></tm-input>
+    <FHInputModal
+      v-model:visible="showJoinModal"
+      title="加入家庭"
+      confirm-text="加入"
+      @confirm="handleJoinFamily"
+    >
+      <view class="form-group">
+        <text class="form-label">邀请码</text>
+        <input class="form-input" v-model="joinInviteCode" placeholder="请输入6位家庭邀请码" />
       </view>
-    </tm-modal>
+    </FHInputModal>
 
     <!-- Edit Family Modal -->
-    <tm-modal v-model:show="showEditModal" title="修改家庭名称" :show-cancel="true" confirm-text="保存" @confirm="handleSaveFamilyName">
-      <view style="padding: 24rpx 0;">
-        <tm-input v-model="editNameInput" placeholder="请输入新家庭名称"></tm-input>
+    <FHInputModal
+      v-model:visible="showEditModal"
+      title="修改家庭名称"
+      confirm-text="保存"
+      @confirm="handleSaveFamilyName"
+    >
+      <view class="form-group">
+        <text class="form-label">新家庭名称</text>
+        <input class="form-input" v-model="editNameInput" placeholder="请输入新家庭名称" />
       </view>
-    </tm-modal>
+    </FHInputModal>
 
     <FHTabbar :current="-1" />
   </view>
@@ -112,6 +130,7 @@
 import { ref, onMounted, computed } from "vue";
 import FHHeader from "../../components/FHHeader.vue";
 import FHTabbar from "../../components/FHTabbar.vue";
+import FHInputModal from "../../components/FHInputModal.vue";
 import { api } from "../../utils/api";
 
 const userId = ref<number>(0);

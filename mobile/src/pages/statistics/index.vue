@@ -88,7 +88,16 @@ const summary = computed(() => [
 ]);
 
 const categoryNames = computed(() => categories.value.map((c: any) => c.categoryName));
-const categorySeries = computed(() => [{ name: "支出", data: categories.value.map((c: any) => Number(c.amount) || 0) }]);
+const categorySeries = computed(() => {
+  const data = categories.value.map((c: any) => Number(c.amount) || 0);
+  if (data.length === 0) return [];
+  // For ring/pie charts, uCharts expects series items with { name, data: [value] } format
+  // where each item is a separate slice, not a single series with all values
+  return categories.value.map((c: any) => ({
+    name: c.categoryName,
+    data: [Number(c.amount) || 0],
+  }));
+});
 
 const dailyDays = computed(() => dailyTrend.value.map((d: any) => d.day + "日"));
 const dailySeries = computed(() => [

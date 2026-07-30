@@ -12,15 +12,15 @@
         <view class="brand-badge">
           <svg width="20" height="20" viewBox="0 0 100 100" fill="none" class="logo-icon" style="margin-right: 8rpx;">
             <circle cx="50" cy="50" r="46" fill="#1a1d2e"/>
-            <polygon points="50,8 52,14 58,14.5 53,18.5 55,25 50,21 45,25 47,18.5 42,14.5 48,14" fill="#f5a623"/>
-            <path d="M 26,84 C 30,58 31,36 32,22 C 39,30 45,36 50,40" stroke="#1fbe6b" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M 74,84 C 70,58 69,36 68,22 C 61,30 55,36 50,40" stroke="#1fbe6b" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="50" cy="57" r="12" fill="none" stroke="#f5a623" stroke-width="2.8"/>
-            <circle cx="18" cy="26" r="1.2" fill="#f5a623" opacity="0.25"/>
-            <circle cx="84" cy="28" r="1" fill="#f5a623" opacity="0.18"/>
-            <circle cx="86" cy="55" r="0.8" fill="#f5a623" opacity="0.12"/>
+            <polygon points="50,8 52,14 58,14.5 53,18.5 55,25 50,21 45,25 47,18.5 42,14.5 48,14" fill="#07c160"/>
+            <path d="M 26,84 C 30,58 31,36 32,22 C 39,30 45,36 50,40" stroke="#07c160" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M 74,84 C 70,58 69,36 68,22 C 61,30 55,36 50,40" stroke="#07c160" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="50" cy="57" r="12" fill="none" stroke="#07c160" stroke-width="2.8"/>
+            <circle cx="18" cy="26" r="1.2" fill="#07c160" opacity="0.25"/>
+            <circle cx="84" cy="28" r="1" fill="#07c160" opacity="0.18"/>
+            <circle cx="86" cy="55" r="0.8" fill="#07c160" opacity="0.12"/>
           </svg>
-          <text class="brand-text" style="font-weight:700; color:#1f2937;"><text style="color:#f5a623">觅</text>途家</text>
+          <text class="brand-text" style="font-weight:700; color:#1a1a1a;"><text style="color:#07c160">觅</text>途家</text>
         </view>
         <text class="slogan-title">给家庭建立一个<br/>共享起点</text>
         <text class="slogan-subtitle">注册后可以创建家庭、共享账本，共享车辆能耗与日志档案。</text>
@@ -210,28 +210,28 @@ async function handleRegister() {
 .brand-text {
   font-size: 26rpx;
   font-weight: 600;
-  color: #1fbe6b;
+  color: #07c160;
   letter-spacing: 0.5px;
 }
 .slogan-title {
   font-size: 54rpx;
   font-weight: 800;
-  color: #1a202c;
+  color: #1a1a1a;
   line-height: 1.25;
 }
 .slogan-subtitle {
   font-size: 26rpx;
-  color: #4a5568;
+  color: #555555;
   line-height: 1.5;
 }
 
 .login-card {
-  background: rgba(255, 255, 255, 0.65);
+  background: rgba(255, 255, 255, 0.85);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-radius: 40rpx;
-  border: 1rpx solid rgba(255, 255, 255, 0.7);
-  box-shadow: 0 20rpx 50rpx rgba(31, 190, 107, 0.06), 0 4rpx 12rpx rgba(0, 0, 0, 0.01);
+  border: 1rpx solid #e0e0e0;
+  box-shadow: 0 20rpx 50rpx rgba(7, 193, 96, 0.06), 0 4rpx 12rpx rgba(0, 0, 0, 0.01);
   padding: 48rpx 40rpx;
   display: flex;
   flex-direction: column;
@@ -241,7 +241,7 @@ async function handleRegister() {
 .card-title {
   font-size: 32rpx;
   font-weight: 700;
-  color: #1a202c;
+  color: #1a1a1a;
   margin-bottom: 8rpx;
 }
 
@@ -252,17 +252,17 @@ async function handleRegister() {
   display: flex;
   align-items: center;
   gap: 16rpx;
-  background: rgba(255, 255, 255, 0.8);
-  border: 1rpx solid rgba(226, 232, 240, 0.8);
+  background: #ffffff;
+  border: 1rpx solid #e0e0e0;
   border-radius: 24rpx;
   padding: 0 24rpx;
   height: 96rpx;
   transition: all 0.25s ease;
 }
 .input-wrapper:focus-within {
-  border-color: #1fbe6b;
+  border-color: #07c160;
   background: #ffffff;
-  box-shadow: 0 0 0 4rpx rgba(31, 190, 107, 0.15);
+  box-shadow: 0 0 0 4rpx rgba(7, 193, 96, 0.15);
 }
 .input-icon {
   flex-shrink: 0;
@@ -271,21 +271,21 @@ async function handleRegister() {
   flex: 1;
   height: 100%;
   font-size: 28rpx;
-  color: #2d3748;
+  color: #1a1a1a;
 }
 .placeholder-style {
-  color: #a0aec0;
+  color: #888888;
 }
 
 .login-btn {
   width: 100%;
   height: 96rpx;
-  background: linear-gradient(135deg, #1fbe6b 0%, #17a058 100%);
+  background: linear-gradient(135deg, #07c160 0%, #059050 100%);
   border-radius: 24rpx;
   display: flex;
   justify-content: center;
   align-items: center;
-  box-shadow: 0 10rpx 20rpx rgba(31, 190, 107, 0.25);
+  box-shadow: 0 10rpx 20rpx rgba(7, 193, 96, 0.25);
   border: none;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -294,7 +294,7 @@ async function handleRegister() {
 }
 .login-btn:active {
   transform: scale(0.975);
-  box-shadow: 0 4rpx 10rpx rgba(31, 190, 107, 0.15);
+  box-shadow: 0 4rpx 10rpx rgba(7, 193, 96, 0.15);
 }
 .btn-content {
   display: flex;
@@ -329,12 +329,12 @@ async function handleRegister() {
 }
 .link-label {
   font-size: 24rpx;
-  color: #718096;
+  color: #888888;
 }
 .link-action {
   font-size: 24rpx;
   font-weight: 600;
-  color: #1fbe6b;
+  color: #576b95;
   cursor: pointer;
 }
 .link-action:active {

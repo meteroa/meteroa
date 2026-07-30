@@ -103,8 +103,18 @@ export const api = {
     const q = type ? `?type=${type}` : "";
     return request(`/accounting/categories${q}`);
   },
+  getCategoryTree(type) {
+    const q = type ? `?type=${type}` : "";
+    return request(`/accounting/categories/tree${q}`);
+  },
   createCategory(data) {
     return request("/accounting/categories", "POST", data);
+  },
+  updateCategory(id, data) {
+    return request(`/accounting/categories/${id}`, "PUT", data);
+  },
+  deleteCategory(id) {
+    return request(`/accounting/categories/${id}`, "DELETE");
   },
 
   // Accounting - records
@@ -308,16 +318,16 @@ export const api = {
     return request(`/todos/${id}/reminder`, "POST", { reminderTime });
   },
   getAssets() {
-    return request("/assets");
+    return request("/family/assets");
   },
   createAsset(data) {
-    return request("/assets", "POST", data);
+    return request("/family/assets", "POST", data);
   },
   updateAsset(id, data) {
-    return request(`/assets/${id}`, "PUT", data);
+    return request(`/family/assets/${id}`, "PUT", data);
   },
   deleteAsset(id) {
-    return request(`/assets/${id}`, "DELETE");
+    return request(`/family/assets/${id}`, "DELETE");
   },
 
   // Todos
@@ -395,4 +405,21 @@ export const api = {
   deleteEntity(id) {
     return request(`/entities/${id}`, 'DELETE');
   },
+
+  // Purchase Plans
+  getPurchasePlans() {
+    return request("/purchase-plans");
+  },
+  createPurchasePlan(data) {
+    return request("/purchase-plans", "POST", data);
+  },
+  updatePurchasePlan(id, data) {
+    return request(`/purchase-plans/${id}`, "PUT", data);
+  },
+  completePurchasePlan(id, data) {
+    return request(`/purchase-plans/${id}/complete`, "POST", data);
+  },
+  deletePurchasePlan(id) {
+    return request(`/purchase-plans/${id}`, "DELETE");
+  }
 };
