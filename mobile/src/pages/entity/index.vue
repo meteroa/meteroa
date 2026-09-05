@@ -207,6 +207,18 @@
                   <input type="digit" v-model="form.defaultPrice" placeholder="单价" />
                 </view>
               </view>
+              <view class="form-row">
+                <view class="form-field half">
+                  <label>购车日期</label>
+                  <picker mode="date" :value="form.purchaseDate" @change="e => form.purchaseDate = e.detail.value">
+                    <view class="picker-box-style">{{ form.purchaseDate || '选择购车日期' }}</view>
+                  </picker>
+                </view>
+                <view class="form-field half">
+                  <label>购车金额 (元)</label>
+                  <input type="digit" v-model="form.purchaseAmount" placeholder="请输入购入金额" />
+                </view>
+              </view>
             </view>
           </block>
 
@@ -703,6 +715,18 @@
                   <input type="digit" v-model="editForm.defaultPrice" placeholder="单价" />
                 </view>
               </view>
+              <view class="form-row">
+                <view class="form-field half">
+                  <label>购车日期</label>
+                  <picker mode="date" :value="editForm.purchaseDate" @change="e => editForm.purchaseDate = e.detail.value">
+                    <view class="picker-box-style">{{ editForm.purchaseDate || '选择购车日期' }}</view>
+                  </picker>
+                </view>
+                <view class="form-field half">
+                  <label>购车金额 (元)</label>
+                  <input type="digit" v-model="editForm.purchaseAmount" placeholder="请输入购入金额" />
+                </view>
+              </view>
             </view>
           </block>
 
@@ -1165,6 +1189,7 @@ function createEmptyFormState(type: string = 'person') {
     currentMileage: '',
     fuelType: '92# 汽油',
     defaultPrice: '8.4',
+    purchaseAmount: '',
     
     // Person meta
     birthday: '',
@@ -1301,6 +1326,8 @@ async function handleCreate() {
         currentMileage: parseInt(form.value.currentMileage) || 0,
         fuelType: form.value.fuelType,
         defaultPrice: form.value.defaultPrice,
+        purchaseDate: form.value.purchaseDate || undefined,
+        purchaseAmount: form.value.purchaseAmount || undefined,
         icon: form.value.icon || 'car',
         parentId: form.value.parentId || undefined,
         ownerId: form.value.ownerId || undefined,
@@ -1389,6 +1416,8 @@ function openEditModal(item: any) {
     editForm.value.currentMileage = String(item.vehicleDetail.currentMileage || '');
     editForm.value.fuelType = item.vehicleDetail.fuelType || '92# 汽油';
     editForm.value.defaultPrice = String(item.vehicleDetail.defaultPrice || '8.4');
+    editForm.value.purchaseDate = item.vehicleDetail.purchaseDate || '';
+    editForm.value.purchaseAmount = String(item.vehicleDetail.purchaseAmount || '');
   }
 
   if (item.meta) {
@@ -1424,6 +1453,8 @@ async function handleUpdate() {
         currentMileage: parseInt(editForm.value.currentMileage) || 0,
         fuelType: editForm.value.fuelType,
         defaultPrice: editForm.value.defaultPrice,
+        purchaseDate: editForm.value.purchaseDate || undefined,
+        purchaseAmount: editForm.value.purchaseAmount || undefined,
         icon: editForm.value.icon || 'car',
         parentId: editForm.value.parentId || undefined,
         ownerId: editForm.value.ownerId || undefined,

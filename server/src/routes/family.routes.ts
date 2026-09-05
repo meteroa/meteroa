@@ -37,6 +37,12 @@ router.post(
       throw new AppError(422, 'name: String should have at least 1 character');
     }
 
+    // 限制：每个用户只能加入/创建一个家庭
+    const anyMembership = await prisma.familyMember.findFirst({ where: { userId: user.id } });
+    if (anyMembership) {
+      throw new AppError(409, '已在一个家庭中，请先退出当前家庭');
+    }
+
     const inviteCode = generateInviteCode();
 
     const family = await prisma.familyGroup.create({
@@ -55,9 +61,24 @@ router.post(
       },
     });
 
+    // 自动关联到家庭档案成员：创建 person 实体并绑定 personEntityId
+    const nowIso = new Date().toISOString();
+    const personEntity = await prisma.entity.create({
+      data: {
+        familyId: family.id,
+        type: 'person',
+        name: user.nickname || `成员${user.id}`,
+        icon: 'default',
+        ownerId: user.id,
+        status: 1,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+    });
+
     await prisma.user.update({
       where: { id: user.id },
-      data: { currentFamilyId: family.id },
+      data: { currentFamilyId: family.id, personEntityId: personEntity.id },
     });
 
     res.json(success({ id: family.id, inviteCode }));
@@ -190,6 +211,12 @@ router.post(
       throw new AppError(422, 'inviteCode: String should have at least 4 characters');
     }
 
+    // 限制：每个用户只能加入一个家庭
+    const anyMembership = await prisma.familyMember.findFirst({ where: { userId: user.id } });
+    if (anyMembership) {
+      throw new AppError(409, '已在一个家庭中，请先退出当前家庭');
+    }
+
     const family = await prisma.familyGroup.findFirst({
       where: { inviteCode: inviteCode.toUpperCase() },
     });
@@ -198,23 +225,34 @@ router.post(
       throw new AppError(404, 'Invite code not found');
     }
 
-    const existingMembership = await prisma.familyMember.findFirst({
-      where: { familyId: family.id, userId: user.id },
+    await prisma.familyMember.create({
+      data: {
+        familyId: family.id,
+        userId: user.id,
+        role: 0,
+      },
     });
 
-    if (!existingMembership) {
-      await prisma.familyMember.create({
-        data: {
-          familyId: family.id,
-          userId: user.id,
-          role: 0,
-        },
-      });
-    }
+    // 自动关联到家庭档案成员：复用既有 person 实体（重新加入同一家庭时），否则创建，并绑定 personEntityId
+    const existingPerson = await prisma.entity.findFirst({
+      where: { familyId: family.id, ownerId: user.id, type: 'person' },
+    });
+    const personEntity = existingPerson ?? await prisma.entity.create({
+      data: {
+        familyId: family.id,
+        type: 'person',
+        name: user.nickname || `成员${user.id}`,
+        icon: 'default',
+        ownerId: user.id,
+        status: 1,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    });
 
     await prisma.user.update({
       where: { id: user.id },
-      data: { currentFamilyId: family.id },
+      data: { currentFamilyId: family.id, personEntityId: personEntity.id },
     });
 
     res.json(success({ familyId: family.id }));
@@ -355,7 +393,7 @@ router.delete(
       });
       await prisma.user.update({
         where: { id: user.id },
-        data: { currentFamilyId: remainingMembership ? remainingMembership.familyId : null },
+        data: { currentFamilyId: remainingMembership ? remainingMembership.familyId : null, personEntityId: null },
       });
     }
 
@@ -405,6 +443,42 @@ router.delete(
         data: { currentFamilyId: remaining ? remaining.familyId : null },
       });
     }
+
+    res.json(success({ success: true }));
+  })
+);
+
+/**
+ * PUT /family/:id/members/:userId - 修改成员角色（仅 Owner 可操作，不可改自己）
+ * body: { role: 0=成员 | 1=管理员 }
+ */
+router.put(
+  '/:id/members/:userId',
+  authMiddleware,
+  asyncHandler(async (req: AuthRequest, res) => {
+    const familyId = parseInt(req.params.id);
+    const targetUserId = parseInt(req.params.userId);
+    const user = req.user!;
+    const { role } = req.body;
+
+    if (Number(role) !== 0 && Number(role) !== 1) {
+      throw new AppError(422, 'role must be 0 (member) or 1 (admin)');
+    }
+
+    const family = await prisma.familyGroup.findUnique({ where: { id: familyId } });
+    if (!family) throw new AppError(404, 'Family not found');
+    if (family.ownerId !== user.id) throw new AppError(403, 'Only family owner can set member roles');
+    if (targetUserId === user.id) throw new AppError(400, 'Owner cannot change own role');
+
+    const target = await prisma.familyMember.findUnique({
+      where: { familyId_userId: { familyId, userId: targetUserId } },
+    });
+    if (!target) throw new AppError(404, 'Member not found');
+
+    await prisma.familyMember.update({
+      where: { familyId_userId: { familyId, userId: targetUserId } },
+      data: { role: Number(role) },
+    });
 
     res.json(success({ success: true }));
   })

@@ -210,4 +210,146 @@ router.get(
   })
 );
 
+// JSON 数据导入（从导出的 JSON 恢复记录）
+router.post(
+  '/import',
+  authMiddleware,
+  asyncHandler(async (req: AuthRequest, res) => {
+    const user = req.user!;
+    const familyId = await requireFamilyId(user.id, user.currentFamilyId);
+    const payload = req.body?.data && typeof req.body.data === 'object' ? req.body.data : (req.body || {});
+
+    const counts: Record<string, number> = { records: 0, todos: 0, entities: 0, assets: 0, logs: 0, categories: 0 };
+
+    // 1) 记账记录（分类按名称映射/创建）
+    if (Array.isArray(payload.records)) {
+      const catMap = new Map<string, number>();
+      for (const r of payload.records) {
+        if (!r.categoryName) continue;
+        let catId = catMap.get(r.categoryName);
+        if (!catId) {
+          const existing = await prisma.accountingCategory.findFirst({ where: { familyId, name: r.categoryName } });
+          if (existing) catId = existing.id;
+          else {
+            const created = await prisma.accountingCategory.create({
+              data: { familyId, name: r.categoryName, type: r.type === 1 ? 1 : 2, icon: 'wallet' },
+            });
+            catId = created.id;
+            counts.categories++;
+          }
+          catMap.set(r.categoryName, catId);
+        }
+        const recordDate = r.recordDate && /^\d{4}-\d{2}-\d{2}$/.test(r.recordDate)
+          ? r.recordDate
+          : new Date().toISOString().slice(0, 10);
+        await prisma.accountingRecord.create({
+          data: {
+            familyId,
+            userId: user.id,
+            type: r.type === 1 ? 1 : 2,
+            categoryId: catId,
+            amount: String(r.amount ?? '0'),
+            remark: r.remark || null,
+            recordDate,
+            entityId: r.entityId || null,
+            createdAt: new Date().toISOString(),
+          },
+        });
+        counts.records++;
+      }
+    }
+
+    // 2) 待办
+    if (Array.isArray(payload.todos)) {
+      for (const t of payload.todos) {
+        if (!t.title) continue;
+        await prisma.familyTodo.create({
+          data: {
+            familyId,
+            creatorId: user.id,
+            title: String(t.title),
+            description: t.description || null,
+            dueDate: t.dueDate || null,
+            status: t.status === 1 ? 1 : 0,
+            priority: t.priority || 0,
+            reminderTime: t.reminderTime || null,
+            createdAt: new Date().toISOString(),
+          },
+        });
+        counts.todos++;
+      }
+    }
+
+    // 3) 实体（按 名称+类型 去重）
+    if (Array.isArray(payload.entities)) {
+      for (const e of payload.entities) {
+        if (!e.name || !e.type) continue;
+        const exists = await prisma.entity.findFirst({ where: { familyId, name: e.name, type: e.type } });
+        if (exists) continue;
+        await prisma.entity.create({
+          data: {
+            familyId,
+            type: e.type,
+            name: e.name,
+            icon: e.icon || 'default',
+            meta: e.meta ? (typeof e.meta === 'string' ? e.meta : JSON.stringify(e.meta)) : null,
+            status: 1,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          },
+        });
+        counts.entities++;
+      }
+    }
+
+    // 4) 家庭日志 / 事件
+    if (Array.isArray(payload.logs)) {
+      for (const l of payload.logs) {
+        if (!l.title) continue;
+        await prisma.familyLog.create({
+          data: {
+            familyId,
+            userId: user.id,
+            title: String(l.title),
+            content: l.content || null,
+            logDate: l.logDate || new Date().toISOString().slice(0, 10),
+            logType: l.logType || 'event',
+            pics: l.pics || null,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          },
+        });
+        counts.logs++;
+      }
+    }
+
+    // 5) 资产
+    if (Array.isArray(payload.assets)) {
+      for (const a of payload.assets) {
+        if (!a.name) continue;
+        await prisma.familyAsset.create({
+          data: {
+            familyId,
+            userId: user.id,
+            name: String(a.name),
+            assetType: a.assetType || 'other',
+            value: String(a.value ?? '0'),
+            cost: a.cost != null ? String(a.cost) : null,
+            purchaseDate: a.purchaseDate || null,
+            location: a.location || null,
+            description: a.description || null,
+            pics: a.pics || null,
+            status: a.status === 0 ? 0 : 1,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          },
+        });
+        counts.assets++;
+      }
+    }
+
+    res.json(success({ message: '导入完成', counts }));
+  })
+);
+
 export default router;

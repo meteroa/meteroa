@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <view class="page-wrap">
     <FHHeader fallback-url="/pages/tabbar/vehicle/index" />
 
@@ -26,6 +26,11 @@
           <view style="margin-bottom: 24rpx;">
             <tm-text label="日志标题 *" font-size="26" color="#5f6368" _style="margin-bottom: 12rpx; display: block;"></tm-text>
             <tm-input v-model="form.title" placeholder="如：车辆年检、违章记录等"></tm-input>
+          </view>
+
+          <view v-if="form.logType === 'violation'" style="margin-bottom: 24rpx;">
+            <tm-text label="罚款金额（选填，元）" font-size="26" color="#ea5b5b" _style="margin-bottom: 12rpx; display: block;"></tm-text>
+            <tm-input v-model="form.fineAmount" placeholder="登记后将同步记录到车辆费用" type="digit"></tm-input>
           </view>
 
           <view style="margin-bottom: 24rpx;">
@@ -76,7 +81,8 @@ const form = ref({
   logDate: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`,
   title: '',
   content: '',
-  mileage: ''
+  mileage: '',
+  fineAmount: ''
 });
 
 function onTypeChange(e: any) {
@@ -112,13 +118,16 @@ async function handleSave() {
 
   saving.value = true;
   try {
-    const data = {
+    const data: any = {
       logType: form.value.logType,
       logDate: form.value.logDate,
       title: form.value.title,
       content: form.value.content || null,
       mileage: form.value.mileage ? parseInt(form.value.mileage) : null
     };
+    if (form.value.logType === 'violation' && form.value.fineAmount) {
+      data.meta = { fineAmount: form.value.fineAmount };
+    }
 
     const res = editId.value
       ? await api.updateVehicleLog(vehicleId.value, editId.value, data)
@@ -141,12 +150,17 @@ async function handleSave() {
 function loadEditData(d: any) {
   const idx = types.findIndex(t => t.value === d.logType);
   if (idx >= 0) typeIndex.value = idx;
+  let parsedMeta = d.meta;
+  if (typeof d.meta === 'string') {
+    try { parsedMeta = JSON.parse(d.meta); } catch (e) {}
+  }
   form.value = {
     logType: d.logType || types[0].value,
     logDate: d.logDate || form.value.logDate,
     title: d.title || '',
     content: d.content || '',
-    mileage: String(d.mileage || '')
+    mileage: String(d.mileage || ''),
+    fineAmount: parsedMeta && parsedMeta.fineAmount ? String(parsedMeta.fineAmount) : ''
   };
 }
 

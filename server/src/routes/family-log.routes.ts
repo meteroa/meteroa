@@ -31,23 +31,50 @@ router.get(
     const familyId = await requireFamilyId(user.id, user.currentFamilyId);
     const logType = req.query.logType as string | undefined;
     const logDate = req.query.logDate as string | undefined;
+    const keyword = req.query.keyword as string | undefined;
     const associatedEntityId = req.query.associatedEntityId ? parseInt(req.query.associatedEntityId as string) : undefined;
+    const creatorId = req.query.creatorId ? parseInt(req.query.creatorId as string) : undefined;
+    const entityType = req.query.entityType as string | undefined;
     const page = parseInt(req.query.page as string) || 1;
     const size = parseInt(req.query.size as string) || 20;
 
+    // 事件内容类型筛选（消费/待办/资产/加油/费用/车辆日志/生活事件）
     const where: any = { familyId };
     if (logType) {
-      where.logType = logType;
+      if (logType === 'task') {
+        where.logType = { in: ['task_created', 'task_completed'] };
+      } else if (logType === 'general') {
+        where.logType = { in: ['general', 'log', 'event', 'milestone', 'memory'] };
+      } else {
+        where.logType = logType;
+      }
     } else {
       where.logType = { notIn: SYSTEM_LOG_TYPES };
     }
     if (logDate) where.logDate = logDate;
-    if (associatedEntityId) {
-      where.OR = [
-        { entityId: associatedEntityId },
-        { relatedIds: { contains: `,${associatedEntityId},` } }
-      ];
+    if (creatorId) where.userId = creatorId;
+    const orConditions: any[] = [];
+    if (keyword && keyword.trim()) {
+      orConditions.push({ title: { contains: keyword.trim() } }, { content: { contains: keyword.trim() } });
     }
+    if (associatedEntityId) {
+      orConditions.push({ entityId: associatedEntityId }, { relatedIds: { contains: `,${associatedEntityId},` } });
+    }
+    // 按关联实体类型筛选：先查出该类型的实体，再匹配 relatedIds / entityId
+    if (entityType) {
+      const typeEntities = await prisma.entity.findMany({
+        where: { familyId, type: entityType, status: 1 },
+        select: { id: true },
+      });
+      const typeIds = typeEntities.map((e) => e.id);
+      if (typeIds.length > 0) {
+        orConditions.push({ entityId: { in: typeIds } });
+        for (const id of typeIds) orConditions.push({ relatedIds: { contains: `,${id},` } });
+      } else {
+        orConditions.push({ id: -1 });
+      }
+    }
+    if (orConditions.length > 0) where.OR = orConditions;
 
     const total = await prisma.familyLog.count({ where });
     const logs = await prisma.familyLog.findMany({
@@ -102,6 +129,51 @@ router.get(
           relatedEntities,
         };
       }),
+    }));
+  })
+);
+
+// 获取单条日志详情
+router.get(
+  '/:id',
+  authMiddleware,
+  asyncHandler(async (req: AuthRequest, res) => {
+    const logId = parseInt(req.params.id);
+    const user = req.user!;
+    const familyId = await requireFamilyId(user.id, user.currentFamilyId);
+
+    const log = await prisma.familyLog.findFirst({
+      where: { id: logId, familyId },
+      include: {
+        user: { select: { id: true, nickname: true, avatar: true } },
+        entity: { select: { id: true, name: true, type: true, icon: true } },
+      },
+    });
+    if (!log) {
+      throw new AppError(404, 'Log not found');
+    }
+
+    const entityIds = log.relatedIds
+      ? log.relatedIds.split(',').map((id: string) => parseInt(id)).filter((id: number) => !isNaN(id))
+      : [];
+    const relatedEntities = entityIds.length > 0
+      ? await prisma.entity.findMany({
+          where: { id: { in: entityIds } },
+          select: { id: true, name: true, type: true, icon: true },
+        })
+      : [];
+
+    res.json(success({
+      id: log.id,
+      title: log.title,
+      content: log.content,
+      logDate: log.logDate,
+      logType: log.logType,
+      pics: log.pics,
+      entity: log.entity,
+      creator: log.user,
+      createdAt: log.createdAt,
+      relatedEntities,
     }));
   })
 );

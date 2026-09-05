@@ -89,7 +89,7 @@
               </view>
 
               <view class="event-title">{{ event.title }}</view>
-              <view v-if="event.content" class="event-content">{{ event.content }}</view>
+              <view v-if="event.content" class="event-content"><FHMentionText :text="event.content" /></view>
 
               <!-- Associated Entities tags -->
               <view v-if="event.relatedEntities && event.relatedEntities.length > 0" class="event-associates">
@@ -126,7 +126,7 @@
                   <text style="font-size: 26rpx; color: #4a5568;">{{ renderEventAction(event) }}</text>
                 </view>
                 <text v-if="event.targetName" style="font-size: 22rpx; color: #64748b; margin-top: 4rpx; display: block;">关联对象：{{ event.targetName }}</text>
-                <view v-if="event.content" class="event-content system">{{ event.content }}</view>
+                <view v-if="event.content" class="event-content system"><FHMentionText :text="event.content" /></view>
               </view>
             </view>
 
@@ -155,6 +155,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { api } from '../../../utils/api';
+import FHMentionText from '../../../components/FHMentionText.vue';
 
 const props = defineProps({
   members: { type: Array, default: () => [] }
@@ -184,15 +185,24 @@ function renderEventAction(event: any): string {
 }
 
 function formatEventTime(date: string, createdAt: string): string {
-  if (createdAt) {
+  if (createdAt && createdAt !== "CURRENT_TIMESTAMP") {
     try {
-      const d = new Date(createdAt.replace(/-/g, '/'));
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      const h = String(d.getHours()).padStart(2, '0');
-      const min = String(d.getMinutes()).padStart(2, '0');
-      return `${y}-${m}-${day} ${h}:${min}`;
+      let cleanStr = createdAt;
+      if (cleanStr.includes(' ') && !cleanStr.includes('T')) {
+        cleanStr = cleanStr.replace(' ', 'T');
+      }
+      let d = new Date(cleanStr);
+      if (isNaN(d.getTime())) {
+        d = new Date(createdAt.replace(/-/g, '/'));
+      }
+      if (!isNaN(d.getTime())) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        const h = String(d.getHours()).padStart(2, '0');
+        const min = String(d.getMinutes()).padStart(2, '0');
+        return `${y}-${m}-${day} ${h}:${min}`;
+      }
     } catch { /* fall through */ }
   }
   return date || '';

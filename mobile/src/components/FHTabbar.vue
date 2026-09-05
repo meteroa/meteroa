@@ -3,7 +3,7 @@
     <!-- Overlay to close expanded menu -->
     <view v-if="expanded" class="fh-tabbar-overlay" @click="expanded = false"></view>
 
-    <!-- Horizontal Plus Menu (4 items) -->
+    <!-- Horizontal Plus Menu (5 items, AI center) -->
     <view class="fh-fab-menu" :class="{ active: expanded }">
       <!-- 加油 / 充电 -->
       <view class="fh-fab-item" @click="handleSubClick('refuel')">
@@ -15,6 +15,13 @@
         <view class="fh-fab-circle bg-blue">💰</view>
         <text class="fh-fab-label">记账</text>
       </view>
+      <!-- AI 助手（居中突出，不透明藏青底 + 定稿法阵图标） -->
+      <view class="fh-fab-item ai" @click="handleSubClick('ai')">
+        <view class="fh-fab-circle ai-circle">
+          <FHAiLogo :size="100" />
+        </view>
+        <text class="fh-fab-label ai-label">AI助手</text>
+      </view>
       <!-- 任务 -->
       <view class="fh-fab-item" @click="handleSubClick('todo')">
         <view class="fh-fab-circle bg-purple">📋</view>
@@ -22,7 +29,7 @@
       </view>
       <!-- 事件 -->
       <view class="fh-fab-item" @click="handleSubClick('log')">
-        <view class="fh-fab-circle bg-orange">📅</view>
+        <view class="fh-fab-circle bg-orange">🎉</view>
         <text class="fh-fab-label">事件</text>
       </view>
     </view>
@@ -40,9 +47,16 @@
       border-color="#e0e0e0"
       @change="handleTabChange"
     >
-      <template #out="{ active }">
+      <template #out>
         <view class="fh-plus-btn" :class="{ 'is-active': expanded }" @click="expanded = !expanded">
           <tm-icon :name="expanded ? 'close-line' : 'add-line'" size="60" color="white"></tm-icon>
+        </view>
+      </template>
+      <!-- 自定义 tab 图标（emoji，避免字体子集缺失导致车辆/我的图标不显示） -->
+      <template #item="{ isactive, children }">
+        <view class="fh-tab-item">
+          <view class="fh-tab-icon" :class="{ 'fh-tab-icon--car': children.icon?.startsWith('car') }">{{ tabIconEmoji(children.icon) }}</view>
+          <text class="fh-tab-text" :style="{ color: isactive ? '#07c160' : '#9ca3af' }">{{ children.title }}</text>
         </view>
       </template>
     </tm-tabbar>
@@ -64,6 +78,7 @@ import GlobalRefuelModal from "./GlobalAddModals/GlobalRefuelModal.vue";
 import GlobalAccountingModal from "./GlobalAddModals/GlobalAccountingModal.vue";
 import GlobalTodoModal from "./GlobalAddModals/GlobalTodoModal.vue";
 import GlobalEventModal from "./GlobalAddModals/GlobalEventModal.vue";
+import FHAiLogo from "./FHAiLogo.vue";
 
 const props = defineProps<{
   current: number;
@@ -91,6 +106,18 @@ function toFilledIcon(icon: string): string {
   if (icon.endsWith('-fill')) return icon;
   if (icon.endsWith('-line')) return icon.replace('-line', '-fill');
   return icon;
+}
+
+// 底部导航图标 → emoji（规避字体子集缺失导致图标不显示）
+function tabIconEmoji(icon: string): string {
+  const map: Record<string, string> = {
+    "home-4-line": "🏠", "home-4-fill": "🏠",
+    "group-line": "👨‍👩‍👧‍👦", "group-fill": "👨‍👩‍👧‍👦",
+    "car-line": "🚘", "car-fill": "🚘",
+    "user-line": "👤", "user-fill": "👤",
+    "add-line": "", "close-line": "",
+  };
+  return map[icon] !== undefined ? map[icon] : icon;
 }
 
 function buildVisibleTabs() {
@@ -184,6 +211,9 @@ function handleSubClick(type: string) {
     case "log":
       showEventModal.value = true;
       break;
+    case "ai":
+      uni.navigateTo({ url: "/pages/ai/index" });
+      break;
   }
 }
 
@@ -208,12 +238,33 @@ function onModalSuccess() {
 }
 
 /* Enlarge tabbar icons */
-::v-deep .tm-tabbar-item-icon {
-  transform: scale(1.15);
-}
 ::v-deep .tm-tabbar-item-text {
   font-size: 22rpx !important;
-  margin-top: 6rpx !important;
+  margin-top: 8rpx !important;
+}
+
+/* 自定义 tab 项（emoji 图标） */
+.fh-tab-item {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+}
+.fh-tab-icon {
+  font-size: 44rpx;
+  line-height: 1;
+}
+
+.fh-tab-icon--car {
+  font-size: 44rpx;
+}
+.fh-tab-text {
+  font-size: 22rpx;
+  font-weight: 500;
+  line-height: 1;
 }
 
 .fh-tabbar-overlay {
@@ -230,11 +281,11 @@ function onModalSuccess() {
 /* Horizontal Plus Menu Styles */
 .fh-fab-menu {
   position: fixed;
-  bottom: 180rpx;
+  bottom: 190rpx;
   left: 50%;
   transform: translate(-50%, 0);
   display: flex;
-  gap: 40rpx;
+  gap: 20rpx;
   z-index: 101;
   pointer-events: none;
 }
@@ -258,20 +309,24 @@ function onModalSuccess() {
 
 /* Fan arc: each item gets a different rotation and Y offset */
 .fh-fab-menu.active .fh-fab-item:nth-child(1) {
-  transform: translateY(-20rpx) rotate(-15deg) scale(1);
+  transform: translateY(-20rpx) rotate(-22deg) scale(1);
   transition-delay: 0s;
 }
 .fh-fab-menu.active .fh-fab-item:nth-child(2) {
-  transform: translateY(-40rpx) rotate(-5deg) scale(1);
+  transform: translateY(-46rpx) rotate(-11deg) scale(1);
   transition-delay: 0.05s;
 }
 .fh-fab-menu.active .fh-fab-item:nth-child(3) {
-  transform: translateY(-40rpx) rotate(5deg) scale(1);
+  transform: translateY(-90rpx) rotate(0deg) scale(1.18);
   transition-delay: 0.1s;
 }
 .fh-fab-menu.active .fh-fab-item:nth-child(4) {
-  transform: translateY(-20rpx) rotate(15deg) scale(1);
+  transform: translateY(-46rpx) rotate(11deg) scale(1);
   transition-delay: 0.15s;
+}
+.fh-fab-menu.active .fh-fab-item:nth-child(5) {
+  transform: translateY(-20rpx) rotate(22deg) scale(1);
+  transition-delay: 0.2s;
 }
 
 .fh-fab-item {
@@ -311,6 +366,21 @@ function onModalSuccess() {
 .bg-blue { background-color: #576b95; }
 .bg-purple { background-color: #8b5cf6; }
 .bg-orange { background-color: #fab702; }
+.bg-dark { background-color: #1a1d2e; }
+
+/* AI 助手居中突出：不透明藏青底 + 定稿法阵图标 */
+.fh-fab-circle.ai-circle {
+  width: 136rpx;
+  height: 136rpx;
+  background: #1e3a8a;
+  box-shadow: 0 10rpx 40rpx rgba(30, 58, 138, 0.45);
+}
+.fh-fab-label.ai-label {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 2rpx 8rpx rgba(30, 58, 138, 0.45);
+}
 
 .fh-plus-btn {
   width: 100rpx;

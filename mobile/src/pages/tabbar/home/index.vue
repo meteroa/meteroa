@@ -17,150 +17,125 @@
     <!-- Content -->
     <scroll-view scroll-y class="content-scroll">
 
-      <!-- Hero Card -->
-      <view class="hero-card" @click="goToStatistics">
-        <view class="hero-circle-1"></view>
-        <view class="hero-circle-2"></view>
-        <view class="hero-info">
-          <text class="hero-month">{{ monthLabel }}</text>
-          <view class="hero-balance-row">
-            <text class="hero-balance">¥{{ formatNum(stats.balance) }}</text>
-            <text class="hero-sub">结余</text>
-          </view>
-          <view class="hero-row">
-            <view class="hero-item">
-              <text class="hero-label">收入</text>
-              <text class="hero-amount income">¥{{ formatNum(stats.income) }}</text>
+      <!-- Overview Card (左右滑动：收支概览 | 待办提醒) -->
+      <view class="overview-wrap">
+        <swiper class="overview-swiper" :current="overviewIndex" @change="onOverviewChange" :circular="false">
+          <swiper-item>
+            <view class="hero-card" @click="goToStatistics">
+              <view class="hero-circle-1"></view>
+              <view class="hero-circle-2"></view>
+              <!-- 左：收支信息 -->
+              <view class="hero-info">
+                <view class="hero-month-row">
+                  <text class="hero-month">{{ overviewLabel }}</text>
+                  <view class="hero-period-toggle" @click.stop>
+                    <view v-for="p in periods" :key="p.value" :class="['period-btn', { active: overviewPeriod === p.value }]" @click.stop="overviewPeriod = p.value">{{ p.label }}</view>
+                  </view>
+                </view>
+                <view class="hero-balance-row">
+                  <text class="hero-balance">¥{{ formatNum(overviewStats.balance) }}</text>
+                  <text class="hero-sub">结余</text>
+                </view>
+                <view class="hero-row">
+                  <view class="hero-item">
+                    <text class="hero-label">收入</text>
+                    <text class="hero-amount income">¥{{ formatNum(overviewStats.income) }}</text>
+                  </view>
+                  <view class="hero-item">
+                    <text class="hero-label">支出</text>
+                    <text class="hero-amount expense">¥{{ formatNum(overviewStats.expense) }}</text>
+                  </view>
+                </view>
+              </view>
+              <!-- 右：日期 + 天气（放大） -->
+              <view class="hero-side">
+                <text class="hero-date-big">{{ todayLabel }}</text>
+                <text class="hero-weather-big" v-if="weather">{{ weather }}</text>
+                <text class="hero-weather-big weather-placeholder" v-else>☀️</text>
+              </view>
             </view>
-            <view class="hero-item">
-              <text class="hero-label">支出</text>
-              <text class="hero-amount expense">¥{{ formatNum(stats.expense) }}</text>
+          </swiper-item>
+
+          <swiper-item>
+            <view class="hero-card todo-hero" @click="goToTodo">
+              <!-- 左：待办数量 -->
+              <view class="todo-count-col">
+                <text class="hero-month">待办提醒</text>
+                <view class="hero-balance-row">
+                  <text class="hero-balance">{{ myPendingTodos.length }}</text>
+                  <text class="hero-sub">项待办</text>
+                </view>
+              </view>
+              <!-- 右：待办条目名称 -->
+              <view class="todo-list-col">
+                <view v-for="t in myPendingTodos.slice(0, 3)" :key="t.id" class="todo-hero-item">
+                  <text :class="['todo-hero-dot', 'p' + t.priority]"></text>
+                  <text class="todo-hero-title">{{ t.title }}</text>
+                </view>
+                <text v-if="myPendingTodos.length === 0" class="todo-hero-empty">暂无待办 🎉</text>
+                <text v-if="myPendingTodos.length > 3" class="todo-hero-more">还有 {{ myPendingTodos.length - 3 }} 项，点击查看</text>
+              </view>
             </view>
-          </view>
-        </view>
-        
-        <!-- Ring Chart -->
-        <view class="hero-chart-wrap" v-if="stats.income > 0 || stats.expense > 0">
-          <svg class="mini-ring" viewBox="0 0 56 56">
-            <circle cx="28" cy="28" r="23" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="5"/>
-            <circle cx="28" cy="28" r="23" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="5"
-              :stroke-dasharray="`${ringOffset} ${144.5 - ringOffset}`"
-              stroke-linecap="round"
-              transform="rotate(-90 28 28)"/>
-          </svg>
-        </view>
+          </swiper-item>
+        </swiper>
       </view>
 
-      <!-- Quick Actions Grid -->
+      <!-- Quick Actions Grid (top 4 ordered modules + more) -->
       <view class="quick-actions-container">
-        <view class="quick-actions">
-          <view class="quick-action" @click="goToStatistics">
-            <view class="quick-icon icon-acc">💰</view>
-            <text class="quick-label">账目</text>
-          </view>
-          <view class="quick-action" @click="goToPurchase">
-            <view class="quick-icon icon-ref" style="background:#dcfce7;">🛒</view>
-            <text class="quick-label">采购计划</text>
-          </view>
-          <view class="quick-action" @click="goToTodo">
-            <view class="quick-icon icon-tod">📋</view>
-            <text class="quick-label">待办</text>
-          </view>
-          <view class="quick-action" @click="goToAsset">
-            <view class="quick-icon icon-ast">🏠</view>
-            <text class="quick-label">资产</text>
-          </view>
-          <view class="quick-action" @click="goToFamily">
-            <view class="quick-icon icon-log">📝</view>
-            <text class="quick-label">事件</text>
-          </view>
-        </view>
+        <FHModuleGrid
+          :modules="homeModules"
+          :more-tile="true"
+          @open="onModuleOpen"
+          @more="goToMore"
+        />
       </view>
 
-      <!-- Recent Transactions Section -->
+      <!-- 最近动态（个人 / 家庭 切换） -->
       <view class="section-header">
-        <text class="section-title">最近记录</text>
-        <text class="section-more" @click="goToFamilyLogs">查看全部</text>
-      </view>
-      
-      <view class="empty-state-card" v-if="records.length === 0">
-        <text class="empty-text">暂无收支记录</text>
-      </view>
-      
-      <view class="record-groups-list" v-else>
-        <view class="record-group" v-for="group in groupedRecords" :key="group.dateStr">
-          <view class="record-date">
-            <text class="record-date-text">{{ group.dateStr }}</text>
-            <view class="record-date-total">
-              <text v-if="group.income > 0">收入 ¥{{ formatSimpleAmount(group.income) }}</text>
-              <text v-if="group.income > 0 && group.expense > 0"> · </text>
-              <text v-if="group.expense > 0">支出 ¥{{ formatSimpleAmount(group.expense) }}</text>
-            </view>
-          </view>
-          
-          <view class="record-item" v-for="item in group.items" :key="item.id" @click="goToDetail(item)">
-            <view class="record-left">
-              <view class="record-icon-bg" :style="{ background: categoryConfig[item.categoryName]?.bg || '#f3f4f6' }">
-                <text class="record-emoji" v-if="categoryConfig[item.categoryName]">{{ categoryConfig[item.categoryName].emoji }}</text>
-                <tm-icon :name="getCategoryIcon(item.categoryName)" size="20" color="#5f6368" v-else></tm-icon>
-              </view>
-              <view class="record-info">
-                <text class="record-name">{{ item.categoryName }}</text>
-                <text class="record-note" v-if="item.remark">{{ item.remark }}</text>
-              </view>
-            </view>
-            <text :class="['record-amount', item.type === 1 ? 'amount-income' : 'amount-expense']">
-              {{ item.type === 1 ? '+' : '-' }}¥{{ formatSimpleAmount(item.amount) }}
-            </text>
+        <view class="feed-title-row">
+          <text class="section-title">最近动态</text>
+          <view class="feed-scope-toggle" @click.stop>
+            <view :class="['scope-btn', { active: feedScope === 'mine' }]" @click="feedScope = 'mine'">个人</view>
+            <view :class="['scope-btn', { active: feedScope === 'family' }]" @click="feedScope = 'family'">家庭</view>
           </view>
         </view>
       </view>
 
-      <!-- Activity Feed Section -->
-      <view class="section-header" v-if="activityFeed.length > 0">
-        <text class="section-title">最近动态</text>
-        <text class="section-more" @click="goToFamily">更多</text>
+      <view class="empty-state-card" v-if="mergedFeed.length === 0">
+        <text class="empty-text">{{ feedScope === 'mine' ? '暂无我的动态' : '暂无家庭动态' }}</text>
       </view>
-      
-      <view class="activity-card" v-if="activityFeed.length > 0">
-        <view class="activity-feed">
-          <view class="activity-item" v-for="item in activityFeed" :key="item.id">
-            <view :class="['dot', { consumption: 'green', task_created: 'blue', task_completed: 'orange', log: 'purple' }[item.type] || 'gray']"></view>
-            <view class="activity-body">
-              <view class="activity-text">
-                <text class="normal-text">{{ item.title }}</text>
-              </view>
-              <text class="activity-time">{{ formatRelativeTime(item.createdAt || item.date) }}</text>
-            </view>
-          </view>
-        </view>
-      </view>
-
-      <!-- Recent Todos Section -->
-      <view class="section-header">
-        <text class="section-title">最近待办</text>
-        <text class="section-more" @click="goToTodo">全部</text>
-      </view>
-
-      <view class="empty-state-card" v-if="todos.length === 0">
-        <text class="empty-text">暂无待办事项</text>
-      </view>
-
       <view class="record-groups-list" v-else>
         <view class="record-group">
-          <view class="record-item" v-for="item in todos" :key="item.id" @click="goToTodo">
-            <view class="record-left">
-              <view class="record-icon-bg" :style="{ background: item.status === 1 ? '#e8f5e9' : '#fff3e0' }">
-                <text class="record-emoji">{{ item.status === 1 ? '✅' : '📋' }}</text>
+          <template v-for="item in mergedFeed">
+            <view v-if="item.kind === 'record'" :key="'r' + item.id" class="record-item" @click="goToDetail(item)">
+              <view class="record-left">
+                <view class="record-icon-bg" :style="{ background: categoryConfig[item.categoryName]?.bg || '#f3f4f6' }">
+                  <text class="record-emoji" v-if="categoryConfig[item.categoryName]">{{ categoryConfig[item.categoryName].emoji }}</text>
+                  <tm-icon :name="getCategoryIcon(item.categoryName)" size="20" color="#5f6368" v-else></tm-icon>
+                </view>
+                <view class="record-info">
+                  <text class="record-name">{{ item.categoryName }}</text>
+                  <view class="record-note" v-if="item.remark"><FHMentionText :text="item.remark" /></view>
+                  <text class="record-note">{{ formatRelativeTime(item.recordDate || item.createdAt) }}</text>
+                </view>
               </view>
-              <view class="record-info">
-                <text :class="['record-name', { 'todo-done': item.status === 1 }]">{{ item.title }}</text>
-                <text class="record-note" v-if="item.dueDate">截止: {{ item.dueDate }}</text>
+              <text :class="['record-amount', item.type === 1 ? 'amount-income' : 'amount-expense']">
+                {{ item.type === 1 ? '+' : '-' }}¥{{ formatSimpleAmount(item.amount) }}
+              </text>
+            </view>
+            <view v-else :key="'a' + item.id" class="activity-item" @click="goToMessageDetail(item)">
+              <view class="activity-dot" :class="{ consumption: 'green', task_created: 'blue', task_completed: 'orange', log: 'purple' }[item.type] || 'gray'"></view>
+              <view class="activity-body">
+                <view class="activity-text">
+                  <text class="normal-text"><FHBracketText :text="item.title" /></text>
+                </view>
+                <view class="activity-meta">
+                  <text class="activity-time">{{ formatRelativeTime(item.createdAt || item.date) }}</text>
+                  <text class="activity-assoc" v-if="activityAssoc(item)" @click.stop="navigateToName(activityAssoc(item))">{{ activityAssoc(item) }}</text>
+                </view>
               </view>
             </view>
-            <text class="todo-pri-badge urgent" v-if="item.priority === 2 && item.status === 0">紧急</text>
-            <text class="todo-pri-badge high" v-if="item.priority === 1 && item.status === 0">高</text>
-          </view>
+          </template>
         </view>
       </view>
 
@@ -196,16 +171,66 @@
       </view>
     </tm-modal>
 
+    <!-- Accounting Edit Modal (编辑窗口) -->
+    <FHInputModal
+      v-model:visible="showEditModal"
+      title="修改记账记录"
+      confirm-text="保存修改"
+      @confirm="submitEditRecord"
+    >
+      <view class="form-group">
+        <text class="form-label">类型</text>
+        <view style="display: flex; gap: 16rpx; margin-bottom: 12rpx;">
+          <button :class="['tab-btn', { active: editForm.type === 2 }]" @click="editForm.type = 2">支出</button>
+          <button :class="['tab-btn', { active: editForm.type === 1 }]" @click="editForm.type = 1">收入</button>
+        </view>
+      </view>
+      <view class="form-group">
+        <text class="form-label">金额 (元)</text>
+        <input class="form-input" type="digit" v-model="editForm.amount" placeholder="0.00" />
+      </view>
+      <view class="form-group">
+        <text class="form-label">分类</text>
+        <picker @change="onEditCategoryChange" :value="editCategoryIndex" :range="filteredCategories" range-key="name">
+          <view class="form-picker">{{ filteredCategories[editCategoryIndex]?.name || '选择分类' }}</view>
+        </picker>
+      </view>
+      <view class="form-group">
+        <text class="form-label">日期</text>
+        <FHWheelDatePicker v-model="editForm.recordDate" placeholder="选择日期" />
+      </view>
+      <view class="form-group">
+        <text class="form-label">备注说明</text>
+        <FHMentionTextarea v-model="editForm.remark" placeholder="输入@符号可以插入实体" />
+      </view>
+      
+      <view class="sheet-btn-delete-wrap" @click="handleDeleteRecord">
+        删除该笔记录
+      </view>
+    </FHInputModal>
+
     <FHTabbar :current="0" />
   </view>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
-import { onPullDownRefresh } from "@dcloudio/uni-app";
+import { ref, computed, onMounted, watch } from "vue";
+import { onPullDownRefresh, onShow, onUnload } from "@dcloudio/uni-app";
 import FHHeader from "../../../components/FHHeader.vue";
 import FHTabbar from "../../../components/FHTabbar.vue";
+import FHInputModal from "../../../components/FHInputModal.vue";
+import FHWheelDatePicker from "../../../components/FHWheelDatePicker.vue";
+import FHMentionTextarea from "../../../components/FHMentionTextarea.vue";
+import FHMentionText from "../../../components/FHMentionText.vue";
+import FHBracketText from "../../../components/FHBracketText.vue";
+import FHModuleGrid from "../../../components/FHModuleGrid.vue";
 import { api } from "../../../utils/api";
+import { useModuleOrder } from "../../../composables/useModuleOrder";
+import { openModule } from "../../../config/modules";
+import { navigateToName, extractAssocName } from "../../../utils/navigate";
+
+const { currentModules, loadOrder } = useModuleOrder();
+const homeModules = ref<any[]>([]);
 
 const familyName = ref("");
 const hasFamilyId = ref(false);
@@ -213,6 +238,82 @@ const stats = ref({ income: 0, expense: 0, balance: 0 });
 const records = ref<any[]>([]);
 const activityFeed = ref<any[]>([]);
 const todos = ref<any[]>([]);
+const currentUserId = ref<number | null>(null);
+
+const overviewIndex = ref(0);
+const myPendingTodos = computed(() => todos.value.filter((t: any) => t.status === 0));
+
+function onOverviewChange(e: any) {
+  overviewIndex.value = e.detail.current;
+}
+
+// ── 概览卡：收支周期切换（本月/本周/今日）+ 日期 + 天气 ──
+const overviewPeriod = ref("month");
+const periods = [
+  { label: "今日", value: "today" },
+  { label: "本周", value: "week" },
+  { label: "本月", value: "month" },
+];
+const overviewLabel = computed(() => (periods.find((p) => p.value === overviewPeriod.value)?.label || "本月") + "收支");
+const overviewStats = computed(() => {
+  if (overviewPeriod.value === "month") return stats.value;
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const day = now.getDay() || 7;
+  const ws = new Date(now);
+  ws.setDate(now.getDate() - day + 1);
+  const weekStart = `${ws.getFullYear()}-${pad(ws.getMonth() + 1)}-${pad(ws.getDate())}`;
+  let income = 0;
+  let expense = 0;
+  for (const r of records.value) {
+    const d = r.recordDate || "";
+    if (overviewPeriod.value === "today" && d !== today) continue;
+    if (overviewPeriod.value === "week" && d < weekStart) continue;
+    const amt = Number(r.amount) || 0;
+    if (r.type === 1) income += amt;
+    else expense += amt;
+  }
+  return { income, expense, balance: income - expense };
+});
+const todayLabel = computed(() => {
+  const now = new Date();
+  const weekdays = ["日", "一", "二", "三", "四", "五", "六"];
+  return `${now.getMonth() + 1}月${now.getDate()}日 周${weekdays[now.getDay()]}`;
+});
+const weather = ref("");
+async function loadWeather() {
+  try {
+    const res = await fetch("https://api.open-meteo.com/v1/forecast?latitude=31.23&longitude=121.47&current_weather=true");
+    const data = await res.json();
+    const cw = data?.current_weather;
+    if (cw) {
+      const temp = Math.round(cw.temperature);
+      const icon = { 0: "☀️", 1: "🌤", 2: "⛅", 3: "☁️", 45: "🌫", 48: "🌫", 51: "🌦", 61: "🌧", 71: "🌨", 80: "🌦", 95: "⛈" }[cw.weathercode || 0] || "🌤";
+      weather.value = `${icon} ${temp}°C`;
+    }
+  } catch {
+    weather.value = "";
+  }
+}
+
+// ── 最近动态：个人 / 家庭 切换 ──
+const feedScope = ref("family");
+const mergedFeed = computed(() => {
+  const list: any[] = [];
+  const isMine = (r: any) => r.userId === currentUserId.value;
+  for (const r of records.value) {
+    if (feedScope.value === "mine" && !isMine(r)) continue;
+    list.push({ kind: "record", ...r, _time: r.recordDate || r.createdAt || "" });
+  }
+  for (const a of activityFeed.value) {
+    if (feedScope.value === "mine" && !isMine(a)) continue;
+    list.push({ kind: "activity", ...a, _time: a.createdAt || a.date || "" });
+  }
+  return list
+    .sort((a, b) => String(b._time).localeCompare(String(a._time)))
+    .slice(0, 5);
+});
 const members = ref<any[]>([]);
 const families = ref<any[]>([]);
 const loading = ref(false);
@@ -246,32 +347,6 @@ const categoryConfig: Record<string, { emoji: string; bg: string; color: string 
   "租金": { emoji: "🏘️", bg: "#f3e5f5", color: "#6a1b9a" }
 };
 
-const ringOffset = computed(() => {
-  const income = Number(stats.value.income) || 0;
-  const expense = Number(stats.value.expense) || 0;
-  if (income <= 0) return 0;
-  return 144.5 * Math.min(expense / income, 1);
-});
-
-const groupedRecords = computed(() => {
-  const groups: Record<string, { dateStr: string; income: number; expense: number; items: any[] }> = {};
-  records.value.forEach(record => {
-    const date = record.recordDate;
-    const dateStr = formatGroupDate(date);
-    const amount = Number(record.amount) || 0;
-    if (!groups[date]) {
-      groups[date] = { dateStr, income: 0, expense: 0, items: [] };
-    }
-    if (record.type === 1) {
-      groups[date].income += amount;
-    } else {
-      groups[date].expense += amount;
-    }
-    groups[date].items.push(record);
-  });
-  return Object.keys(groups).sort((a, b) => b.localeCompare(a)).map(k => groups[k]);
-});
-
 function formatNum(val: any) {
   return (Number(val) || 0).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
@@ -296,9 +371,17 @@ function getCategoryIcon(cat: string) {
 }
 
 function formatRelativeTime(timeStr: string) {
-  if (!timeStr) return "刚刚";
+  if (!timeStr || timeStr === "CURRENT_TIMESTAMP") return "刚刚";
   try {
-    const d = new Date(timeStr.replace(/-/g, "/"));
+    let cleanStr = timeStr;
+    if (cleanStr.includes(' ') && !cleanStr.includes('T')) {
+      cleanStr = cleanStr.replace(' ', 'T');
+    }
+    let d = new Date(cleanStr);
+    if (isNaN(d.getTime())) {
+      d = new Date(timeStr.replace(/-/g, "/"));
+      if (isNaN(d.getTime())) return timeStr;
+    }
     const diff = (new Date()).getTime() - d.getTime();
     if (diff < 0) return "刚刚";
     const minutes = Math.floor(diff / 60000);
@@ -347,14 +430,161 @@ const goBack = () => {
 
 function goToRefuel() { uni.navigateTo({ url: "/pages/vehicle/refuel" }); }
 function goToTodo() { uni.navigateTo({ url: "/pages/todo/index" }); }
-function goToPurchase() { uni.navigateTo({ url: "/pages/purchase/index" }); }
-function goToAsset() { uni.navigateTo({ url: "/pages/asset/index" }); }
 function goToFamily() { uni.navigateTo({ url: "/pages/family/index" }); }
 function goToStatistics() { uni.navigateTo({ url: "/pages/statistics/index" }); }
-function goToFamilyLogs() { uni.navigateTo({ url: "/pages/family/index?tab=1" }); }
-function goToDetail(record: any) {
-  uni.navigateTo({
-    url: `/pages/accounting/detail?recordData=${encodeURIComponent(JSON.stringify(record))}`
+function goToFamilyLogs() { uni.navigateTo({ url: "/pages/family/index?tab=0" }); }
+function goToMessageDetail(item: any) {
+  if (item.id) {
+    uni.navigateTo({ url: `/pages/events/detail?id=${item.id}` });
+  } else {
+    uni.navigateTo({ url: "/pages/family/index" });
+  }
+}
+
+function activityAssoc(item: any) {
+  return item.targetName || extractAssocName(item.title) || '';
+}
+function goToMore() { uni.navigateTo({ url: "/pages/modules/index" }); }
+function onModuleOpen(m: any) { openModule(m); }
+
+async function refreshModules() {
+  await loadOrder();
+  homeModules.value = currentModules().slice(0, 9);
+}
+const showEditModal = ref(false);
+const categories = ref<any[]>([]);
+const editForm = ref({
+  id: null as number | null,
+  type: 2,
+  amount: "",
+  categoryId: 0,
+  recordDate: "",
+  remark: ""
+});
+
+// Category filtering based on current selected edit type
+const filteredCategories = computed(() => {
+  return categories.value.filter((c: any) => c.type === editForm.value.type);
+});
+
+const editCategoryIndex = computed(() => {
+  const idx = filteredCategories.value.findIndex((c: any) => c.id === editForm.value.categoryId);
+  return idx >= 0 ? idx : 0;
+});
+
+function onEditCategoryChange(e: any) {
+  const selected = filteredCategories.value[e.detail.value];
+  if (selected) {
+    editForm.value.categoryId = selected.id;
+  }
+}
+
+// Watch editForm.type to auto-reset category when switching between income/expense
+watch(() => editForm.value.type, (newType) => {
+  const matched = categories.value.filter((c: any) => c.type === newType);
+  if (matched.length > 0) {
+    editForm.value.categoryId = matched[0].id;
+  }
+});
+
+async function loadCategories() {
+  try {
+    const res = await api.getAccountingCategories();
+    if (res.code === 200) {
+      categories.value = res.data || [];
+    }
+  } catch {}
+}
+
+async function goToDetail(record: any) {
+  if (record.entityId) {
+    if (record.entityType === 'vehicle') {
+      // 1. Vehicle records: route to their specific edit pages
+      if (record.fuelRecordId) {
+        uni.navigateTo({
+          url: `/pages/vehicle/refuel-add?id=${record.fuelRecordId}&vehicleId=${record.entityId}`
+        });
+      } else if (record.vehicleExpenseId) {
+        uni.navigateTo({
+          url: `/pages/vehicle/expense-add?id=${record.vehicleExpenseId}&vehicleId=${record.entityId}`
+        });
+      } else {
+        uni.navigateTo({
+          url: `/pages/vehicle/operations?vehicleId=${record.entityId}`
+        });
+      }
+    } else {
+      // 2. Asset/Entity detail page/drawer
+      uni.navigateTo({
+        url: `/pages/entity/detail?id=${record.entityId}`
+      });
+    }
+  } else {
+    // 3. Standard record -> Open the edit window (modal popup) directly!
+    editForm.value = {
+      id: record.id,
+      type: record.type,
+      amount: String(record.amount || ''),
+      categoryId: record.categoryId,
+      recordDate: record.recordDate,
+      remark: record.remark || ""
+    };
+    if (categories.value.length === 0) {
+      await loadCategories();
+    }
+    showEditModal.value = true;
+  }
+}
+
+async function submitEditRecord() {
+  if (!editForm.value.amount || Number(editForm.value.amount) <= 0) {
+    uni.showToast({ title: '请输入有效金额', icon: 'none' });
+    return;
+  }
+  if (!editForm.value.categoryId) {
+    uni.showToast({ title: '请选择分类', icon: 'none' });
+    return;
+  }
+  try {
+    const res = await api.updateAccountingRecord(editForm.value.id!, {
+      type: editForm.value.type,
+      amount: editForm.value.amount,
+      categoryId: editForm.value.categoryId,
+      recordDate: editForm.value.recordDate,
+      remark: editForm.value.remark
+    });
+    if (res.code === 200) {
+      uni.showToast({ title: '修改成功', icon: 'success' });
+      showEditModal.value = false;
+      await loadData();
+    } else {
+      uni.showToast({ title: res.msg || '修改失败', icon: 'none' });
+    }
+  } catch {
+    uni.showToast({ title: '修改失败', icon: 'none' });
+  }
+}
+
+function handleDeleteRecord() {
+  uni.showModal({
+    title: '确认删除',
+    content: '确定要删除这笔记录吗？此操作无法撤销。',
+    success: async (res) => {
+      if (res.confirm) {
+        try {
+          const r = await api.deleteAccountingRecord(editForm.value.id!);
+          if (r.code === 200) {
+            uni.showToast({ title: '删除成功', icon: 'success' });
+            showEditModal.value = false;
+            await loadData();
+          } else {
+            uni.showToast({ title: r.msg || '删除失败', icon: 'none' });
+          }
+        } catch {
+          uni.showToast({ title: '删除失败', icon: 'none' });
+        }
+      }
+    }
   });
 }
 
@@ -440,6 +670,7 @@ async function loadData() {
     const userRes = await api.getUserInfo();
     if (userRes.code === 200 && userRes.data) {
       hasFamilyId.value = !!userRes.data.currentFamilyId;
+      currentUserId.value = userRes.data.id || null;
       uni.setStorageSync("familyhub_user", JSON.stringify(userRes.data));
     }
   } catch {} finally {
@@ -457,12 +688,12 @@ async function loadData() {
       api.getEventTimeline({ page: 1, size: 5 }),
       api.getTodos()
     ]);
-    
+
     if (familyRes.status === "fulfilled" && familyRes.value.code === 200 && familyRes.value.data) {
       familyName.value = familyRes.value.data.name;
       members.value = familyRes.value.data.members || [];
     }
-    
+
     if (statsRes.status === "fulfilled" && statsRes.value.code === 200 && statsRes.value.data) {
       stats.value = {
         income: statsRes.value.data.income || 0,
@@ -470,15 +701,15 @@ async function loadData() {
         balance: statsRes.value.data.balance || 0
       };
     }
-    
+
     if (recordsRes.status === "fulfilled" && recordsRes.value.code === 200 && recordsRes.value.data) {
       records.value = recordsRes.value.data.items || [];
     }
-    
+
     if (timelineRes.status === "fulfilled" && timelineRes.value.code === 200 && timelineRes.value.data) {
       activityFeed.value = timelineRes.value.data.items || [];
     }
-    
+
     if (todosRes.status === "fulfilled" && todosRes.value.code === 200 && todosRes.value.data) {
       const todoData = todosRes.value.data;
       const todoList = Array.isArray(todoData) ? todoData : (todoData.items || []);
@@ -498,8 +729,37 @@ async function loadData() {
   }
 }
 
+// ── 消息推送：轮询未读，收到新消息时提示 ──
+let notifTimer: any = null;
+let lastNotifId = 0;
+
+async function pollNotifications() {
+  try {
+    const res = await api.getNotifications();
+    if (res.code === 200) {
+      const list = res.data || [];
+      const latest = list.reduce((m: number, n: any) => (n.id > m ? n.id : m), 0);
+      if (lastNotifId > 0 && latest > lastNotifId) {
+        uni.showToast({ title: "📣 收到新消息", icon: "none" });
+      }
+      lastNotifId = latest;
+    }
+  } catch { /* ignore */ }
+}
+
+onShow(() => {
+  refreshModules();
+});
+
 onMounted(() => {
   loadData();
+  loadWeather();
+  pollNotifications();
+  notifTimer = setInterval(pollNotifications, 30000);
+});
+
+onUnload(() => {
+  if (notifTimer) clearInterval(notifTimer);
 });
 </script>
 
@@ -541,18 +801,115 @@ onMounted(() => {
   box-sizing: border-box;
 }
 
+.overview-wrap {
+  width: 100%;
+  margin-top: 24rpx;
+  animation: fadeIn 0.35s ease;
+}
+.overview-swiper {
+  height: 340rpx;
+  border-radius: 32rpx;
+  overflow: hidden;
+}
+.hero-side {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 14rpx;
+  position: relative;
+  z-index: 1;
+  margin-left: 24rpx;
+}
+.hero-date-big { font-size: 32rpx; font-weight: 700; color: #ffffff; }
+.hero-weather-big { font-size: 44rpx; font-weight: 600; color: #ffffff; }
+.hero-weather-big.weather-placeholder { opacity: 0.9; }
+.hero-month-row { display: flex; align-items: center; gap: 12rpx; margin-bottom: 6rpx; }
+.hero-month { font-size: 24rpx; color: rgba(255, 255, 255, 0.9); }
+.hero-period-toggle { display: flex; background: rgba(255, 255, 255, 0.18); border-radius: 12rpx; padding: 2rpx; }
+.period-btn { padding: 4rpx 14rpx; font-size: 20rpx; color: rgba(255, 255, 255, 0.95); border-radius: 10rpx; }
+.period-btn.active { background: #ffffff; color: #07c160; font-weight: 700; }
+
+.feed-title-row { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+.feed-scope-toggle { display: flex; background: #f3f4f6; border-radius: 12rpx; padding: 2rpx; }
+.scope-btn { padding: 6rpx 20rpx; font-size: 22rpx; color: #6b7280; border-radius: 10rpx; }
+.scope-btn.active { background: #1fbe6b; color: #ffffff; font-weight: 600; }
+.activity-dot { width: 16rpx; height: 16rpx; border-radius: 50%; margin-top: 10rpx; flex-shrink: 0; }
+.activity-dot.green { background: #22c55e; }
+.activity-dot.blue { background: #3b82f6; }
+.activity-dot.orange { background: #f59e0b; }
+.activity-dot.purple { background: #8b5cf6; }
+.activity-dot.gray { background: #9ca3af; }
 .hero-card {
   position: relative;
   overflow: hidden;
+  height: 100%;
+  box-sizing: border-box;
   background: linear-gradient(135deg, #07c160, #059050);
   border-radius: 32rpx;
-  padding: 40rpx;
+  padding: 64rpx 40rpx 32rpx;
   color: #ffffff;
   display: flex;
   justify-content: space-between;
   align-items: center;
   box-shadow: 0 8rpx 24rpx rgba(7, 193, 96, 0.15);
   animation: fadeIn 0.35s ease;
+}
+
+.hero-card.todo-hero {
+  background: linear-gradient(135deg, #4c8df6, #6d28d9);
+  box-shadow: 0 8rpx 24rpx rgba(76, 141, 246, 0.2);
+}
+.todo-count-col {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  z-index: 1;
+}
+.todo-list-col {
+  flex: 1;
+  min-width: 0;
+  margin-left: 28rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+  position: relative;
+  z-index: 1;
+}
+.todo-hero-item {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 16rpx;
+  padding: 12rpx 20rpx;
+}
+.todo-hero-dot {
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.todo-hero-dot.p2 { background: #fecaca; }
+.todo-hero-dot.p1 { background: #fde68a; }
+.todo-hero-dot.p0 { background: #bfdbfe; }
+.todo-hero-dot.p-1 { background: #e5e7eb; }
+.todo-hero-title {
+  flex: 1;
+  font-size: 24rpx;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.todo-hero-empty {
+  font-size: 24rpx;
+  color: rgba(255, 255, 255, 0.8);
+}
+.todo-hero-more {
+  font-size: 22rpx;
+  color: rgba(255, 255, 255, 0.7);
 }
 
 .hero-circle-1 {
@@ -639,72 +996,11 @@ onMounted(() => {
   color: rgba(255, 220, 220, 0.9);
 }
 
-.hero-chart-wrap {
-  width: 112rpx;
-  height: 112rpx;
-  flex-shrink: 0;
-  position: relative;
-  z-index: 1;
-}
-
-.mini-ring {
-  width: 100%;
-  height: 100%;
-}
-
 .quick-actions-container {
   width: 100%;
   margin-top: 32rpx;
   animation: fadeIn 0.35s ease 0.08s both;
 }
-
-.quick-actions {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  padding: 0 4rpx;
-}
-
-.quick-action {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12rpx;
-  flex: 1;
-  cursor: pointer;
-}
-
-.quick-icon {
-  width: 88rpx;
-  height: 88rpx;
-  border-radius: 28rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 40rpx;
-  color: #fff;
-  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.06);
-  transition: transform 0.2s;
-}
-
-.quick-action:active .quick-icon {
-  transform: scale(0.9);
-}
-
-.quick-label {
-  font-size: 22rpx;
-  color: #555555;
-  font-weight: 500;
-  text-align: center;
-  white-space: nowrap;
-}
-
-.icon-acc { background: #07c160; }
-.icon-ref { background: #576b95; }
-.icon-tod { background: #fab702; }
-.icon-ast { background: #8b5cf6; }
-.icon-log { background: #06b6d4; }
 
 .section-header {
   display: flex;
@@ -889,10 +1185,12 @@ onMounted(() => {
   color: #555555;
 }
 
+.activity-meta { display: flex; align-items: center; gap: 12rpx; margin-top: 4rpx; }
 .activity-time {
   font-size: 22rpx;
   color: #888888;
 }
+.activity-assoc { font-size: 20rpx; color: #7c3aed; background: #f5f3ff; border: 1rpx solid rgba(124,58,237,0.3); padding: 2rpx 12rpx; border-radius: 12rpx; font-weight: 600; }
 
 .family-prompt {
   background: #ffffff;
@@ -998,4 +1296,12 @@ onMounted(() => {
   background: #dbeafe;
   color: #3b82f6;
 }
+.form-group { margin-bottom: 24rpx; }
+.form-label { font-size: 26rpx; color: #5f6368; font-weight: 500; margin-bottom: 12rpx; display: block; }
+.form-input { width: 100%; padding: 20rpx 24rpx; border: 1rpx solid #e5e5e5; border-radius: 20rpx; font-size: 28rpx; background: #fafafa; color: #000; box-sizing: border-box; }
+.form-picker { width: 100%; padding: 20rpx 24rpx; border: 1rpx solid #e5e5e5; border-radius: 20rpx; font-size: 28rpx; background: #fafafa; color: #000; box-sizing: border-box; }
+.tab-btn { flex: 1; padding: 16rpx 0; border: 2rpx solid #e5e5e5; border-radius: 16rpx; background: #fafafa; color: #5f6368; font-size: 26rpx; font-weight: 600; text-align: center; }
+.tab-btn.active { background: #07c160; color: #fff; border-color: #07c160; }
+.sheet-btn-delete-wrap { width: 100%; height: 80rpx; background: #fff; color: #ea5b5b; border: 2rpx solid #ea5b5b; border-radius: 24rpx; display: flex; align-items: center; justify-content: center; font-size: 26rpx; font-weight: 600; margin-top: 24rpx; box-sizing: border-box; }
+.sheet-btn-delete-wrap:active { background: #fef2f2; }
 </style>

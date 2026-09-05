@@ -50,6 +50,14 @@ model Entity {
   // 兼容旧车辆模型的关联
   vehicleDetail VehicleDetail?
 
+  // 重要日期 / 健康 / 积分
+  importantDates      ImportantDate[]
+  healthMetrics       HealthMetric[]
+  healthProfile       HealthProfile?
+  medicationReminders MedicationReminder[]
+  rewardRecords       RewardRecord[]
+  biographies         Biography[]
+
   @@index([familyId])
   @@index([type])
   @@index([parentId])
@@ -95,6 +103,7 @@ model User {
   birthday        String?
   status          Int     @default(1)
   currentFamilyId Int?
+  personEntityId  Int?  // 认领的 person 实体（"我的档案"，用于"我的健康"/"我的血压"）
   createdAt       String  @default("CURRENT_TIMESTAMP")
   updatedAt       String  @default("CURRENT_TIMESTAMP")
 
@@ -113,6 +122,11 @@ model User {
   purchasePlans     PurchasePlan[]
   dataExports       DataExport[]
   assetChanges      AssetChange[]
+  familyNotes       FamilyNote[]       @relation("NoteCreator")
+  approvedRewardRecords RewardRecord[] @relation("RewardApprover")
+  secrets              Secret[]
+  files                FamilyFile[]
+  messages             FamilyMessage[]
 
   @@map("users")
 }
@@ -138,6 +152,18 @@ model FamilyGroup {
   assets               FamilyAsset[]
   purchasePlans        PurchasePlan[]
   dataExports          DataExport[]
+  notes                FamilyNote[]
+  moduleOrder          ModuleOrder?
+  importantDates       ImportantDate[]
+  healthMetrics        HealthMetric[]
+  healthProfiles       HealthProfile[]
+  medicationReminders  MedicationReminder[]
+  rewardRules          RewardRule[]
+  rewardRecords        RewardRecord[]
+  biographies          Biography[]
+  secrets              Secret[]
+  files                FamilyFile[]
+  messages             FamilyMessage[]
 
   @@map("family_groups")
 }
@@ -273,6 +299,8 @@ model FamilyTodo {
   // 记录间关联
   linksAsSource RecordLink[] @relation("LinkSource_todo")
   linksAsTarget RecordLink[] @relation("LinkTarget_todo")
+
+  dateReminders DateReminder[]
 
   @@index([entityId])
   @@index([reminderTime])
@@ -591,4 +619,322 @@ model PurchasePlan {
   @@index([familyId])
   @@index([status])
   @@map("purchase_plans")
+}
+
+// ============================================================
+// 笔记系统 (Note System)
+// ============================================================
+
+model FamilyNote {
+  id          Int         @id @default(autoincrement())
+  familyId    Int
+  userId      Int
+  title       String
+  content     String?
+  status      Int         @default(1)
+  createdAt   String      @default("CURRENT_TIMESTAMP")
+  updatedAt   String      @default("CURRENT_TIMESTAMP")
+
+  family      FamilyGroup @relation(fields: [familyId], references: [id])
+  user        User        @relation("NoteCreator", fields: [userId], references: [id])
+
+  @@index([familyId])
+  @@index([status])
+  @@map("family_notes")
+}
+
+// ============================================================
+// 首页模块宫格排序 (Module Order)
+// 家庭维度共享，JSON 数组存储模块 key 顺序
+// ============================================================
+
+model ModuleOrder {
+  id        Int          @id @default(autoincrement())
+  familyId  Int          @unique
+  order     String       // JSON 数组: ["accounting","notes","purchase",...]
+  updatedAt String       @default("CURRENT_TIMESTAMP")
+
+  family    FamilyGroup  @relation(fields: [familyId], references: [id])
+
+  @@map("module_orders")
+}
+
+// ============================================================
+// 重要日期管理 (Important Dates)
+// 生日/节日/纪念日，到期前 remindDays 自动创建待办
+// ============================================================
+
+model ImportantDate {
+  id          Int          @id @default(autoincrement())
+  familyId    Int
+  userId      Int?         // 创建人（null=家庭共享，非空=个人日期）
+  title       String
+  date        String       // YYYY-MM-DD（repeatYearly=1 时年份忽略，按 MM-DD 每年循环）
+  dateType    String       // birthday | festival | anniversary | custom
+  entityId    Int?         // 关联 person 实体（生日用）
+  repeatYearly Int         @default(1)
+  remindDays  Int          @default(7)
+  notes       String?
+  createdAt   String       @default("CURRENT_TIMESTAMP")
+  updatedAt   String       @default("CURRENT_TIMESTAMP")
+
+  family    FamilyGroup   @relation(fields: [familyId], references: [id])
+  entity    Entity?       @relation(fields: [entityId], references: [id])
+  reminders DateReminder[]
+
+  @@index([familyId])
+  @@index([userId])
+  @@index([date])
+  @@map("important_dates")
+}
+
+// 已物化的提醒任务（幂等防重复）
+model DateReminder {
+  id             Int     @id @default(autoincrement())
+  dateId         Int
+  occurrenceDate String  // 本次提醒对应的 YYYY-MM-DD
+  todoId         Int
+
+  date ImportantDate @relation(fields: [dateId], references: [id], onDelete: Cascade)
+  todo FamilyTodo   @relation(fields: [todoId], references: [id])
+
+  @@unique([dateId, occurrenceDate])
+  @@index([todoId])
+  @@map("date_reminders")
+}
+
+// ============================================================
+// 家庭健康追踪 (Health)
+// ============================================================
+
+// 指标时间序列：体重/血压/血糖/心率/身高
+model HealthMetric {
+  id         Int      @id @default(autoincrement())
+  familyId   Int
+  entityId   Int      // person 实体
+  metricType String   // weight | blood_pressure | blood_sugar | heart_rate | height | bmi | custom
+  value      String
+  unit       String   @default("")
+  recordDate String   // YYYY-MM-DD
+  remark     String?
+  createdAt  String   @default("CURRENT_TIMESTAMP")
+
+  family FamilyGroup @relation(fields: [familyId], references: [id])
+  entity Entity      @relation(fields: [entityId], references: [id])
+
+  @@index([entityId, metricType])
+  @@index([recordDate])
+  @@map("health_metrics")
+}
+
+// 成员健康档案（过敏史/慢病史/用药信息等），每成员一条
+model HealthProfile {
+  id                Int      @id @default(autoincrement())
+  familyId          Int
+  entityId          Int      @unique
+  bloodType         String?
+  allergies         String?
+  chronicConditions String?
+  medicationInfo    String?
+  notes             String?
+  updatedAt         String   @default("CURRENT_TIMESTAMP")
+
+  family FamilyGroup @relation(fields: [familyId], references: [id])
+  entity Entity      @relation(fields: [entityId], references: [id])
+
+  @@map("health_profiles")
+}
+
+// 用药提醒
+model MedicationReminder {
+  id        Int     @id @default(autoincrement())
+  familyId  Int
+  entityId  Int
+  name      String  // 药品名
+  dosage    String?
+  schedule  String? // JSON: [{time:"08:00",dose:"1片"}]
+  startDate String?
+  endDate   String?
+  note      String?
+  createdAt String  @default("CURRENT_TIMESTAMP")
+
+  family FamilyGroup @relation(fields: [familyId], references: [id])
+  entity Entity      @relation(fields: [entityId], references: [id])
+
+  @@index([entityId])
+  @@map("medication_reminders")
+}
+
+// ============================================================
+// 积分奖励系统 (Rewards)
+// ============================================================
+
+// 奖励规则：家务/行为 → 积分（type 区分添加/消耗）
+model RewardRule {
+  id          Int     @id @default(autoincrement())
+  familyId    Int
+  title       String
+  type        String  @default("add") // add 添加积分 | consume 消耗积分
+  points      Int
+  description String?
+  status      Int     @default(1)
+  createdAt   String  @default("CURRENT_TIMESTAMP")
+
+  family  FamilyGroup    @relation(fields: [familyId], references: [id])
+  records RewardRecord[]
+
+  @@index([familyId])
+  @@map("reward_rules")
+}
+
+// 积分流水：孩子挣分/消耗，家长审核
+model RewardRecord {
+  id           Int      @id @default(autoincrement())
+  familyId     Int
+  entityId     Int      // 孩子 person 实体
+  title        String
+  type         String   @default("add") // add 添加 | consume 消耗
+  points       Int
+  status       Int      @default(0) // 0 待审核, 1 通过, 2 驳回
+  ruleId       Int?     // 关联的奖励规则
+  remark       String?  // 备注（支持 @实体）
+  approvedById Int?
+  approvedAt   String?
+  createdAt    String   @default("CURRENT_TIMESTAMP")
+
+  family   FamilyGroup @relation(fields: [familyId], references: [id])
+  entity   Entity      @relation(fields: [entityId], references: [id])
+  rule     RewardRule? @relation(fields: [ruleId], references: [id])
+  approvedBy User?     @relation("RewardApprover", fields: [approvedById], references: [id])
+
+  @@index([familyId])
+  @@index([entityId])
+  @@index([status])
+  @@map("reward_records")
+}
+
+// ============================================================
+// 人生传记 (Biography)
+// 为每位家族成员创建生平章节
+// ============================================================
+
+model Biography {
+  id          Int      @id @default(autoincrement())
+  familyId    Int
+  entityId    Int      // person 实体
+  title       String   // 章节标题
+  content     String?
+  periodStart String?  // 起始时间
+  periodEnd   String?
+  createdAt   String   @default("CURRENT_TIMESTAMP")
+  updatedAt   String   @default("CURRENT_TIMESTAMP")
+
+  family FamilyGroup @relation(fields: [familyId], references: [id])
+  entity Entity      @relation(fields: [entityId], references: [id])
+
+  @@index([entityId])
+  @@map("biographies")
+}
+
+// ============================================================
+// 密码保险箱 (Secret Vault)
+// AES-256-GCM 加密存储，仅创建者可解密查看明文
+// ============================================================
+
+model Secret {
+  id             Int      @id @default(autoincrement())
+  familyId       Int
+  userId         Int      // 创建者/所有者
+  title          String
+  category       String   // website | bank | wifi | id_card | other
+  username       String?
+  encryptedValue String?  // AES-256-GCM 密文 (base64)
+  iv             String?  // 初始向量 (base64)
+  authTag        String?  // GCM 认证标签 (base64)
+  notes          String?
+  createdAt      String   @default("CURRENT_TIMESTAMP")
+  updatedAt      String   @default("CURRENT_TIMESTAMP")
+
+  family FamilyGroup @relation(fields: [familyId], references: [id])
+  user   User        @relation(fields: [userId], references: [id])
+
+  @@index([familyId])
+  @@map("secrets")
+}
+
+// ============================================================
+// 文件证件库 (Family Files)
+// ============================================================
+
+model FamilyFile {
+  id         Int      @id @default(autoincrement())
+  familyId   Int
+  userId     Int
+  name       String
+  category   String   // id_card | contract | insurance | education | health | other
+  tags       String?  // JSON 数组
+  fileUrl    String
+  size       Int?
+  expiryDate String?  // 到期提醒
+  remark     String?
+  isPrivate  Int      @default(0) // 0=家庭共享, 1=仅上传人可见
+  createdAt  String   @default("CURRENT_TIMESTAMP")
+
+  family FamilyGroup @relation(fields: [familyId], references: [id])
+  user   User        @relation(fields: [userId], references: [id])
+
+  @@index([familyId])
+  @@index([category])
+  @@index([expiryDate])
+  @@map("family_files")
+}
+
+// ============================================================
+// 留言板 (Family Messages)
+// ============================================================
+
+model FamilyMessage {
+  id        Int      @id @default(autoincrement())
+  familyId  Int
+  userId    Int
+  type      String   // message | announcement | mood | photo
+  content   String
+  pics      String?  // JSON 数组
+  createdAt String   @default("CURRENT_TIMESTAMP")
+
+  family FamilyGroup @relation(fields: [familyId], references: [id])
+  user   User        @relation(fields: [userId], references: [id])
+
+  @@index([familyId])
+  @@index([type])
+  @@map("family_messages")
+}
+
+// ============================================================
+// 管理后台账号
+// ============================================================
+
+model AdminUser {
+  id           Int      @id @default(autoincrement())
+  username     String   @unique
+  passwordHash String
+  nickname     String?
+  createdAt    String   @default("CURRENT_TIMESTAMP")
+  updatedAt    String   @default("CURRENT_TIMESTAMP")
+
+  @@map("admin_users")
+}
+
+// ============================================================
+// AI 大模型配置（运行时覆盖 .env，管理后台可改，无需重启）
+// ============================================================
+
+model AiConfig {
+  id        Int      @id @default(autoincrement())
+  baseUrl   String
+  apiKey    String
+  model     String
+  updatedAt String   @default("CURRENT_TIMESTAMP")
+
+  @@map("ai_configs")
 }

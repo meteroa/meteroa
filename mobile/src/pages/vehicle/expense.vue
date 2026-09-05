@@ -187,7 +187,7 @@
       </view>
       <view class="form-group">
         <text class="form-label">备注</text>
-        <FHMentionTextarea v-model="form.note" placeholder="选填，输入 @ 关联实体" />
+        <FHMentionTextarea v-model="form.note" placeholder="输入@符号可以插入实体" />
       </view>
     </FHInputModal>
 

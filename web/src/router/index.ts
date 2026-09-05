@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { ADMIN_TOKEN_KEY } from '@/api/client'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -6,30 +7,35 @@ const router = createRouter({
     {
       path: '/login',
       name: 'login',
-      component: () => import('@/views/LoginView.vue'),
-      meta: { requiresAuth: false },
-    },
-    {
-      path: '/register',
-      name: 'register',
-      component: () => import('@/views/RegisterView.vue'),
+      component: () => import('@/views/admin/AdminLogin.vue'),
       meta: { requiresAuth: false },
     },
     {
       path: '/',
-      component: () => import('@/layouts/MainLayout.vue'),
+      component: () => import('@/views/admin/AdminLayout.vue'),
       meta: { requiresAuth: true },
       children: [
-        { path: '', name: 'dashboard', component: () => import('@/views/DashboardView.vue') },
-        { path: 'accounting', name: 'accounting', component: () => import('@/views/AccountingView.vue') },
-        { path: 'statistics', name: 'statistics', component: () => import('@/views/StatisticsView.vue') },
-        { path: 'family', name: 'family', component: () => import('@/views/FamilyView.vue') },
-        { path: 'assets', name: 'assets', component: () => import('@/views/AssetView.vue') },
-        { path: 'vehicles', name: 'vehicles', component: () => import('@/views/VehicleView.vue') },
-        { path: 'todos', name: 'todos', component: () => import('@/views/TodoView.vue') },
-        { path: 'timeline', name: 'timeline', component: () => import('@/views/TimelineView.vue') },
-        { path: 'entities', name: 'entities', component: () => import('@/views/EntityView.vue') },
-        { path: 'data', name: 'data', component: () => import('@/views/DataView.vue') },
+        { path: '', name: 'dashboard', component: () => import('@/views/admin/StatsView.vue'), meta: { title: '仪表盘' } },
+        { path: 'users', name: 'users', component: () => import('@/views/admin/UsersView.vue'), meta: { title: '用户管理' } },
+        { path: 'accounting', name: 'accounting', component: () => import('@/views/admin/AccountingView.vue'), meta: { title: '记账管理' } },
+        { path: 'events', name: 'events', component: () => import('@/views/admin/EventsView.vue'), meta: { title: '事件管理' } },
+        { path: 'notes', name: 'notes', component: () => import('@/views/admin/NotesView.vue'), meta: { title: '笔记管理' } },
+        { path: 'purchases', name: 'purchases', component: () => import('@/views/admin/PurchasesView.vue'), meta: { title: '采购管理' } },
+        { path: 'dates', name: 'dates', component: () => import('@/views/admin/DatesView.vue'), meta: { title: '日期管理' } },
+        { path: 'messages', name: 'messages', component: () => import('@/views/admin/MessagesView.vue'), meta: { title: '留言板' } },
+        { path: 'assets', name: 'assets', component: () => import('@/views/admin/AssetsView.vue'), meta: { title: '资产管理' } },
+        { path: 'files', name: 'files', component: () => import('@/views/admin/FilesView.vue'), meta: { title: '证件库' } },
+        { path: 'biographies', name: 'biographies', component: () => import('@/views/admin/BiographiesView.vue'), meta: { title: '人生传记' } },
+        { path: 'rewards', name: 'rewards', component: () => import('@/views/admin/RewardsView.vue'), meta: { title: '积分管理' } },
+        { path: 'vehicles', name: 'vehicles', component: () => import('@/views/admin/VehiclesView.vue'), meta: { title: '车辆管理' } },
+        { path: 'health', name: 'health', component: () => import('@/views/admin/HealthView.vue'), meta: { title: '健康管理' } },
+        { path: 'secrets', name: 'secrets', component: () => import('@/views/admin/SecretsView.vue'), meta: { title: '保险箱' } },
+        { path: 'entities', name: 'entities', component: () => import('@/views/admin/EntitiesView.vue'), meta: { title: '实体管理' } },
+        { path: 'todos', name: 'todos', component: () => import('@/views/admin/TodosView.vue'), meta: { title: '待办管理' } },
+        { path: 'families', name: 'families', component: () => import('@/views/admin/FamiliesView.vue'), meta: { title: '家庭管理' } },
+        { path: 'llm', name: 'llm', component: () => import('@/views/admin/LLMConfigView.vue'), meta: { title: '大模型配置' } },
+        { path: 'data-transfer', name: 'data-transfer', component: () => import('@/views/admin/DataTransferView.vue'), meta: { title: '数据导入导出' } },
+        { path: 'push', name: 'push', component: () => import('@/views/admin/PushView.vue'), meta: { title: '消息推送' } },
       ],
     },
     {
@@ -42,11 +48,11 @@ const router = createRouter({
 })
 
 router.beforeEach((to) => {
-  const token = localStorage.getItem('familyhub_token')
+  const token = localStorage.getItem(ADMIN_TOKEN_KEY)
   if (to.meta.requiresAuth !== false && !token) {
     return { name: 'login' }
   }
-  if ((to.name === 'login' || to.name === 'register') && token) {
+  if (to.name === 'login' && token) {
     return { name: 'dashboard' }
   }
 })

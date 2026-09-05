@@ -11,6 +11,7 @@ export interface AuthRequest extends Request {
     avatar: string | null;
     status: number;
     currentFamilyId: number | null;
+    personEntityId: number | null;
   };
 }
 
@@ -39,6 +40,7 @@ export async function authMiddleware(
         avatar: true,
         status: true,
         currentFamilyId: true,
+        personEntityId: true,
       },
     });
 

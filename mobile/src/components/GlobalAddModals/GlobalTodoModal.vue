@@ -1,8 +1,8 @@
 <template>
   <FHInputModal
     v-model:visible="showEditor"
-    title="新建待办"
-    confirm-text="创建任务"
+    :title="isEdit ? '编辑待办' : '新建待办'"
+    :confirm-text="isEdit ? '保存修改' : '创建任务'"
     @confirm="submitForm"
     @close="onClose"
     @cancel="onClose"
@@ -35,19 +35,15 @@
       />
     </view>
     
-    <view class="form-row">
-      <view class="form-group">
-        <text class="form-label">负责人</text>
-        <picker @change="onAssigneeChange" :value="assigneeIndex" :range="memberOptions" range-key="label">
-          <view class="form-picker">{{ memberOptions[assigneeIndex]?.label || '不分配' }}</view>
-        </picker>
-      </view>
-      <view class="form-group">
-        <text class="form-label">截止日期</text>
-        <FHWheelDatePicker v-model="form.dueDate" placeholder="选择截止日期" />
-      </view>
+    <view class="form-group">
+      <text class="form-label">负责人</text>
+      <FHDropdown v-model="form.assigneeId" :options="assigneeOptions" title="选择负责人" placeholder="不分配 (自己负责)" />
     </view>
-    
+    <view class="form-group">
+      <text class="form-label">截止日期</text>
+      <FHWheelDatePicker v-model="form.dueDate" placeholder="选择截止日期" />
+    </view>
+
     <!-- Reminder Frequency -->
     <view class="form-row">
       <view class="form-group" style="flex: 2;">
@@ -63,7 +59,7 @@
         </picker>
       </view>
     </view>
-    
+
   </FHInputModal>
 </template>
 
@@ -75,16 +71,19 @@ import FHPickerGrid from "../FHPickerGrid.vue";
 import FHWheelDatePicker from "../FHWheelDatePicker.vue";
 import FHMentionTextarea from "../FHMentionTextarea.vue";
 import FHEntitySelector from "../FHEntitySelector.vue";
+import FHDropdown from "../FHDropdown.vue";
 
 const props = defineProps({
-  visible: { type: Boolean, default: false }
+  visible: { type: Boolean, default: false },
+  // 编辑模式：传入待编辑的待办对象（null 为新建）
+  editData: { type: Object, default: null }
 });
 
 const emit = defineEmits(['update:visible', 'success']);
 
 const showEditor = ref(props.visible);
+const isEdit = computed(() => !!props.editData);
 
-const assigneeIndex = ref(0);
 const members = ref<any[]>([]);
 
 const form = ref({
@@ -112,11 +111,11 @@ const needsTimeNode = computed(() => {
   return val === 'daily' || val === 'weekly';
 });
 
-const memberOptions = computed(() => {
-  const opts: any[] = [{ value: null, label: "不分配 (自己负责)" }];
+const assigneeOptions = computed(() => {
+  const opts: any[] = [{ value: null, label: "不分配 (自己负责)", emoji: "🙋" }];
   members.value.forEach((m: any) => {
     const user = m.user || m;
-    if (user?.id || m.userId) opts.push({ value: user.id || m.userId, label: user.nickname || m.nickname || "家庭成员" });
+    if (user?.id || m.userId) opts.push({ value: user.id || m.userId, label: user.nickname || m.nickname || "家庭成员", emoji: "👤" });
   });
   return opts;
 });
@@ -140,9 +139,35 @@ function onClose() {
 }
 
 function resetForm() {
-  assigneeIndex.value = 0;
   reminderIndex.value = 0;
-  form.value = { title: "", description: "", assigneeId: null, dueDate: "", priority: 0, entityIds: [], reminderTime: null };
+  reminderTimeNode.value = '09:00';
+  if (props.editData) {
+    const t = props.editData;
+    form.value = {
+      title: t.title || "",
+      description: t.description || "",
+      assigneeId: t.assigneeId ?? null,
+      dueDate: t.dueDate || "",
+      priority: t.priority ?? 0,
+      entityIds: t.entityId ? [t.entityId] : (t.entityIds || []),
+      reminderTime: t.reminderTime || null
+    };
+    // 解码提醒频次/时间
+    if (t.reminderTime) {
+      const s = String(t.reminderTime);
+      const dailyIdx = reminderOptions.findIndex(o => o.value === 'daily');
+      const weeklyIdx = reminderOptions.findIndex(o => o.value === 'weekly');
+      const before6 = reminderOptions.findIndex(o => o.value === 'before_6h');
+      const before24 = reminderOptions.findIndex(o => o.value === 'before_24h');
+      if (s.startsWith('daily_')) { reminderIndex.value = dailyIdx; reminderTimeNode.value = s.split('_')[1] || '09:00'; }
+      else if (s.startsWith('weekly_')) { reminderIndex.value = weeklyIdx; reminderTimeNode.value = s.split('_')[1] || '09:00'; }
+      else if (s === 'before_6h') reminderIndex.value = before6;
+      else if (s === 'before_24h') reminderIndex.value = before24;
+      else reminderIndex.value = 0;
+    }
+  } else {
+    form.value = { title: "", description: "", assigneeId: null, dueDate: "", priority: 0, entityIds: [], reminderTime: null };
+  }
 }
 
 async function loadMembers() {
@@ -152,11 +177,6 @@ async function loadMembers() {
       members.value = res.data.members || [];
     }
   } catch { /* ignore */ }
-}
-
-function onAssigneeChange(e: any) {
-  assigneeIndex.value = e.detail.value;
-  form.value.assigneeId = memberOptions.value[assigneeIndex.value].value;
 }
 
 function onReminderChange(e: any) {
@@ -192,10 +212,12 @@ async function submitForm() {
       reminderTime: form.value.reminderTime
     };
     
-    const res = await api.createTodo(payload);
+    const res = isEdit.value && props.editData?.id
+      ? await api.updateTodo(props.editData.id, payload)
+      : await api.createTodo(payload);
     uni.hideLoading();
     if (res.code === 200) {
-      uni.showToast({ title: "创建成功", icon: "success" });
+      uni.showToast({ title: isEdit.value ? "保存成功" : "创建成功", icon: "success" });
       emit('success');
       showEditor.value = false;
     } else {

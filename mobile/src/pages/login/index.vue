@@ -104,6 +104,26 @@
             还没有账号？<text class="strong">立即注册</text>
           </view>
         </view>
+
+        <!-- Server Address -->
+        <view class="server-section">
+          <view class="server-toggle" @click="showServer = !showServer">
+            <text class="server-toggle-text">服务器地址</text>
+            <text class="server-toggle-arrow">{{ showServer ? '收起' : '设置' }}</text>
+          </view>
+          <view v-if="showServer" class="server-body">
+            <view class="input-field">
+              <input
+                v-model="serverAddr"
+                placeholder="http://ip:端口/api"
+                placeholder-class="placeholder-style"
+                class="custom-input"
+                @blur="saveServerAddr"
+              />
+            </view>
+            <text class="server-hint">保存后立即生效，留空恢复默认地址</text>
+          </view>
+        </view>
       </view>
     </view>
 
@@ -122,12 +142,15 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { api } from "../../utils/api";
+import config from "../../config/index.js";
 
 const phone = ref("");
 const password = ref("");
 const showPassword = ref(false);
 const loading = ref(false);
 const showSuccess = ref(false);
+const showServer = ref(false);
+const serverAddr = ref(config.baseUrl);
 
 // Custom Toast State
 const toastShow = ref(false);
@@ -151,6 +174,19 @@ function goToRegister() {
   uni.navigateTo({ url: "/pages/register/index" });
 }
 
+function saveServerAddr() {
+  const addr = serverAddr.value.trim().replace(/\/+$/, "");
+  if (addr) {
+    uni.setStorageSync(config.apiBaseKey, addr);
+    serverAddr.value = addr;
+    showToast("服务器地址已保存");
+  } else {
+    uni.removeStorageSync(config.apiBaseKey);
+    serverAddr.value = config.baseUrl;
+    showToast("已恢复默认地址");
+  }
+}
+
 async function handleLogin() {
   const user = phone.value.trim();
   const pwd = password.value;
@@ -170,6 +206,10 @@ async function handleLogin() {
 
   if (loading.value) return;
   loading.value = true;
+
+  // 保存服务器地址（确保登录请求用最新地址）
+  const addr = serverAddr.value.trim().replace(/\/+$/, "");
+  if (addr) uni.setStorageSync(config.apiBaseKey, addr);
 
   try {
     const res = await api.login({ phone: user, password: pwd });
@@ -432,6 +472,15 @@ async function handleLogin() {
   font-weight: 600;
   margin-left: 4px;
 }
+
+/* Server Section */
+.server-section { margin-top: 8px; animation: fadeUp .4s ease .24s both; }
+.server-toggle { display: flex; justify-content: center; align-items: center; gap: 6px; padding: 10px 0; cursor: pointer; }
+.server-toggle-text { font-size: 13px; color: var(--meta); }
+.server-toggle-arrow { font-size: 12px; color: var(--accent); font-weight: 600; }
+.server-body { padding: 0 0 12px; }
+.server-body .input-field { height: 44px; }
+.server-hint { display: block; margin-top: 8px; font-size: 12px; color: var(--meta); text-align: center; }
 
 /* Success Overlay */
 .success-overlay {

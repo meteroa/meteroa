@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 智能助手图标 · 召唤法阵 · 觅途家</title>
+<style>
+:root {
+  --accent: #1fbe6b;
+  --accent-hover: color-mix(in oklab, #1fbe6b, black 8%);
+  --bg: #f6f7f8;
+  --surface: #ffffff;
+  --fg: #000000;
+  --muted: #5f6368;
+  --meta: #8f9499;
+  --danger: #ea5b5b;
+  --warn: #f5b942;
+  --info: #4c8df6;
+  --border: #e5e5e5;
+  --font: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --elev: 0 2px 12px rgba(0,0,0,.06);
+  /* C · 召唤法阵 主题色 */
+  --c1: #f59e0b;            /* 金 */
+  --c2: #e11d48;            /* 玫红 */
+  --c1-dark: #fbbf24;       /* 深色模式提亮金 */
+  --c2-dark: #fb7185;       /* 深色模式提亮玫红 */
+  --c-pressed: #be123c;     /* 按下底 */
+  --c-glow: rgba(225,29,72,.3);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font); background: var(--bg); color: var(--fg); padding: 32px 20px 60px; -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 760px; margin: 0 auto; }
+
+h1 { font-size: 24px; font-weight: 700; letter-spacing: -.5px; }
+.sub { font-size: 14px; color: var(--muted); margin-top: 6px; line-height: 1.6; }
+.tag { display: inline-block; font-size: 11px; color: #e11d48; background: color-mix(in oklab, #e11d48, white 92%); padding: 2px 8px; border-radius: 20px; margin-bottom: 10px; font-weight: 600; }
+
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; margin-top: 20px; box-shadow: var(--elev); }
+.card h2 { font-size: 17px; font-weight: 600; margin-bottom: 4px; }
+.card .card-sub { font-size: 13px; color: var(--meta); margin-bottom: 18px; }
+
+/* 主视觉 */
+.hero { text-align: center; padding: 32px 24px 28px; position: relative; overflow: hidden; }
+.hero::before { content: ''; position: absolute; inset: -60px -60px auto; height: 240px; background: radial-gradient(circle at 50% 30%, color-mix(in oklab, #f59e0b, transparent 86%), transparent 70%); pointer-events: none; }
+.cast-hero { width: 132px; height: 132px; margin: 0 auto 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; position: relative; }
+.cast-hero .rings { animation: castspin 16s linear infinite; transform-origin: 35px 13.1px; }
+@keyframes castspin { to { transform: rotate(360deg); } }
+.hero-name { font-size: 22px; font-weight: 800; letter-spacing: -.3px; }
+.hero-sub { font-size: 13px; color: var(--muted); margin-top: 6px; }
+.hero-caps { display: flex; justify-content: center; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+.hero-caps span { font-size: 12px; padding: 5px 12px; border-radius: 20px; font-weight: 500; }
+.hero-caps .hc1 { background: color-mix(in oklab, #f59e0b, white 90%); color: #b45309; }
+.hero-caps .hc2 { background: color-mix(in oklab, #e11d48, white 90%); color: #be123c; }
+.hero-caps .hc3 { background: var(--bg); border: 1px solid var(--border); color: var(--muted); }
+
+/* 分层拆解 */
+.layers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.layer { border: 1px solid var(--border); border-radius: 14px; padding: 18px 14px 16px; text-align: center; position: relative; }
+.layer .l-step { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 700; color: #fff; background: linear-gradient(135deg, var(--c1), var(--c2)); padding: 2px 10px; border-radius: 20px; white-space: nowrap; }
+.layer .l-ic { min-height: 64px; display: flex; align-items: center; justify-content: center; }
+.layer .l-name { font-size: 14px; font-weight: 600; margin-top: 10px; }
+.layer .l-desc { font-size: 12px; color: var(--muted); margin-top: 5px; line-height: 1.55; }
+
+/* 状态区 */
+.states { display: flex; gap: 28px; align-items: center; flex-wrap: wrap; }
+.state-col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.state-col .state-name { font-size: 12px; color: var(--meta); }
+.state-col .tile { width: 84px; height: 84px; border-radius: 20px; display: flex; align-items: center; justify-content: center; }
+.state-col .tile.dark { background: #1a1d1c; }
+.state-col .tile.light { background: var(--bg); border: 1px solid var(--border); }
+.state-col .tile.pressed { background: var(--c-pressed); }
+
+/* 场景 mockup */
+.scenes { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+.phone { border: 1px solid var(--border); border-radius: 22px; overflow: hidden; background: var(--bg); position: relative; box-shadow: var(--elev); }
+.phone .status { display: flex; justify-content: space-between; padding: 8px 14px 4px; font-size: 10px; font-weight: 600; }
+.phone .ph-title { font-size: 14px; font-weight: 700; padding: 4px 14px 8px; }
+.phone .ph-hero { background: linear-gradient(135deg, #1fbe6b 0%, #16a75a 100%); border-radius: 12px; margin: 0 10px; padding: 12px; color: #fff; }
+.phone .ph-hero .ph-bal { font-size: 20px; font-weight: 700; }
+.phone .ph-hero .ph-lbl { font-size: 10px; opacity: .8; margin-top: 2px; }
+.phone .ph-row { display: flex; gap: 8px; margin: 10px 10px 0; }
+.phone .ph-chip { flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 4px; text-align: center; }
+.phone .ph-chip .c-ic { font-size: 16px; }
+.phone .ph-chip .c-tx { font-size: 9px; color: var(--muted); margin-top: 3px; }
+.phone .ph-item { background: var(--surface); border-radius: 10px; margin: 8px 10px 0; padding: 8px 10px; display: flex; align-items: center; gap: 8px; }
+.phone .ph-item .dot { width: 26px; height: 26px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+.phone .ph-item .tx { flex: 1; }
+.phone .ph-item .tx .t1 { font-size: 11px; font-weight: 600; }
+.phone .ph-item .tx .t2 { font-size: 9px; color: var(--meta); }
+.phone .ph-item .amt { font-size: 11px; font-weight: 700; color: var(--danger); }
+.phone .ph-nav { display: flex; justify-content: space-around; padding: 8px 10px 6px; background: var(--surface); border-top: 1px solid var(--border); margin-top: 10px; }
+.phone .ph-nav span { font-size: 9px; color: var(--meta); }
+.phone .ph-nav .fab { width: 38px; height: 38px; border-radius: 50%; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; margin-top: -20px; box-shadow: 0 3px 10px rgba(31,190,107,.4); }
+.scene-cap { font-size: 12px; color: var(--muted); text-align: center; margin-top: 10px; }
+.assist-fab { position: absolute; bottom: 52px; right: 12px; width: 46px; height: 46px; border-radius: 50%; background: var(--surface); border: 1.5px solid var(--c2); display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 12px var(--c-glow); }
+.assist-fab.hdr { position: static; width: 36px; height: 36px; background: color-mix(in oklab, #f59e0b, white 90%); border: 1px solid color-mix(in oklab, #f59e0b, transparent 55%); box-shadow: none; }
+
+/* 规格表 */
+.spec-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.spec-table th, .spec-table td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); }
+.spec-table th { font-size: 12px; color: var(--meta); font-weight: 600; }
+.spec-table td:first-child { font-weight: 600; white-space: nowrap; }
+.spec-table code { font-family: ui-monospace, 'JetBrains Mono', monospace; font-size: 12px; background: var(--bg); padding: 1px 6px; border-radius: 5px; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 6px; border: 1px solid rgba(0,0,0,.08); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="tag">AI 助手 · 图标定稿 v5</span>
+  <h1>AI 智能助手图标</h1>
+  <p class="sub">通过自然语言快速创建事件 / 记账 / 任务 / 查询信息（"上月买菜花了多少钱？"）。<br>定稿 <b style="color:#e11d48">C · 召唤法阵</b>：金→玫红幻彩渐变 + 双层召唤法阵 + 星尘微光，魔杖（替你执行）与四芒星（AI 信号）保留，与 App 品牌绿刻意拉开、一眼可寻。</p>
+
+  <!-- 主视觉 -->
+  <div class="card hero">
+    <div class="cast-hero">
+      <svg width="88" height="88" viewBox="0 0 48 48" fill="none">
+        <defs><linearGradient id="hero1" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#f59e0b"/><stop offset="1" stop-color="#e11d48"/></linearGradient></defs>
+        <g class="rings">
+          <circle cx="35" cy="13.1" r="13" stroke="url(#hero1)" stroke-width="1.4" opacity=".45" stroke-dasharray="6 3.5"/>
+          <circle cx="35" cy="13.1" r="9" stroke="url(#hero1)" stroke-width="1.4" opacity=".6"/>
+        </g>
+        <path d="M35 6.5 C35.6 10.5 37.6 12.5 41.6 13.1 C37.6 13.7 35.6 15.7 35 19.7 C34.4 15.7 32.4 13.7 28.4 13.1 C32.4 12.5 34.4 10.5 35 6.5 Z" fill="url(#hero1)"/>
+        <circle cx="35" cy="13.1" r="1.6" fill="#fff"/>
+        <path d="M11.5 38.5 L30.5 19.5" stroke="url(#hero1)" stroke-width="5.5" stroke-linecap="round"/>
+        <path d="M44 22.5 C44.3 24.9 45.1 25.7 47.5 26 C45.1 26.3 44.3 27.1 44 29.5 C43.7 27.1 42.9 26.3 40.5 26 C42.9 25.7 43.7 24.9 44 22.5 Z" fill="#e11d48" opacity=".8"/>
+        <path d="M21 4.5 C21.2 6.5 22 7.3 24 7.5 C22 7.7 21.2 8.5 21 10.5 C20.8 8.5 20 7.7 18 7.5 C20 7.3 20.8 6.5 21 4.5 Z" fill="#f59e0b" opacity=".55"/>
+      </svg>
+    </div>
+    <div class="hero-name">C · 召唤法阵</div>
+    <div class="hero-sub">金→玫红幻彩渐变 · 双层法阵环（符文虚线环 + 实环）· 星尘微光</div>
+    <div class="hero-caps">
+      <span class="hc1">🧙 念咒召唤</span>
+      <span class="hc2">⚡ 开口即魔法</span>
+      <span class="hc3">✨ 家庭 AI 助手</span>
+    </div>
+  </div>
+
+  <!-- 结构拆解 -->
+  <div class="card">
+    <h2>结构拆解</h2>
+    <p class="card-sub">法阵是怎么"长出来"的——三层叠加，每层一个语义</p>
+    <div class="layers">
+
+      <!-- L1 法阵 -->
+      <div class="layer">
+        <span class="l-step">L1</span>
+        <div class="l-ic">
+          <svg width="56" height="56" viewBox="0 0 48 48" fill="none"><defs><linearGradient id="ly1" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#f59e0b"/><stop offset="1" stop-color="#e11d48"/></linearGradient></defs><circle cx="35" cy="13.1" r="13" stroke="url(#ly1)" stroke-width="1.4" opacity=".45" stroke-dasharray="6 3.5"/><circle cx="35" cy="13.1" r="9" stroke="url(#ly1)" stroke-width="1.4" opacity=".6"/></svg>
+        </div>
+        <div class="l-name">召唤法阵</div>
+        <div class="l-desc">符文虚线环 + 内实环，圈定"召唤助手"的仪式空间，暖金玫红渐变自带发光</div>
+      </div>
+
+      <!-- L2 星芒与魔杖 -->
+      <div class="layer">
+        <span class="l-step">L2</span>
+        <div class="l-ic">
+          <svg width="56" height="56" viewBox="0 0 48 48" fill="none"><defs><linearGradient id="ly2" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#f59e0b"/><stop offset="1" stop-color="#e11d48"/></linearGradient></defs><circle cx="35" cy="13.1" r="13" stroke="url(#ly2)" stroke-width="1.4" opacity=".45" stroke-dasharray="6 3.5"/><circle cx="35" cy="13.1" r="9" stroke="url(#ly2)" stroke-width="1.4" opacity=".6"/><path d="M35 6.5 C35.6 10.5 37.6 12.5 41.6 13.1 C37.6 13.7 35.6 15.7 35 19.7 C34.4 15.7 32.4 13.7 28.4 13.1 C32.4 12.5 34.4 10.5 35 6.5 Z" fill="url(#ly2)"/><circle cx="35" cy="13.1" r="1.6" fill="#fff"/><path d="M11.5 38.5 L30.5 19.5" stroke="url(#ly2)" stroke-width="5.5" stroke-linecap="round"/></svg>
+        </div>
+        <div class="l-name">星芒 + 魔杖</div>
+        <div class="l-desc">法阵之上浮起四芒星（AI 信号）与斜向魔杖（替你执行），读序"发功 → 搞定"</div>
+      </div>
+
+      <!-- L3 星尘 -->
+      <div class="layer">
+        <span class="l-step">L3</span>
+        <div class="l-ic">
+          <svg width="56" height="56" viewBox="0 0 48 48" fill="none"><defs><linearGradient id="ly3" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#f59e0b"/><stop offset="1" stop-color="#e11d48"/></linearGradient></defs><circle cx="35" cy="13.1" r="13" stroke="url(#ly3)" stroke-width="1.4" opacity=".45" stroke-dasharray="6 3.5"/><circle cx="35" cy="13.1" r="9" stroke="url(#ly3)" stroke-width="1.4" opacity=".6"/><path d="M35 6.5 C35.6 10.5 37.6 12.5 41.6 13.1 C37.6 13.7 35.6 15.7 35 19.7 C34.4 15.7 32.4 13.7 28.4 13.1 C32.4 12.5 34.4 10.5 35 6.5 Z" fill="url(#ly3)"/><circle cx="35" cy="13.1" r="1.6" fill="#fff"/><path d="M11.5 38.5 L30.5 19.5" stroke="url(#ly3)" stroke-width="5.5" stroke-linecap="round"/><path d="M44 22.5 C44.3 24.9 45.1 25.7 47.5 26 C45.1 26.3 44.3 27.1 44 29.5 C43.7 27.1 42.9 26.3 40.5 26 C42.9 25.7 43.7 24.9 44 22.5 Z" fill="#e11d48" opacity=".8"/><path d="M21 4.5 C21.2 6.5 22 7.3 24 7.5 C22 7.7 21.2 8.5 21 10.5 C20.8 8.5 20 7.7 18 7.5 C20 7.3 20.8 6.5 21 4.5 Z" fill="#f59e0b" opacity=".55"/></svg>
+        </div>
+        <div class="l-name">星尘微光</div>
+        <div class="l-desc">两点星尘（玫红 / 金）点亮法阵外围，表达"开口即被回应"，画面更完整醒目</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 状态 -->
+  <div class="card">
+    <h2>C · 召唤法阵 — 状态</h2>
+    <p class="card-sub">48px 设计网格（FAB 用 50px 渲染）。四态：默认 / 深色 / 按下 / 禁用</p>
+    <div class="states">
+      <div class="state-col">
+        <div class="tile light">
+          <svg width="48" height="48" viewBox="0 0 48 48" fill="none"><defs><linearGradient id="st1" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#f59e0b"/><stop offset="1" stop-color="#e11d48"/></linearGradient></defs><circle cx="35" cy="13.1" r="13" stroke="url(#st1)" stroke-width="1.4" opacity=".45" stroke-dasharray="6 3.5"/><circle cx="35" cy="13.1" r="9" stroke="url(#st1)" stroke-width="1.4" opacity=".6"/><path d="M35 6.5 C35.6 10.5 37.6 12.5 41.6 13.1 C37.6 13.7 35.6 15.7 35 19.7 C34.4 15.7 32.4 13.7 28.4 13.1 C32.4 12.5 34.4 10.5 35 6.5 Z" fill="url(#st1)"/><circle cx="35" cy="13.1" r="1.6" fill="#fff"/><path d="M11.5 38.5 L30.5 19.5" stroke="url(#st1)" stroke-width="5.5" stroke-linecap="round"/><path d="M44 22.5 C44.3 24.9 45.1 25.7 47.5 26 C45.1 26.3 44.3 27.1 44 29.5 C43.7 27.1 42.9 26.3 40.5 26 C42.9 25.7 43.7 24.9 44 22.5 Z" fill="#e11d48" opacity=".8"/><path d="M21 4.5 C21.2 6.5 22 7.3 24 7.5 C22 7.7 21.2 8.5 21 10.5 C20.8 8.5 20 7.7 18 7.5 C20 7.3 20.8 6.5 21 4.5 Z" fill="#f59e0b" opacity=".55"/></svg>
+        </div>
+        <span class="state-name">默认（浅底）</span>
+      </div>
+      <div class="state-col">
+        <div class="tile dark">
+          <svg width="48" height="48" viewBox="0 0 48 48" fill="none"><defs><linearGradient id="st2" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#fb7185"/></linearGradient></defs><circle cx="35" cy="13.1" r="13" stroke="url(#st2)" stroke-width="1.4" opacity=".6" stroke-dasharray="6 3.5"/><circle cx="35" cy="13.1" r="9" stroke="url(#st2)" stroke-width="1.4" opacity=".75"/><path d="M35 6.5 C35.6 10.5 37.6 12.5 41.6 13.1 C37.6 13.7 35.6 15.7 35 19.7 C34.4 15.7 32.4 13.7 28.4 13.1 C32.4 12.5 34.4 10.5 35 6.5 Z" fill="url(#st2)"/><circle cx="35" cy="13.1" r="1.6" fill="#1a1d1c"/><path d="M11.5 38.5 L30.5 19.5" stroke="url(#st2)" stroke-width="5.5" stroke-linecap="round"/><path d="M44 22.5 C44.3 24.9 45.1 25.7 47.5 26 C45.1 26.3 44.3 27.1 44 29.5 C43.7 27.1 42.9 26.3 40.5 26 C42.9 25.7 43.7 24.9 44 22.5 Z" fill="#fb7185" opacity=".9"/><path d="M21 4.5 C21.2 6.5 22 7.3 24 7.5 C22 7.7 21.2 8.5 21 10.5 C20.8 8.5 20 7.7 18 7.5 C20 7.3 20.8 6.5 21 4.5 Z" fill="#fbbf24" opacity=".7"/></svg>
+        </div>
+        <span class="state-name">深色模式（提亮 #fbbf24→#fb7185）</span>
+      </div>
+      <div class="state-col">
+        <div class="tile pressed">
+          <svg width="48" height="48" viewBox="0 0 48 48" fill="none"><circle cx="35" cy="13.1" r="13" stroke="#fff" stroke-width="1.4" opacity=".5" stroke-dasharray="6 3.5"/><circle cx="35" cy="13.1" r="9" stroke="#fff" stroke-width="1.4" opacity=".65"/><path d="M35 6.5 C35.6 10.5 37.6 12.5 41.6 13.1 C37.6 13.7 35.6 15.7 35 19.7 C34.4 15.7 32.4 13.7 28.4 13.1 C32.4 12.5 34.4 10.5 35 6.5 Z" fill="#fff"/><circle cx="35" cy="13.1" r="1.6" fill="#be123c"/><path d="M11.5 38.5 L30.5 19.5" stroke="#fff" stroke-width="5.5" stroke-linecap="round"/><path d="M44 22.5 C44.3 24.9 45.1 25.7 47.5 26 C45.1 26.3 44.3 27.1 44 29.5 C43.7 27.1 42.9 26.3 40.5 26 C42.9 25.7 43.7 24.9 44 22.5 Z" fill="#fff" opacity=".9"/></svg>
+        </div>
+        <span class="state-name">按下（玫红深 #be123c）</span>
+      </div>
+      <div class="state-col">
+        <div class="tile light" style="filter:grayscale(1); opacity:.55">
+          <svg width="48" height="48" viewBox="0 0 48 48" fill="none"><circle cx="35" cy="13.1" r="13" stroke="#8f9499" stroke-width="1.4" opacity=".45" stroke-dasharray="6 3.5"/><circle cx="35" cy="13.1" r="9" stroke="#8f9499" stroke-width="1.4" opacity=".6"/><path d="M35 6.5 C35.6 10.5 37.6 12.5 41.6 13.1 C37.6 13.7 35.6 15.7 35 19.7 C34.4 15.7 32.4 13.7 28.4 13.1 C32.4 12.5 34.4 10.5 35 6.5 Z" fill="#8f9499"/><circle cx="35" cy="13.1" r="1.6" fill="#fff"/><path d="M11.5 38.5 L30.5 19.5" stroke="#8f9499" stroke-width="5.5" stroke-linecap="round"/></svg>
+        </div>
+        <span class="state-name">禁用（meta 灰）</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 场景应用 -->
+  <div class="card">
+    <h2>应用场景</h2>
+    <p class="card-sub">三处主要落地位置（暖色调，适合需要"被看到"的唤起入口）</p>
+    <div class="scenes">
+      <!-- 场景1：对话页大形象 -->
+      <div>
+        <div class="phone" style="height:300px">
+          <div class="status"><span>9:41</span><span>●●●</span></div>
+          <div class="ph-title">AI 魔法助手</div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:26px 14px 0">
+            <svg width="64" height="64" viewBox="0 0 48 48" fill="none"><defs><linearGradient id="sf1" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#f59e0b"/><stop offset="1" stop-color="#e11d48"/></linearGradient></defs><circle cx="35" cy="13.1" r="13" stroke="url(#sf1)" stroke-width="1.4" opacity=".45" stroke-dasharray="6 3.5"/><circle cx="35" cy="13.1" r="9" stroke="url(#sf1)" stroke-width="1.4" opacity=".6"/><path d="M35 6.5 C35.6 10.5 37.6 12.5 41.6 13.1 C37.6 13.7 35.6 15.7 35 19.7 C34.4 15.7 32.4 13.7 28.4 13.1 C32.4 12.5 34.4 10.5 35 6.5 Z" fill="url(#sf1)"/><circle cx="35" cy="13.1" r="1.6" fill="#fff"/><path d="M11.5 38.5 L30.5 19.5" stroke="url(#sf1)" stroke-width="5.5" stroke-linecap="round"/><path d="M44 22.5 C44.3 24.9 45.1 25.7 47.5 26 C45.1 26.3 44.3 27.1 44 29.5 C43.7 27.1 42.9 26.3 40.5 26 C42.9 25.7 43.7 24.9 44 22.5 Z" fill="#e11d48" opacity=".8"/><path d="M21 4.5 C21.2 6.5 22 7.3 24 7.5 C22 7.7 21.2 8.5 21 10.5 C20.8 8.5 20 7.7 18 7.5 C20 7.3 20.8 6.5 21 4.5 Z" fill="#f59e0b" opacity=".55"/></svg>
+            <div style="font-size:13px;font-weight:600">你好，我是小觅 ✨</div>
+            <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px 10px;font-size:10px;color:var(--muted);line-height:1.7;width:100%;text-align:center">
+              上月买菜花了多少钱？<br>下周六提醒我带娃打疫苗<br>记录"昨晚聚餐 AA 每人 86"
+            </div>
+          </div>
+        </div>
+        <div class="scene-cap">① 对话页大形象（64px，主场景）</div>
+      </div>
+      <!-- 场景2：首页悬浮 -->
+      <div>
+        <div class="phone" style="height:300px">
+          <div class="status"><span>9:41</span><span>●●●</span></div>
+          <div class="ph-title">觅途家</div>
+          <div class="ph-hero"><div class="ph-lbl">家庭本月结余</div><div class="ph-bal">¥ 8,462</div></div>
+          <div class="ph-row">
+            <div class="ph-chip"><div class="c-ic">🍜</div><div class="c-tx">餐饮</div></div>
+            <div class="ph-chip"><div class="c-ic">🚗</div><div class="c-tx">交通</div></div>
+            <div class="ph-chip"><div class="c-ic">📝</div><div class="c-tx">记账</div></div>
+          </div>
+          <div class="ph-item"><div class="dot" style="background:#fff3e0">🍜</div><div class="tx"><div class="t1">外卖 · 午餐</div><div class="t2">今天 12:30</div></div><div class="amt">-¥38</div></div>
+          <div class="ph-item"><div class="dot" style="background:#e3f2fd">⛽</div><div class="tx"><div class="t1">加油</div><div class="t2">今天 08:15</div></div><div class="amt" style="color:var(--accent)">-¥300</div></div>
+          <div class="assist-fab">
+            <svg width="26" height="26" viewBox="0 0 48 48" fill="none"><defs><linearGradient id="sf2" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#f59e0b"/><stop offset="1" stop-color="#e11d48"/></linearGradient></defs><circle cx="35" cy="13.1" r="13" stroke="url(#sf2)" stroke-width="1.4" opacity=".45" stroke-dasharray="6 3.5"/><circle cx="35" cy="13.1" r="9" stroke="url(#sf2)" stroke-width="1.4" opacity=".6"/><path d="M35 6.5 C35.6 10.5 37.6 12.5 41.6 13.1 C37.6 13.7 35.6 15.7 35 19.7 C34.4 15.7 32.4 13.7 28.4 13.1 C32.4 12.5 34.4 10.5 35 6.5 Z" fill="url(#sf2)"/><circle cx="35" cy="13.1" r="1.6" fill="#fff"/><path d="M11.5 38.5 L30.5 19.5" stroke="url(#sf2)" stroke-width="5.5" stroke-linecap="round"/><path d="M44 22.5 C44.3 24.9 45.1 25.7 47.5 26 C45.1 26.3 44.3 27.1 44 29.5 C43.7 27.1 42.9 26.3 40.5 26 C42.9 25.7 43.7 24.9 44 22.5 Z" fill="#e11d48" opacity=".8"/></svg>
+          </div>
+        </div>
+        <div class="scene-cap">② 首页右下角悬浮球（46px，白底玫红边）</div>
+      </div>
+      <!-- 场景3：开机引导 -->
+      <div>
+        <div class="phone" style="height:300px">
+          <div class="status"><span>9:41</span><span>●●●</span></div>
+          <div class="ph-title">魔法助手，随时待命</div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:30px 14px 0">
+            <div style="width:74px;height:74px;border-radius:50%;background:linear-gradient(135deg,color-mix(in oklab,#f59e0b,white 82%),color-mix(in oklab,#e11d48,white 82%));display:flex;align-items:center;justify-content:center">
+              <svg width="40" height="40" viewBox="0 0 48 48" fill="none"><defs><linearGradient id="sf3" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#f59e0b"/><stop offset="1" stop-color="#e11d48"/></linearGradient></defs><circle cx="35" cy="13.1" r="13" stroke="url(#sf3)" stroke-width="1.4" opacity=".45" stroke-dasharray="6 3.5"/><circle cx="35" cy="13.1" r="9" stroke="url(#sf3)" stroke-width="1.4" opacity=".6"/><path d="M35 6.5 C35.6 10.5 37.6 12.5 41.6 13.1 C37.6 13.7 35.6 15.7 35 19.7 C34.4 15.7 32.4 13.7 28.4 13.1 C32.4 12.5 34.4 10.5 35 6.5 Z" fill="url(#sf3)"/><circle cx="35" cy="13.1" r="1.6" fill="#fff"/><path d="M11.5 38.5 L30.5 19.5" stroke="url(#sf3)" stroke-width="5.5" stroke-linecap="round"/></svg>
+            </div>
+            <div style="font-size:13px;font-weight:600">对助手说句话，帮你搞定</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:100%">
+              <span style="font-size:10px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:4px 10px;color:var(--muted)">记一笔买菜</span>
+              <span style="font-size:10px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:4px 10px;color:var(--muted)">建个家庭事件</span>
+              <span style="font-size:10px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:4px 10px;color:var(--muted)">上月的油费？</span>
+            </div>
+          </div>
+          <div class="ph-nav"><span>首页</span><span>家庭</span><span style="color:#1fbe6b">+</span><span>车辆</span><span>我的</span></div>
+        </div>
+        <div class="scene-cap">③ 开机引导 / 快捷唤起（渐变大图标 + 引导语）</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 规格 -->
+  <div class="card">
+    <h2>设计规格</h2>
+    <p class="card-sub">写死这套参数，所有页面引用统一</p>
+    <table class="spec-table">
+      <tr><th>项</th><th>规格</th></tr>
+      <tr><td>品牌色</td><td><span class="swatch" style="background:linear-gradient(135deg,#f59e0b,#e11d48)"></span>金→玫红渐变 <code>#f59e0b → #e11d48</code>（杖身+星芒+法阵环）/ 深色模式提亮 <code>#fbbf24 → #fb7185</code></td></tr>
+      <tr><td>叙事</td><td>法阵（召唤圈定）→ 魔杖（替你执行）→ 四芒星（AI 信号）→ 星尘（开口即点亮），读序即"念咒召唤、帮你搞定"</td></tr>
+      <tr><td>双层法阵环</td><td>外符文虚线环 <code>r 13</code> dash 6 3.5 透明度 .45 + 内实环 <code>r 9</code> stroke 1.4 透明度 .6，仪式感强、小尺寸也自带发光</td></tr>
+      <tr><td>魔杖</td><td>杖身 <code>M11.5,38.5 → 30.5,19.5</code>，stroke 5.5 圆头，约 50° 倾角，斜向"发力"动势</td></tr>
+      <tr><td>四芒星</td><td>中心 (35,13.1)，尖距 6.6，白色核心点 r=1.6，是"AI"的唯一信号</td></tr>
+      <tr><td>星尘</td><td>右上玫红 <code>#e11d48</code> 透明度 .8 + 左上金 <code>#f59e0b</code> 透明度 .55，两粒微光呼应主渐变</td></tr>
+      <tr><td>网格</td><td>48px 画布，元素集中在 42px 内容区，四角留白 3px 安全边距</td></tr>
+      <tr><td>FAB 尺寸</td><td>50px 直径按钮，阴影 <code>0 3px 12px rgba(225,29,72,.3)</code>；头部 36px 浅金底；引导页 74px 渐变圆底</td></tr>
+      <tr><td>禁用态</td><td>meta 灰 <code>#8f9499</code> 全套描边/填充，不透明度 .55</td></tr>
+      <tr><td>动效</td><td>进入淡入 + 上浮 0.25s；法阵外层环缓速旋转 16s（呼吸感）；对话页待机时星芒微闪</td></tr>
+    </table>
+  </div>
+</div>
+</body>
+</html>

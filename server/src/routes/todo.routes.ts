@@ -28,7 +28,10 @@ router.get(
     const user = req.user!;
     const familyId = await requireFamilyId(user.id, user.currentFamilyId);
     const entityId = req.query.entityId ? parseInt(req.query.entityId as string) : undefined;
+    const assigneeId = req.query.assigneeId ? parseInt(req.query.assigneeId as string) : undefined;
     const includeChildren = req.query.includeChildren !== 'false';
+    const startDate = req.query.startDate as string | undefined;
+    const endDate = req.query.endDate as string | undefined;
 
     let entityFilter: Record<string, unknown> = {};
     if (entityId) {
@@ -38,8 +41,26 @@ router.get(
       entityFilter = { entityId: { in: entityIds } };
     }
 
+    if (assigneeId) {
+      entityFilter = { ...entityFilter, assigneeId };
+    }
+
+    let dateFilter: Record<string, unknown> = {};
+    if (startDate || endDate) {
+      const rangeCond: Record<string, unknown> = {};
+      if (startDate) rangeCond.gte = startDate;
+      if (endDate) rangeCond.lte = endDate;
+      dateFilter = {
+        OR: [
+          { status: 0 },
+          { dueDate: rangeCond },
+          { createdAt: rangeCond },
+        ],
+      };
+    }
+
     const todos = await prisma.familyTodo.findMany({
-      where: { familyId, ...entityFilter },
+      where: { familyId, ...entityFilter, ...dateFilter },
       orderBy: [
         { priority: 'desc' },
         { status: 'asc' },

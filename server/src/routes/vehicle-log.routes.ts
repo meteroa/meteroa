@@ -44,7 +44,7 @@ router.post(
     const { logType, logDate, title, content, mileage, pics, meta } = req.body;
     const user = req.user!;
     const familyId = await requireFamilyId(user.currentFamilyId);
-    const { detail } = await requireVehicleEntity(entityId, familyId);
+    const { entity, detail } = await requireVehicleEntity(entityId, familyId);
 
     if (!logType || !VALID_LOG_TYPES.includes(logType)) {
       throw new AppError(422, `logType must be one of: ${VALID_LOG_TYPES.join(', ')}`);
@@ -72,6 +72,54 @@ router.post(
       await prisma.vehicleDetail.update({
         where: { id: detail.id },
         data: { currentMileage: mileage },
+      });
+    }
+
+    // 同步违章罚款到车辆费用
+    let parsedMeta = meta;
+    if (typeof meta === 'string') {
+      try { parsedMeta = JSON.parse(meta); } catch (e) { }
+    }
+    if (logType === 'violation' && parsedMeta && parsedMeta.fineAmount && Number(parsedMeta.fineAmount) > 0) {
+      const fineCat = await prisma.accountingCategory.findFirst({
+        where: {
+          OR: [{ familyId: null }, { familyId }],
+          name: '违章罚款',
+          type: 2,
+        },
+      });
+      const fallbackCat = await prisma.accountingCategory.findFirst({
+        where: { name: '交通', familyId: null },
+      });
+      const categoryId = fineCat?.id || fallbackCat?.id || 1;
+
+      const vehicleLabel = detail.plate || detail.brand || entity.name;
+
+      const accRecord = await prisma.accountingRecord.create({
+        data: {
+          familyId,
+          userId: user.id,
+          type: 2, // 支出
+          categoryId,
+          amount: String(parsedMeta.fineAmount),
+          remark: `${title} 罚款 - ${vehicleLabel}`,
+          recordDate: logDate,
+          entityId,
+        }
+      });
+
+      await prisma.vehicleExpense.create({
+        data: {
+          entityId,
+          familyId,
+          userId: user.id,
+          expenseType: 'fine',
+          expenseDate: logDate,
+          amount: String(parsedMeta.fineAmount),
+          title: `${title} 罚款`,
+          description: `违章罚款记录 (logId: ${log.id})`,
+          accountingRecordId: accRecord.id,
+        }
       });
     }
 
@@ -149,7 +197,7 @@ router.put(
     const { logDate, title, content, mileage, pics, meta } = req.body;
     const user = req.user!;
     const familyId = await requireFamilyId(user.currentFamilyId);
-    const { detail } = await requireVehicleEntity(entityId, familyId);
+    const { entity, detail } = await requireVehicleEntity(entityId, familyId);
 
     const existing = await prisma.vehicleLog.findFirst({
       where: { id: logId, entityId },
@@ -181,6 +229,99 @@ router.put(
       });
     }
 
+    // 同步违章罚款更新
+    let parsedMeta = meta;
+    if (typeof meta === 'string') {
+      try { parsedMeta = JSON.parse(meta); } catch (e) { }
+    }
+    if (existing.logType === 'violation' && parsedMeta) {
+      const expenseDescPattern = `(logId: ${logId})`;
+      const matchedExpense = await prisma.vehicleExpense.findFirst({
+        where: {
+          entityId,
+          expenseType: 'fine',
+          description: { contains: expenseDescPattern }
+        }
+      });
+
+      if (parsedMeta.fineAmount && Number(parsedMeta.fineAmount) > 0) {
+        if (matchedExpense) {
+          // Update both VehicleExpense and AccountingRecord
+          await prisma.vehicleExpense.update({
+            where: { id: matchedExpense.id },
+            data: {
+              amount: String(parsedMeta.fineAmount),
+              expenseDate: logDate || existing.logDate,
+              title: `${title || existing.title} 罚款`,
+            }
+          });
+
+          if (matchedExpense.accountingRecordId) {
+            const vehicleLabel = detail.plate || detail.brand || entity.name;
+            await prisma.accountingRecord.update({
+              where: { id: matchedExpense.accountingRecordId },
+              data: {
+                amount: String(parsedMeta.fineAmount),
+                recordDate: logDate || existing.logDate,
+                remark: `${title || existing.title} 罚款 - ${vehicleLabel}`,
+              }
+            });
+          }
+        } else {
+          const fineCat = await prisma.accountingCategory.findFirst({
+            where: {
+              OR: [{ familyId: null }, { familyId }],
+              name: '违章罚款',
+              type: 2,
+            },
+          });
+          const fallbackCat = await prisma.accountingCategory.findFirst({
+            where: { name: '交通', familyId: null },
+          });
+          const categoryId = fineCat?.id || fallbackCat?.id || 1;
+
+          const vehicleLabel = detail.plate || detail.brand || entity.name;
+
+          const accRecord = await prisma.accountingRecord.create({
+            data: {
+              familyId,
+              userId: user.id,
+              type: 2,
+              categoryId,
+              amount: String(parsedMeta.fineAmount),
+              remark: `${title || existing.title} 罚款 - ${vehicleLabel}`,
+              recordDate: logDate || existing.logDate,
+              entityId,
+            }
+          });
+
+          await prisma.vehicleExpense.create({
+            data: {
+              entityId,
+              familyId,
+              userId: user.id,
+              expenseType: 'fine',
+              expenseDate: logDate || existing.logDate,
+              amount: String(parsedMeta.fineAmount),
+              title: `${title || existing.title} 罚款`,
+              description: `违章罚款记录 (logId: ${logId})`,
+              accountingRecordId: accRecord.id,
+            }
+          });
+        }
+      } else if (matchedExpense) {
+        // Delete both VehicleExpense and AccountingRecord
+        await prisma.vehicleExpense.delete({
+          where: { id: matchedExpense.id }
+        });
+        if (matchedExpense.accountingRecordId) {
+          await prisma.accountingRecord.delete({
+            where: { id: matchedExpense.accountingRecordId }
+          });
+        }
+      }
+    }
+
     res.json(success({ id: logId }));
   })
 );
@@ -204,6 +345,24 @@ router.delete(
     if (!existing) throw new AppError(404, 'Log not found');
 
     await prisma.vehicleLog.delete({ where: { id: logId } });
+
+    if (existing.logType === 'violation') {
+      const expenseDescPattern = `(logId: ${logId})`;
+      const matchedExpenses = await prisma.vehicleExpense.findMany({
+        where: {
+          entityId,
+          expenseType: 'fine',
+          description: { contains: expenseDescPattern }
+        }
+      });
+      for (const exp of matchedExpenses) {
+        await prisma.vehicleExpense.delete({ where: { id: exp.id } });
+        if (exp.accountingRecordId) {
+          await prisma.accountingRecord.delete({ where: { id: exp.accountingRecordId } });
+        }
+      }
+    }
+
     res.json(success(null));
   })
 );

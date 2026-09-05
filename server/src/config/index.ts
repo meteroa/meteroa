@@ -15,4 +15,19 @@ export const config = {
     expireDays: parseInt(process.env.JWT_EXPIRE_DAYS || '7', 10),
   },
   port: parseInt(process.env.PORT || '8001', 10),
+  ai: {
+    // 通用 OpenAI 兼容接口（DeepSeek/OpenAI/通义千问等）
+    baseUrl: process.env.AI_BASE_URL || 'https://api.deepseek.com/v1',
+    apiKey: process.env.AI_API_KEY || '',
+    model: process.env.AI_MODEL || 'deepseek-chat',
+  },
+  vault: {
+    // 密码保险箱加密密钥（务必在生产环境配置）
+    key: process.env.VAULT_KEY || 'change-me-vault-key-in-production',
+  },
+  admin: {
+    // 管理后台初始账号（首次启动自动创建）
+    username: process.env.ADMIN_USERNAME || 'admin',
+    password: process.env.ADMIN_PASSWORD || 'admin123456',
+  },
 };

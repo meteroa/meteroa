@@ -30,12 +30,7 @@
         "navigationStyle": "custom"
       }
     },
-    {
-      "path": "pages/asset/index",
-      "style": {
-        "navigationStyle": "custom"
-      }
-    },
+
     {
       "path": "pages/purchase/index",
       "style": {
@@ -44,6 +39,84 @@
     },
     {
       "path": "pages/todo/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/note/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/modules/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/events/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/events/detail",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/ai/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/dates/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/health/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/rewards/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/genealogy/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/genealogy/detail",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/vault/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/files/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/messages/index",
       "style": {
         "navigationStyle": "custom"
       }
@@ -67,21 +140,9 @@
       }
     },
     {
-      "path": "pages/system/categories",
-      "style": {
-        "navigationStyle": "custom"
-      }
-    },
-    {
       "path": "pages/statistics/index",
       "style": {
         "navigationStyle": "custom"
-      }
-    },
-    {
-      "path": "pages/accounting/detail",
-      "style": {
-        "navigationBarTitleText": "记录详情"
       }
     },
     {

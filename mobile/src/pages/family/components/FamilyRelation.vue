@@ -1,20 +1,6 @@
 <template>
   <view>
-    <!-- 家庭成员 Grid -->
-    <view class="rel-section">
-      <view class="rel-section-title">👥 家庭成员</view>
-      <view class="rel-grid">
-        <view v-for="p in persons" :key="p.id" class="rel-person" @click="handlePersonClick(p)">
-          <view class="avatar" :style="{ background: getGenderBg(p.gender) }">
-            {{ getGenderEmoji(p.gender, p.name) }}
-          </view>
-          <view class="name">{{ p.name }}</view>
-          <view class="relation">{{ p.icon || '家庭成员' }}</view>
-        </view>
-      </view>
-    </view>
-
-    <!-- 关系图谱 Canvas Card -->
+    <!-- 关系图谱 Canvas Card（置顶） -->
     <view class="rel-graph">
       <view class="rel-section-title" style="margin-bottom: 24rpx;">关系图谱</view>
       <canvas canvas-id="relationCanvas" class="graph-canvas" id="relationCanvas"
@@ -31,6 +17,20 @@
           </view>
         </view>
         <view v-else style="font-size: 24rpx; color: #8f9499; margin-top: 12rpx;"><text>暂无关系记录</text></view>
+      </view>
+    </view>
+
+    <!-- 家庭成员 Grid -->
+    <view class="rel-section" style="margin-top: 32rpx;">
+      <view class="rel-section-title">👥 家庭成员</view>
+      <view class="rel-grid">
+        <view v-for="p in persons" :key="p.id" class="rel-person" @click="handlePersonClick(p)">
+          <view class="avatar" :style="{ background: getGenderBg(p.gender) }">
+            {{ getGenderEmoji(p.gender, p.name) }}
+          </view>
+          <view class="name">{{ p.name }}</view>
+          <view class="relation">{{ p.icon || '家庭成员' }}</view>
+        </view>
       </view>
     </view>
 

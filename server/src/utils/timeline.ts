@@ -29,7 +29,7 @@ export async function createSystemLog({
   const creatorName = user?.nickname || '家庭成员';
 
   // 2. Get associated entity name
-  let target = '家庭';
+  let target: string | null = null;
   if (entityId) {
     const entity = await prisma.entity.findUnique({
       where: { id: entityId },
@@ -40,9 +40,9 @@ export async function createSystemLog({
     }
   }
 
-  // 3. Format title: "创建者 创建了什么，关联到谁"
+  // 3. Format title: "创建者 创建了什么，关联到谁"（无关联实体时不追加「关联到」）
   // Note: the action parameter should contain the verb (e.g. "创建了记账支出 [餐饮: 50元]")
-  const title = `${creatorName} ${action}，关联到 ${target}`;
+  const title = target ? `${creatorName} ${action}，关联到 ${target}` : `${creatorName} ${action}`;
 
   // 4. Save to database
   const log = await prisma.familyLog.create({
@@ -54,7 +54,9 @@ export async function createSystemLog({
       logDate: new Date().toISOString().substring(0, 10),
       logType,
       entityId: entityId || null,
-      relatedIds: relatedIds || null
+      relatedIds: relatedIds || null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
     }
   });
 

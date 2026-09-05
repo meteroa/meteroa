@@ -51,16 +51,20 @@
     <scroll-view scroll-y class="content-scroll">
       <!-- Tab Content -->
       <view class="tab-content" v-if="activeTab === 0">
-        <FamilyLog ref="familyLogRef" :members="members" @refresh="loadFamily" />
+        <FamilyFeed ref="familyFeedRef" />
+        <view class="feed-more-btn" @click="goEventsPage">查看更多事件 ›</view>
       </view>
       <view class="tab-content" v-if="activeTab === 1">
-        <FamilyRelation ref="familyRelationRef" :members="members" />
+        <TodoList ref="familyTodoListRef" scope="family" />
       </view>
       <view class="tab-content" v-if="activeTab === 2">
-        <FamilyAsset ref="familyAssetRef" />
+        <FamilyRelation ref="familyRelationRef" :members="members" />
       </view>
       <view class="tab-content" v-if="activeTab === 3">
-        <FamilyTodo ref="familyTodoRef" :members="members" />
+        <FamilyAsset ref="familyAssetRef" />
+      </view>
+      <view class="tab-content" v-if="activeTab === 4">
+        <FamilyArchive ref="familyArchiveRef" />
       </view>
 
       <view style="height: calc(96px + env(safe-area-inset-bottom) + 40rpx);"></view>
@@ -72,42 +76,52 @@
 
 <script setup lang="ts">
 import { ref, onMounted, computed } from "vue";
+import { onLoad } from "@dcloudio/uni-app";
 import { api } from "../../utils/api";
 import FHHeader from "../../components/FHHeader.vue";
-import FamilyLog from "./components/FamilyLog.vue";
+import FamilyFeed from "./components/FamilyFeed.vue";
 import FamilyRelation from "./components/FamilyRelation.vue";
 import FamilyAsset from "./components/FamilyAsset.vue";
-import FamilyTodo from "./components/FamilyTodo.vue";
+import FamilyArchive from "./components/FamilyArchive.vue";
+import TodoList from "../../components/TodoList.vue";
 import FHTabbar from "../../components/FHTabbar.vue";
 
 const activeTab = ref(0);
-const tabs = ["事件", "关系", "资产", "待办"];
-const tabAddLabels = ["添加事件", "添加关系", "添加资产", "添加待办"];
+const tabs = ["动态", "待办", "关系", "资产", "档案"];
+const tabAddLabels = ["添加记录", "添加待办", "添加关系", "添加资产", "添加档案"];
 const familyDetail = ref<any>({});
 const members = ref<any[]>([]);
 
 const tabAddLabel = computed(() => tabAddLabels[activeTab.value] || '添加');
 
 // Refs for child components
-const familyLogRef = ref<any>(null);
+const familyFeedRef = ref<any>(null);
+const familyTodoListRef = ref<any>(null);
 const familyRelationRef = ref<any>(null);
 const familyAssetRef = ref<any>(null);
-const familyTodoRef = ref<any>(null);
+const familyArchiveRef = ref<any>(null);
 
 function handleTabAdd() {
   if (activeTab.value === 0) {
-    // 事件 - navigate to log-add
+    // 动态 - 添加生活记录（会进入动态流）
     uni.navigateTo({ url: '/pages/family/log-add' });
   } else if (activeTab.value === 1) {
+    // 待办 - 打开新增待办弹窗
+    familyTodoListRef.value?.openAdd?.();
+  } else if (activeTab.value === 2) {
     // 关系 - trigger add relation dialog
     familyRelationRef.value?.openAddDialog?.();
-  } else if (activeTab.value === 2) {
+  } else if (activeTab.value === 3) {
     // 资产 - trigger add asset dialog
     familyAssetRef.value?.openAddDialog?.();
-  } else if (activeTab.value === 3) {
-    // 待办 - trigger add todo dialog
-    familyTodoRef.value?.openAddDialog?.();
+  } else if (activeTab.value === 4) {
+    // 档案 - trigger add archive dialog
+    familyArchiveRef.value?.openAdd?.();
   }
+}
+
+function goEventsPage() {
+  uni.navigateTo({ url: "/pages/events/index" });
 }
 
 const showEditNameModal = ref(false);
@@ -168,6 +182,12 @@ async function handleRefreshInvite() {
   } catch { uni.showToast({ title: "操作失败", icon: "none" }); }
 }
 
+onLoad((query: any) => {
+  const tab = parseInt(query?.tab ?? '', 10);
+  if (!isNaN(tab) && tab >= 0 && tab < tabs.length) {
+    activeTab.value = tab;
+  }
+});
 onMounted(() => { loadFamily(); });
 </script>
 
@@ -214,6 +234,20 @@ onMounted(() => { loadFamily(); });
 
 .content-scroll { flex: 1; height: 0; overflow-y: auto; overflow-x: hidden; }
 .tab-content { padding: 32rpx 24rpx 0; box-sizing: border-box; }
+
+.feed-more-btn {
+  margin: 8rpx 0 24rpx;
+  padding: 20rpx 0;
+  text-align: center;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #576b95;
+  background: #ffffff;
+  border-radius: 20rpx;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.02);
+  cursor: pointer;
+}
+.feed-more-btn:active { background: #f3f4f6; }
 
 /* ===== Header ===== */
 </style>

@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <view class="page-wrap">
     <FHHeader fallback-url="/pages/tabbar/vehicle/index" />
 
@@ -37,7 +37,7 @@
             </view>
             <view class="op-row-bottom">
               <text class="op-meta">{{ item.date }} | {{ getOpTypeLabel(item.type) }} <text v-if="item.mileage">| {{ item.mileage }}公里</text></text>
-              <text class="op-desc" v-if="item.description">{{ item.description }}</text>
+              <view class="op-desc" v-if="item.description"><FHMentionText :text="item.description" /></view>
             </view>
           </view>
         </view>
@@ -56,6 +56,7 @@ import { onLoad } from '@dcloudio/uni-app';
 import { api } from '../../utils/api';
 import FHHeader from "../../components/FHHeader.vue";
 import FHTabbar from "../../components/FHTabbar.vue";
+import FHMentionText from "../../components/FHMentionText.vue";
 
 const vehicleId = ref<number | null>(null);
 const currentType = ref('all');

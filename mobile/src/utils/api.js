@@ -1,9 +1,8 @@
 import config from '../config/index.js';
 
-const BASE_URL = config.baseUrl;
-
 function request(url, method = "GET", data) {
   const token = uni.getStorageSync(config.tokenKey);
+  const BASE_URL = config.baseUrl;
   return new Promise((resolve, reject) => {
     uni.request({
       url: `${BASE_URL}${url}`,
@@ -26,6 +25,7 @@ function request(url, method = "GET", data) {
 }
 function uploadFile(filePath) {
   const token = uni.getStorageSync(config.tokenKey);
+  const BASE_URL = config.baseUrl;
   return new Promise((resolve, reject) => {
     uni.uploadFile({
       url: `${BASE_URL}/upload`,
@@ -97,6 +97,9 @@ export const api = {
   removeFamilyMember(familyId, userId) {
     return request(`/family/${familyId}/members/${userId}`, "DELETE");
   },
+  updateFamilyMemberRole(familyId, userId, role) {
+    return request(`/family/${familyId}/members/${userId}`, "PUT", { role });
+  },
 
   // Accounting - categories
   getAccountingCategories(type) {
@@ -127,18 +130,27 @@ export const api = {
   deleteRecord(id) {
     return request(`/accounting/records/${id}`, "DELETE");
   },
-  getRecords(yearMonth, page = 1, size = 20) {
-    return request(
-      `/accounting/records?yearMonth=${yearMonth}&page=${page}&size=${size}`
-    );
+  getRecords(yearMonth, page = 1, size = 20, params = {}) {
+    let q = `?page=${page}&size=${size}`;
+    if (yearMonth) q += `&yearMonth=${yearMonth}`;
+    if (params.entityId) q += `&entityId=${params.entityId}`;
+    if (params.startDate) q += `&startDate=${params.startDate}`;
+    if (params.endDate) q += `&endDate=${params.endDate}`;
+    return request(`/accounting/records${q}`);
   },
 
   // Accounting - statistics
-  getMonthlyStats(yearMonth) {
-    return request(`/accounting/statistics/monthly?yearMonth=${yearMonth}`);
+  getMonthlyStats(yearMonth, scope) {
+    const q = scope === 'mine' ? '&scope=mine' : '';
+    return request(`/accounting/statistics/monthly?yearMonth=${yearMonth}${q}`);
   },
   getYearlyStats(year) {
     return request(`/accounting/statistics/yearly?year=${year}`);
+  },
+  getRangeStats(startDate, endDate, scope) {
+    let q = `?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`;
+    if (scope === 'mine') q += '&scope=mine';
+    return request(`/accounting/statistics/range${q}`);
   },
 
   // Vehicles
@@ -251,12 +263,24 @@ export const api = {
   },
 
   // Family Logs
-  getFamilyLogs(logType, logDate, page = 1, size = 20, associatedEntityId) {
+  getFamilyLogs(logType, logDate, page = 1, size = 20, associatedEntityId, keyword) {
     let q = `?page=${page}&size=${size}`;
     if (logType) q += `&logType=${logType}`;
     if (logDate) q += `&logDate=${logDate}`;
     if (associatedEntityId) q += `&associatedEntityId=${associatedEntityId}`;
+    if (keyword) q += `&keyword=${encodeURIComponent(keyword)}`;
     return request(`/family/logs${q}`);
+  },
+  // 高级筛选：发起者 / 关联实体 / 实体类型 / 关键词
+  getFamilyLogsAdvanced(params = {}) {
+    const q = Object.entries(params)
+      .filter(([, v]) => v !== undefined && v !== '' && v !== null)
+      .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+      .join('&');
+    return request(`/family/logs${q ? '?' + q : ''}`);
+  },
+  getFamilyLogDetail(id) {
+    return request(`/family/logs/${id}`);
   },
   createFamilyLog(data) {
     return request("/family/logs", "POST", data);
@@ -331,8 +355,12 @@ export const api = {
   },
 
   // Todos
-  getTodos() {
-    return request("/todos");
+  getTodos(params = {}) {
+    const q = Object.entries(params)
+      .filter(([, v]) => v !== undefined && v !== '')
+      .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+      .join('&');
+    return request(`/todos${q ? '?' + q : ''}`);
   },
   createTodo(data) {
     return request("/todos", "POST", data);
@@ -342,6 +370,21 @@ export const api = {
   },
   deleteTodo(id) {
     return request(`/todos/${id}`, "DELETE");
+  },
+
+  // Notes
+  getNotes(scope) {
+    const q = scope === 'mine' ? '?scope=mine' : '';
+    return request(`/family/notes${q}`);
+  },
+  createNote(data) {
+    return request("/family/notes", "POST", data);
+  },
+  updateNote(id, data) {
+    return request(`/family/notes/${id}`, "PUT", data);
+  },
+  deleteNote(id) {
+    return request(`/family/notes/${id}`, "DELETE");
   },
 
   // Notifications
@@ -363,10 +406,23 @@ export const api = {
       .join('&');
     return request(`/events/timeline${q ? '?' + q : ''}`);
   },
+  getFeed(params = {}) {
+    const q = Object.entries(params)
+      .filter(([, v]) => v !== undefined && v !== '')
+      .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+      .join('&');
+    return request(`/events/feed${q ? '?' + q : ''}`);
+  },
 
   // Asset Changes
   getAssetChanges(assetId) {
     return request(`/family/assets/${assetId}/changes`);
+  },
+  createAssetChange(assetId, data) {
+    return request(`/family/assets/${assetId}/changes`, "POST", data);
+  },
+  deleteAssetChange(assetId, changeId) {
+    return request(`/family/assets/${assetId}/changes/${changeId}`, "DELETE");
   },
 
   // Data Export
@@ -379,6 +435,9 @@ export const api = {
     let q = `scope=${scope}`;
     if (yearMonth) q += `&yearMonth=${yearMonth}`;
     return request(`/data/export/csv?${q}`);
+  },
+  importData(data) {
+    return request("/data/import", "POST", { data });
   },
 
   // Entity System
@@ -393,8 +452,11 @@ export const api = {
   getEntity(id) {
     return request(`/entities/${id}`);
   },
-  getEntitySummary(id, includeChildren = true) {
-    return request(`/entities/${id}/summary?includeChildren=${includeChildren}`);
+  getEntitySummary(id, includeChildren = true, params = {}) {
+    let q = `includeChildren=${includeChildren}`;
+    if (params.startDate) q += `&startDate=${params.startDate}`;
+    if (params.endDate) q += `&endDate=${params.endDate}`;
+    return request(`/entities/${id}/summary?${q}`);
   },
   createEntity(data) {
     return request('/entities', 'POST', data);
@@ -421,5 +483,175 @@ export const api = {
   },
   deletePurchasePlan(id) {
     return request(`/purchase-plans/${id}`, "DELETE");
-  }
+  },
+
+  // Module Order (首页宫格排序)
+  getModuleOrder() {
+    return request("/modules/order");
+  },
+  saveModuleOrder(order) {
+    return request("/modules/order", "PUT", { order });
+  },
+
+  // AI Assistant
+  aiChat(message) {
+    return request("/ai/chat", "POST", { message });
+  },
+  getAiStatus() {
+    return request("/ai/status");
+  },
+
+  // Important Dates
+  getDates(scope) {
+    const q = scope === 'mine' ? '?scope=mine' : '';
+    return request(`/dates${q}`);
+  },
+  getUpcomingDates(days = 30, scope) {
+    const q = scope === 'mine' ? '&scope=mine' : '';
+    return request(`/dates/upcoming?days=${days}${q}`);
+  },
+  createDate(data) {
+    return request("/dates", "POST", data);
+  },
+  updateDate(id, data) {
+    return request(`/dates/${id}`, "PUT", data);
+  },
+  deleteDate(id) {
+    return request(`/dates/${id}`, "DELETE");
+  },
+
+  // Health
+  getHealthMetrics(params = {}) {
+    const q = Object.entries(params)
+      .filter(([, v]) => v !== undefined && v !== '')
+      .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+      .join('&');
+    return request(`/health/metrics${q ? '?' + q : ''}`);
+  },
+  createHealthMetric(data) {
+    return request("/health/metrics", "POST", data);
+  },
+  updateHealthMetric(id, data) {
+    return request(`/health/metrics/${id}`, "PUT", data);
+  },
+  deleteHealthMetric(id) {
+    return request(`/health/metrics/${id}`, "DELETE");
+  },
+  getHealthProfiles(entityId) {
+    const q = entityId ? `?entityId=${entityId}` : "";
+    return request(`/health/profiles${q}`);
+  },
+  saveHealthProfile(entityId, data) {
+    return request(`/health/profiles/${entityId}`, "PUT", data);
+  },
+  getMedications(entityId) {
+    const q = entityId ? `?entityId=${entityId}` : "";
+    return request(`/health/medications${q}`);
+  },
+  createMedication(data) {
+    return request("/health/medications", "POST", data);
+  },
+  updateMedication(id, data) {
+    return request(`/health/medications/${id}`, "PUT", data);
+  },
+  deleteMedication(id) {
+    return request(`/health/medications/${id}`, "DELETE");
+  },
+
+  // Rewards
+  getRewardRules() {
+    return request("/rewards/rules");
+  },
+  createRewardRule(data) {
+    return request("/rewards/rules", "POST", data);
+  },
+  updateRewardRule(id, data) {
+    return request(`/rewards/rules/${id}`, "PUT", data);
+  },
+  deleteRewardRule(id) {
+    return request(`/rewards/rules/${id}`, "DELETE");
+  },
+  getRewardRecords(entityId, status) {
+    let q = "";
+    if (entityId) q += `entityId=${entityId}`;
+    if (status !== undefined && status !== "") q += (q ? "&" : "") + `status=${status}`;
+    return request(`/rewards/records${q ? '?' + q : ''}`);
+  },
+  createRewardRecord(data) {
+    return request("/rewards/records", "POST", data);
+  },
+  approveRewardRecord(id, approved) {
+    return request(`/rewards/records/${id}/approve`, "POST", { approved });
+  },
+  deleteRewardRecord(id) {
+    return request(`/rewards/records/${id}`, "DELETE");
+  },
+  getRewardBalance(entityId) {
+    const q = entityId ? `?entityId=${entityId}` : "";
+    return request(`/rewards/balance${q}`);
+  },
+
+  // Biographies
+  getBiographies(entityId) {
+    const q = entityId ? `?entityId=${entityId}` : "";
+    return request(`/biographies${q}`);
+  },
+  createBiography(data) {
+    return request("/biographies", "POST", data);
+  },
+  updateBiography(id, data) {
+    return request(`/biographies/${id}`, "PUT", data);
+  },
+  deleteBiography(id) {
+    return request(`/biographies/${id}`, "DELETE");
+  },
+
+  // Secrets Vault
+  getSecrets(category) {
+    const q = category ? `?category=${category}` : "";
+    return request(`/secrets${q}`);
+  },
+  createSecret(data) {
+    return request("/secrets", "POST", data);
+  },
+  updateSecret(id, data) {
+    return request(`/secrets/${id}`, "PUT", data);
+  },
+  deleteSecret(id) {
+    return request(`/secrets/${id}`, "DELETE");
+  },
+  decryptSecret(id) {
+    return request(`/secrets/${id}/decrypt`);
+  },
+
+  // Family Files
+  getFiles(params = {}) {
+    const q = Object.entries(params)
+      .filter(([, v]) => v !== undefined && v !== '')
+      .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+      .join('&');
+    return request(`/files${q ? '?' + q : ''}`);
+  },
+  createFile(data) {
+    return request("/files", "POST", data);
+  },
+  updateFile(id, data) {
+    return request(`/files/${id}`, "PUT", data);
+  },
+  deleteFile(id) {
+    return request(`/files/${id}`, "DELETE");
+  },
+
+  // Family Messages
+  getMessages(type, page = 1, size = 20) {
+    let q = `?page=${page}&size=${size}`;
+    if (type && type !== "all") q += `&type=${type}`;
+    return request(`/messages${q}`);
+  },
+  createMessage(data) {
+    return request("/messages", "POST", data);
+  },
+  deleteMessage(id) {
+    return request(`/messages/${id}`, "DELETE");
+  },
 };

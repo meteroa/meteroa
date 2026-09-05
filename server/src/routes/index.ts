@@ -19,6 +19,17 @@ import eventRoutes from './event.routes';
 import dataRoutes from './data.routes';
 import assetChangeRoutes from './asset-change.routes';
 import purchasePlanRoutes from './purchase-plan.routes';
+import noteRoutes from './note.routes';
+import moduleRoutes from './module.routes';
+import aiRoutes from './ai.routes';
+import datesRoutes from './dates.routes';
+import healthRoutes from './health.routes';
+import rewardsRoutes from './rewards.routes';
+import biographyRoutes from './biography.routes';
+import secretsRoutes from './secrets.routes';
+import filesRoutes from './files.routes';
+import messagesRoutes from './messages.routes';
+import adminRoutes from './admin.routes';
 
 const router = Router();
 
@@ -42,5 +53,16 @@ router.use('/notifications', notificationRoutes);
 router.use('/events', eventRoutes);              // /events/timeline
 router.use('/data', dataRoutes);                // /data/export, /data/export/csv
 router.use('/purchase-plans', purchasePlanRoutes);
+router.use('/family/notes', noteRoutes);
+router.use('/modules', moduleRoutes);
+router.use('/ai', aiRoutes);
+router.use('/dates', datesRoutes);
+router.use('/health', healthRoutes);
+router.use('/rewards', rewardsRoutes);
+router.use('/biographies', biographyRoutes);
+router.use('/secrets', secretsRoutes);
+router.use('/files', filesRoutes);
+router.use('/messages', messagesRoutes);
+router.use('/admin', adminRoutes);
 
 export default router;

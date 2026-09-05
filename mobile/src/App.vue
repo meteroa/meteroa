@@ -207,7 +207,7 @@ tm-modal .tm-modal-body textarea {
 uni-input,
 uni-input.form-input,
 .tmInputWrap,
-uni-input .uni-input-wrapper,
+uni-input:not(.custom-input) .uni-input-wrapper,
 .form-input .uni-input-wrapper {
   min-height: 100rpx !important;
   height: 100rpx !important;
@@ -220,7 +220,7 @@ uni-input .uni-input-wrapper,
 }
 
 /* Apply border only to the innermost input */
-uni-input .uni-input-input,
+uni-input:not(.custom-input) .uni-input-input,
 .form-input .uni-input-input,
 .form-group input .uni-input-input {
   height: 100% !important;

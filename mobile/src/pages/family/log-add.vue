@@ -1,6 +1,6 @@
 <template>
   <view class="page-wrap">
-    <FHHeader fallback-url="/pages/family/index" />
+    <FHHeader :title="editId ? '编辑事件' : '添加事件'" fallback-url="/pages/events/index" :show-back="true" />
 
     <scroll-view scroll-y class="content-scroll">
       <view class="form-container">
@@ -13,7 +13,7 @@
         <!-- Content input -->
         <view class="form-item">
           <text class="form-label">描述说明</text>
-          <FHMentionTextarea v-model="form.content" placeholder="补充详细描述..." />
+          <FHMentionTextarea v-model="form.content" placeholder="输入@符号可以插入实体" :show-border="false" />
         </view>
 
         <!-- Date picker -->
@@ -22,28 +22,26 @@
           <FHWheelDatePicker v-model="form.logDate" placeholder="请选择事件日期" />
         </view>
 
-        <!-- Type picker -->
+        <!-- Image upload -->
         <view class="form-item">
-          <text class="form-label">事件类型</text>
-          <picker @change="onTypeChange" :value="typeIndex" :range="typeOptions" range-key="label">
-            <view class="picker-box">
-              <text>{{ typeOptions[typeIndex]?.label }}</text>
-              <tm-icon name="arrow-down-s-line" size="16" color="#9ca3af"></tm-icon>
+          <text class="form-label">🖼️ 图片（可选）</text>
+          <view class="image-uploader">
+            <view v-for="(img, idx) in images" :key="idx" class="uploaded-img-box">
+              <image :src="fullUrl(img)" class="uploaded-img" mode="aspectFill"></image>
+              <view class="del-img-btn" @click.stop="deleteImage(idx)">×</view>
             </view>
-          </picker>
-          <!-- Type Description Card -->
-          <view class="type-explanation">
-            💡 {{ typeExplanations[form.logType] }}
+            <view v-if="images.length < 5" class="upload-btn" @click="chooseImage">+</view>
           </view>
         </view>
 
-        <!-- Multi-Select Entities Picker -->
-        <view class="form-item" style="margin-top: 32rpx;">
-          <text class="form-label">🏷️ 关联实体（可多选）</text>
+        <!-- Multi-Select Entities Picker (可选) -->
+        <view class="form-item">
+          <text class="form-label">🏷️ 关联实体（可选，可多选）</text>
           <FHEntitySelector v-model="selectedEntityIds" />
+          <text class="form-tip">不选择关联实体也可以保存事件</text>
         </view>
 
-        <view class="submit-btn" @click="submitForm">保存事件</view>
+        <view class="submit-btn" @click="submitForm">{{ editId ? '保存修改' : '保存事件' }}</view>
       </view>
     </scroll-view>
     <FHTabbar :current="-1" />
@@ -51,52 +49,54 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, onMounted } from 'vue';
+import { onLoad } from '@dcloudio/uni-app';
 import { api } from '../../utils/api';
 import FHHeader from "../../components/FHHeader.vue";
 import FHTabbar from "../../components/FHTabbar.vue";
 import FHWheelDatePicker from "../../components/FHWheelDatePicker.vue";
 import FHMentionTextarea from "../../components/FHMentionTextarea.vue";
 import FHEntitySelector from "../../components/FHEntitySelector.vue";
+import config from '../../config/index';
 
 const form = ref({
   title: '',
   content: '',
   logDate: new Date().toISOString().substring(0, 10),
-  logType: 'general'
 });
 
-const typeOptions = [
-  { value: 'general', label: '日常' },
-  { value: 'milestone', label: '里程碑' },
-  { value: 'event', label: '事件' },
-  { value: 'memory', label: '回忆' },
-];
-const typeIndex = ref(0);
-
-const typeExplanations: Record<string, string> = {
-  general: '日常：记录日常生活中的小细节、随笔或备忘。',
-  milestone: '里程碑：重大生活转折点，如毕业、结婚、新生儿出生、买车买房等。',
-  event: '事件：家庭集体活动、出游旅行、纪念日等重要经历。',
-  memory: '回忆：感人或怀旧的生活片段，如翻看老照片、老故事记录等。'
-};
-
+const editId = ref<number | null>(null);
 const selectedEntityIds = ref<number[]>([]);
-const loadingEntities = ref(false);
+const images = ref<string[]>([]);
 
-const typeIcons: Record<string, string> = { person: '👤', vehicle: '🚗', house: '🏠', pet: '🐾', account: '💰', device: '📱', other: '📋' };
-const typeLabels: Record<string, string> = { person: '家庭成员', vehicle: '车辆', house: '房产', pet: '宠物', account: '账户', device: '设备', other: '其他' };
-
-// Grouped entities logic can be removed if using FHEntitySelector, 
-// keeping selectedEntityIds for v-model.
-
-function onDateChange(e: any) {
-  form.value.logDate = e.detail.value;
+function fullUrl(p: string) {
+  if (!p) return '';
+  if (p.startsWith('http') || p.startsWith('data:')) return p;
+  return `${config.baseUrl.replace(/\/api$/, '')}${p.startsWith('/') ? '' : '/'}${p}`;
 }
 
-function onTypeChange(e: any) {
-  typeIndex.value = e.detail.value;
-  form.value.logType = typeOptions[typeIndex.value].value;
+function chooseImage() {
+  uni.chooseImage({
+    count: 5 - images.value.length,
+    success: async (res) => {
+      uni.showLoading({ title: '上传中...' });
+      let ok = 0;
+      for (const path of res.tempFilePaths) {
+        try {
+          const uploadRes: any = await api.upload(path);
+          const url = uploadRes?.data?.url || uploadRes?.url || uploadRes?.path;
+          if (url) { images.value.push(url); ok++; }
+        } catch (e) {}
+      }
+      uni.hideLoading();
+      if (ok > 0) uni.showToast({ title: '上传成功', icon: 'success' });
+      else uni.showToast({ title: '上传失败', icon: 'none' });
+    }
+  });
+}
+
+function deleteImage(idx: number) {
+  images.value.splice(idx, 1);
 }
 
 function goBack() {
@@ -104,7 +104,7 @@ function goBack() {
   if (pages.length > 1) {
     uni.navigateBack();
   } else {
-    uni.reLaunch({ url: "/pages/family/index" });
+    uni.reLaunch({ url: "/pages/events/index" });
   }
 }
 
@@ -120,18 +120,21 @@ async function submitForm() {
 
   uni.showLoading({ title: '保存中...' });
   try {
-    const res = await api.createFamilyLog({
+    const payload: any = {
       title: form.value.title.trim(),
       content: form.value.content.trim(),
       logDate: form.value.logDate,
-      logType: form.value.logType,
+      pics: images.value.join(','),
       relatedIds: selectedEntityIds.value,
-    });
+    };
+    const res = editId.value
+      ? await api.updateFamilyLog(editId.value, payload)
+      : await api.createFamilyLog(payload);
     if (res.code === 200) {
-      uni.showToast({ title: '保存成功', icon: 'success' });
+      uni.showToast({ title: editId.value ? '保存成功' : '保存成功', icon: 'success' });
       setTimeout(() => {
         goBack();
-      }, 1000);
+      }, 800);
     } else {
       uni.showToast({ title: res.msg || '保存失败', icon: 'none' });
     }
@@ -142,8 +145,27 @@ async function submitForm() {
   }
 }
 
-onMounted(() => {
-  // Pre-fill form if needed
+async function loadEdit(id: number) {
+  try {
+    const res = await api.getFamilyLogDetail(id);
+    if (res.code === 200 && res.data) {
+      const d = res.data;
+      form.value = {
+        title: d.title || '',
+        content: d.content || '',
+        logDate: d.logDate || new Date().toISOString().substring(0, 10),
+      };
+      selectedEntityIds.value = (d.relatedEntities || []).map((e: any) => e.id);
+      images.value = d.pics ? String(d.pics).split(',').filter(Boolean) : [];
+    }
+  } catch {}
+}
+
+onLoad((options: any) => {
+  if (options?.id) {
+    editId.value = Number(options.id);
+    loadEdit(editId.value);
+  }
 });
 </script>
 
@@ -153,18 +175,13 @@ onMounted(() => {
 .form-container { padding: 32rpx; }
 .form-item { margin-bottom: 32rpx; display: flex; flex-direction: column; }
 .form-label { font-size: 24rpx; color: #9ca3af; display: block; margin-bottom: 12rpx; font-weight: 600; }
-.form-textarea { width: 100%; min-height: 240rpx; border: 2rpx solid #e5e7eb; border-radius: 20rpx; padding: 20rpx; font-size: 28rpx; color: #374151; background: #fff; box-sizing: border-box; }
-.picker-box { height: 100rpx; border: 2rpx solid #e5e7eb; border-radius: 20rpx; padding: 0 24rpx; display: flex; align-items: center; justify-content: space-between; font-size: 28rpx; color: #374151; background: #fff; box-sizing: border-box; }
+.form-tip { margin-top: 10rpx; font-size: 22rpx; color: #9ca3af; }
 
-.type-explanation { margin-top: 14rpx; font-size: 22rpx; color: #8f9499; background: #fff; border: 1rpx solid #e5e5e5; padding: 14rpx 20rpx; border-radius: 16rpx; line-height: 1.4; }
-
-.loading-entities { font-size: 24rpx; color: #8f9499; text-align: center; padding: 20rpx 0; }
-.entities-selector { display: flex; flex-direction: column; gap: 20rpx; }
-.entity-group { display: flex; flex-direction: column; gap: 10rpx; }
-.group-title { font-size: 22rpx; color: #8f9499; font-weight: 700; }
-.entity-chips { display: flex; flex-wrap: wrap; gap: 12rpx; }
-.entity-chip { padding: 12rpx 28rpx; border: 2rpx solid #e5e7eb; border-radius: 24rpx; background: #fff; font-size: 24rpx; color: #4b5563; font-weight: 500; cursor: pointer; transition: all 0.2s; }
-.entity-chip.active { background: #1fbe6b; border-color: #1fbe6b; color: #fff; font-weight: 600; box-shadow: 0 4rpx 12rpx rgba(31, 190, 107, 0.2); }
+.image-uploader { display: flex; flex-wrap: wrap; gap: 16rpx; margin-top: 10rpx; }
+.uploaded-img-box { position: relative; width: 160rpx; height: 160rpx; border-radius: 16rpx; border: 1rpx solid #e5e5e5; overflow: hidden; }
+.uploaded-img { width: 100%; height: 100%; }
+.del-img-btn { position: absolute; top: 4rpx; right: 4rpx; width: 40rpx; height: 40rpx; background: rgba(0,0,0,0.5); color: #fff; border-radius: 20rpx; display: flex; align-items: center; justify-content: center; font-size: 26rpx; z-index: 10; }
+.upload-btn { width: 160rpx; height: 160rpx; border-radius: 16rpx; background: #f6f7f8; display: flex; align-items: center; justify-content: center; font-size: 56rpx; color: #8f9499; border: 1rpx dashed #d1d5db; }
 
 .submit-btn { width: 100%; height: 96rpx; background: #1fbe6b; color: #fff; border-radius: 24rpx; display: flex; align-items: center; justify-content: center; font-size: 30rpx; font-weight: 700; margin-top: 48rpx; box-shadow: 0 4rpx 16rpx rgba(31, 190, 107, 0.3); }
 .submit-btn:active { background-color: #16a34a; }

@@ -46,24 +46,26 @@ router.post(
       vin,
       insuranceExpiry,
       inspectionExpiry,
-      parentId, // 可选：关联到哪个人实体下
-      icon = 'car', // 读取自定义图片，默认使用 'car'
+      parentId,
+      icon,
       meta,
+      value,
+      cost,
+      pics,
     } = req.body;
     const user = req.user!;
     const familyId = await requireFamilyId(user.currentFamilyId);
 
-    // 车辆名称自动生成
     const vehicleName = plate || `${brand} ${series}`.trim() || '新车辆';
+    const finalIcon = pics ? pics.split(',')[0] : (icon || 'car');
 
-    // 在事务中同时创建 Entity 和 VehicleDetail
     const result = await prisma.$transaction(async (tx) => {
       const entity = await tx.entity.create({
         data: {
           familyId,
           type: 'vehicle',
           name: vehicleName,
-          icon: icon, // 保存自定义图片或默认图标
+          icon: finalIcon,
           parentId: parentId ?? null,
           ownerId: user.id,
           meta: meta ? (typeof meta === 'string' ? meta : JSON.stringify(meta)) : null,
@@ -87,6 +89,21 @@ router.post(
           insuranceExpiry: insuranceExpiry ?? null,
           inspectionExpiry: inspectionExpiry ?? null,
         },
+      });
+
+      await tx.familyAsset.create({
+        data: {
+          familyId,
+          userId: user.id,
+          name: vehicleName,
+          assetType: 'physical',
+          value: value !== undefined ? String(value) : (purchaseAmount ? String(purchaseAmount) : '0'),
+          cost: cost !== undefined ? (cost ? String(cost) : null) : (purchaseAmount ? String(purchaseAmount) : null),
+          purchaseDate: purchaseDate || null,
+          ownerId: user.id,
+          pics: pics || null,
+          description: `添加车辆自动生成 (entityId: ${entity.id})`,
+        }
       });
 
       return { entityId: entity.id, detailId: detail.id };
@@ -115,24 +132,35 @@ router.get(
       orderBy: { id: 'desc' },
     });
 
+    const assets = await prisma.familyAsset.findMany({
+      where: { familyId, assetType: 'physical', description: { contains: '(entityId:' } }
+    });
+
     res.json(
       success(
-        entities.map((e) => ({
-          id: e.id, // entityId 作为车辆 ID
-          name: e.name,
-          ownerId: e.ownerId,
-          ownerName: e.owner?.nickname ?? null,
-          parentId: e.parentId,
-          icon: e.icon,
-          brand: e.vehicleDetail?.brand ?? '',
-          series: e.vehicleDetail?.series ?? '',
-          modelYear: e.vehicleDetail?.modelYear ?? '',
-          model: e.vehicleDetail?.model ?? '',
-          plate: e.vehicleDetail?.plate ?? '',
-          currentMileage: e.vehicleDetail?.currentMileage ?? 0,
-          fuelType: e.vehicleDetail?.fuelType ?? '92#',
-          defaultPrice: e.vehicleDetail?.defaultPrice ?? '0',
-        }))
+        entities.map((e) => {
+          const asset = assets.find(a => a.description?.includes(`(entityId: ${e.id})`));
+          return {
+            id: e.id,
+            name: e.name,
+            ownerId: e.ownerId,
+            ownerName: e.owner?.nickname ?? null,
+            parentId: e.parentId,
+            icon: e.icon,
+            brand: e.vehicleDetail?.brand ?? '',
+            series: e.vehicleDetail?.series ?? '',
+            modelYear: e.vehicleDetail?.modelYear ?? '',
+            model: e.vehicleDetail?.model ?? '',
+            plate: e.vehicleDetail?.plate ?? '',
+            currentMileage: e.vehicleDetail?.currentMileage ?? 0,
+            fuelType: e.vehicleDetail?.fuelType ?? '92#',
+            defaultPrice: e.vehicleDetail?.defaultPrice ?? '0',
+            assetId: asset?.id ?? null,
+            value: asset?.value ?? '0',
+            cost: asset?.cost ?? null,
+            pics: asset?.pics ?? null,
+          };
+        })
       )
     );
   })
@@ -149,6 +177,10 @@ router.get(
     const user = req.user!;
     const familyId = await requireFamilyId(user.currentFamilyId);
     const { entity, detail } = await requireVehicleEntity(entityId, familyId);
+
+    const asset = await prisma.familyAsset.findFirst({
+      where: { familyId, assetType: 'physical', description: { contains: `(entityId: ${entityId})` } }
+    });
 
     res.json(
       success({
@@ -170,6 +202,10 @@ router.get(
         vin: detail.vin,
         insuranceExpiry: detail.insuranceExpiry,
         inspectionExpiry: detail.inspectionExpiry,
+        assetId: asset?.id ?? null,
+        value: asset?.value ?? '0',
+        cost: asset?.cost ?? null,
+        pics: asset?.pics ?? null,
       })
     );
   })
@@ -199,6 +235,10 @@ router.put(
       inspectionExpiry,
       parentId,
       icon,
+      value,
+      cost,
+      pics,
+      ownerId,
     } = req.body;
     const user = req.user!;
     const familyId = await requireFamilyId(user.currentFamilyId);
@@ -227,7 +267,12 @@ router.put(
     };
     if (parentId !== undefined) entityUpdate.parentId = parentId;
     if (icon !== undefined) entityUpdate.icon = icon;
+    if (pics !== undefined && pics !== null && pics.length > 0) {
+      entityUpdate.icon = pics.split(',')[0];
+    }
     if (meta !== undefined) entityUpdate.meta = meta ? (typeof meta === 'string' ? meta : JSON.stringify(meta)) : null;
+    if (ownerId !== undefined) entityUpdate.ownerId = ownerId;
+
     // 同步更新实体名称
     const newPlate = plate ?? detail.plate;
     const newBrand = brand ?? detail.brand;
@@ -247,6 +292,48 @@ router.put(
         where: { id: entityId },
         data: entityUpdate,
       });
+
+      // 同步更新实物资产
+      const assetDescPattern = `(entityId: ${entityId})`;
+      const matchedAsset = await tx.familyAsset.findFirst({
+        where: {
+          familyId,
+          assetType: 'physical',
+          description: { contains: assetDescPattern }
+        }
+      });
+
+      const finalName = entityUpdate.name ? String(entityUpdate.name) : (plate || `${brand} ${series}`.trim() || detail.plate || '车辆');
+
+      if (matchedAsset) {
+        await tx.familyAsset.update({
+          where: { id: matchedAsset.id },
+          data: {
+            name: finalName,
+            value: value !== undefined ? String(value) : (purchaseAmount !== undefined ? (purchaseAmount ? String(purchaseAmount) : '0') : undefined),
+            cost: cost !== undefined ? (cost ? String(cost) : null) : (purchaseAmount !== undefined ? (purchaseAmount ? String(purchaseAmount) : null) : undefined),
+            pics: pics !== undefined ? pics : undefined,
+            purchaseDate: purchaseDate !== undefined ? (purchaseDate || null) : undefined,
+            ownerId: ownerId !== undefined ? ownerId : undefined,
+            updatedAt: new Date().toISOString(),
+          }
+        });
+      } else {
+        await tx.familyAsset.create({
+          data: {
+            familyId,
+            userId: user.id,
+            name: finalName,
+            assetType: 'physical',
+            value: value !== undefined ? String(value) : (purchaseAmount ? String(purchaseAmount) : '0'),
+            cost: cost !== undefined ? (cost ? String(cost) : null) : (purchaseAmount ? String(purchaseAmount) : null),
+            pics: pics || null,
+            purchaseDate: purchaseDate || null,
+            ownerId: ownerId || user.id,
+            description: `添加车辆自动生成 (entityId: ${entityId})`,
+          }
+        });
+      }
     });
 
     res.json(success({ id: entityId }));

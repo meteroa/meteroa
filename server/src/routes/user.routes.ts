@@ -23,6 +23,7 @@ router.get(
         gender: (user as any).gender || null,
         birthday: (user as any).birthday || null,
         currentFamilyId: user.currentFamilyId,
+        personEntityId: user.personEntityId ?? null,
       })
     );
   })
@@ -33,7 +34,7 @@ router.put(
   authMiddleware,
   asyncHandler(async (req: AuthRequest, res) => {
     const user = req.user!;
-    const { nickname, phone, avatar, gender, birthday, password, newPassword } = req.body;
+    const { nickname, phone, avatar, gender, birthday, password, newPassword, personEntityId } = req.body;
 
     const updateData: Record<string, any> = {};
     if (nickname !== undefined) updateData.nickname = nickname;
@@ -65,6 +66,18 @@ router.put(
       updateData.passwordHash = hashPassword(newPassword);
     }
 
+    // 认领"我的档案"（person 实体）：校验属于本家庭且未被他人认领
+    if (personEntityId !== undefined) {
+      const eid = personEntityId ? Number(personEntityId) : null;
+      if (eid && user.currentFamilyId) {
+        const ent = await prisma.entity.findFirst({ where: { id: eid, familyId: user.currentFamilyId, type: 'person', status: 1 } });
+        if (!ent) throw new AppError(404, 'Person entity not found');
+        const claimed = await prisma.user.findFirst({ where: { personEntityId: eid, id: { not: user.id } } });
+        if (claimed) throw new AppError(400, '该成员已被他人认领');
+      }
+      updateData.personEntityId = eid;
+    }
+
     const updatedUser = await prisma.user.update({
       where: { id: user.id },
       data: updateData as any,
@@ -79,6 +92,7 @@ router.put(
         gender: (updatedUser as any).gender || null,
         birthday: (updatedUser as any).birthday || null,
         currentFamilyId: updatedUser.currentFamilyId,
+        personEntityId: (updatedUser as any).personEntityId ?? null,
       })
     );
   })

@@ -28,6 +28,7 @@
     "@dcloudio/uni-stacktracey": "3.0.0-4020420240722001",
     "@dcloudio/vite-plugin-uni": "3.0.0-4020420240722001",
     "@types/node": "^20.11.0",
+    "playwright-core": "^1.62.1",
     "sass-embedded": "^1.99.0",
     "typescript": "^5.4.5",
     "vite": "^5.2.8",

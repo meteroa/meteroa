@@ -36,7 +36,11 @@
               <text class="member-name">{{ m.nickname }}</text>
               <text class="member-phone">{{ m.phone }}</text>
             </view>
-            <text class="member-role" :class="{ owner: m.role === 1 }">{{ m.role === 1 ? '创建者' : '成员' }}</text>
+            <text class="member-role" :class="{ owner: m.userId === currentFamily.ownerId }">{{ memberRoleLabel(m) }}</text>
+            <!-- Owner: 切换成员角色（管理员/成员），不可对自己操作 -->
+            <view v-if="isOwner && m.userId !== currentFamily.ownerId && m.userId !== userId" class="member-role-btn" @click="handleToggleRole(m)">
+              <text>{{ m.role === 1 ? '降为成员' : '设为管理员' }}</text>
+            </view>
             <!-- Delete member button (restricted to owner removing others) -->
             <view class="member-delete-btn" v-if="isOwner && m.userId !== userId" @click="handleRemoveMember(m)">
               <tm-icon name="delete-bin-line" size="16" color="#ea5b5b"></tm-icon>
@@ -47,7 +51,7 @@
         <!-- Family Leave or Delete -->
         <view class="action-row-wrap" style="margin-top: 32rpx;">
           <button v-if="isOwner" class="btn-danger" @click="handleDeleteFamily(currentFamily)">解散当前家庭</button>
-          <button v-else class="btn-danger-outline" @click="handleLeaveFamily(currentFamily)">退出该家庭</button>
+          <button v-else class="btn-danger-outline" @click="handleLeaveFamily(currentFamily)">退出家庭</button>
         </view>
       </view>
 
@@ -74,9 +78,10 @@
       <view class="section-card">
         <text class="section-title" style="margin-bottom: 24rpx;">新建或加入家庭</text>
         <view style="display: flex; gap: 16rpx;">
-          <button class="btn-action-primary" @click="showCreateModal = true">创建新家庭</button>
-          <button class="btn-action-outline" @click="showJoinModal = true">加入其他家庭</button>
+          <button class="btn-action-primary" :disabled="hasFamily" @click="showCreateModal = true">创建新家庭</button>
+          <button class="btn-action-outline" :disabled="hasFamily" @click="showJoinModal = true">加入家庭</button>
         </view>
+        <text v-if="hasFamily" class="join-hint">已在一个家庭中，请先退出当前家庭后才能加入新家庭</text>
       </view>
 
       <view style="height: 140rpx;"></view>
@@ -149,6 +154,8 @@ const editNameInput = ref("");
 const isOwner = computed(() => {
   return currentFamily.value && currentFamily.value.ownerId === userId.value;
 });
+
+const hasFamily = computed(() => familyList.value.length > 0 || !!(currentFamily.value && currentFamily.value.id));
 
 function goBack() {
   const pages = getCurrentPages();
@@ -290,6 +297,26 @@ async function handleRefreshInvite() {
   }
 }
 
+function memberRoleLabel(m: any) {
+  if (m.userId === currentFamily.value.ownerId) return "创建者";
+  return m.role === 1 ? "管理员" : "成员";
+}
+
+async function handleToggleRole(m: any) {
+  const newRole = m.role === 1 ? 0 : 1;
+  try {
+    const r = await api.updateFamilyMemberRole(currentFamily.value.id, m.userId, newRole);
+    if (r.code === 200) {
+      uni.showToast({ title: newRole === 1 ? "已设为管理员" : "已降为成员", icon: "success" });
+      await loadData();
+    } else {
+      uni.showToast({ title: r.msg || "操作失败", icon: "none" });
+    }
+  } catch {
+    uni.showToast({ title: "网络异常", icon: "none" });
+  }
+}
+
 function handleRemoveMember(m: any) {
   uni.showModal({
     title: "确认移出",
@@ -413,6 +440,8 @@ onMounted(() => {
 .member-role { font-size: 20rpx; color: #5f6368; padding: 2rpx 10rpx; border-radius: 6rpx; background: #f0f0f0; font-weight: 500; }
 .member-role.owner { background: #eefcf3; color: #1fbe6b; }
 
+.member-role-btn { padding: 8rpx 18rpx; background: #eef2ff; border-radius: 20rpx; font-size: 22rpx; color: #4c6ef5; font-weight: 600; cursor: pointer; margin-right: 8rpx; }
+.member-role-btn:active { background: #dbe4ff; }
 .member-delete-btn { width: 56rpx; height: 56rpx; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #fff5f5; cursor: pointer; }
 .member-delete-btn:active { background: #fee2e2; }
 
@@ -441,6 +470,9 @@ onMounted(() => {
 
 .btn-action-outline { flex: 1; height: 88rpx; background: none; border: 2rpx solid #1fbe6b; color: #1fbe6b; border-radius: 16rpx; font-size: 26rpx; font-weight: 600; display: flex; align-items: center; justify-content: center; }
 .btn-action-outline:active { background: #eefcf3; }
+
+.btn-action-primary:disabled, .btn-action-outline:disabled { opacity: 0.5; }
+.join-hint { display: block; margin-top: 16rpx; font-size: 22rpx; color: #9ca3af; }
 
 .empty-text { font-size: 26rpx; color: #8f9499; text-align: center; display: block; line-height: 1.6; }
 </style>

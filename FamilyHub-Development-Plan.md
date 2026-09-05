@@ -205,6 +205,19 @@ classDiagram
 - ✅ **数据一致性**：所有同步操作在事务内完成，保证原子性
 - ✅ 加油记录同步使用子分类（交通→油费）
 
+### 3.3.2 第 3.6 阶段：家庭服务扩展 — 宫格改造 + AI 助手 + 7 大功能模块（当前 ✅）
+
+- ✅ **首页宫格改造**：首页快捷入口改为可自定义宫格（支付宝「更多服务」式），默认前 4 个核心模块 + 「更多」格；`ModuleOrder` 模型按家庭维度持久化排序，全家共享
+- ✅ **全部服务页**：`pages/modules` 展示全量模块，**长按拖拽排序**，前 4 个自动同步回首页
+- ✅ **AI 智能助手**：OpenAI 兼容接口代理（`AI_BASE_URL`/`AI_API_KEY`/`AI_MODEL` 存服务端 `.env`），`POST /api/ai/chat` 意图执行（记账/建任务/记录事件/记录日期/查询），移动端对话页 + 底部 `+` 菜单入口 + 系统设置状态卡
+- ✅ **日期管理**：`ImportantDate`/`DateReminder`，生日/节日/纪念日到期前自动创建待办
+- ✅ **家庭健康追踪**：`HealthMetric`/`HealthProfile`/`MedicationReminder`，体重/血压/血糖/心率 + 过敏史 + 用药提醒
+- ✅ **人生传记与家谱**：家谱复用 `entity_relations` 关系图按代际渲染；`Biography` 按成员共建生平章节
+- ✅ **密码保险箱**：`Secret` + AES-256-GCM 加密（`VAULT_KEY`），仅创建者可解密查看
+- ✅ **文件证件库**：`FamilyFile` 分类/标签/到期提醒，复用上传接口
+- ✅ **家庭留言板**：`FamilyMessage` 留言/公告/心情/照片墙
+- ✅ **积分奖励系统**：`RewardRule`/`RewardRecord`，孩子挣分 + 家长审核 + 余额聚合
+
 ### 3.4 车辆管理详细功能
 
 #### 车辆档案
@@ -368,13 +381,13 @@ classDiagram
 ```text
 familyhub/
 ├── package.json              # Monorepo 根脚本 (dev/build/prisma)
-├── backend-node/
+├── server/
 │   ├── src/
 │   │   ├── index.ts          # 入口点
 │   │   ├── app.ts            # Express 应用配置
 │   │   ├── config/           # 环境配置
 │   │   ├── middleware/       # 认证 & 错误处理
-│   │   ├── routes/           # API 路由模块 (20 routes)
+│   │   ├── routes/           # API 路由模块 (26 routes)
 │   │   ├── services/         # 业务逻辑
 │   │   └── utils/            # 密码、JWT、响应工具
 │   ├── prisma/

@@ -1,0 +1,570 @@
+import { request } from './client'
+import type { ApiResponse } from './types'
+
+export interface AdminInfo {
+  id: number
+  username: string
+  nickname: string | null
+}
+
+export interface AdminUserRow {
+  id: number
+  phone: string
+  nickname: string
+  avatar: string | null
+  gender: string | null
+  birthday: string | null
+  status: number
+  currentFamilyId: number | null
+  createdAt: string
+  familyCount: number
+}
+
+export function login(username: string, password: string) {
+  return request<{ token: string; admin: AdminInfo }>('/admin/login', 'POST', { username, password })
+}
+
+export function getMe() {
+  return request<AdminInfo>('/admin/me')
+}
+
+export function getUsers(params: { page?: number; size?: number; keyword?: string; status?: number }) {
+  const q = new URLSearchParams()
+  if (params.page) q.set('page', String(params.page))
+  if (params.size) q.set('size', String(params.size))
+  if (params.keyword) q.set('keyword', params.keyword)
+  if (params.status !== undefined) q.set('status', String(params.status))
+  const qs = q.toString()
+  return request<{ total: number; page: number; size: number; items: AdminUserRow[] }>(
+    `/admin/users${qs ? '?' + qs : ''}`
+  )
+}
+
+export function updateUser(id: number, data: { phone?: string; nickname?: string; gender?: string; birthday?: string; status?: number; password?: string }) {
+  return request<{ id: number }>(`/admin/users/${id}`, 'PUT', data)
+}
+
+export function deleteUser(id: number) {
+  return request<{ success: boolean }>(`/admin/users/${id}`, 'DELETE')
+}
+
+export interface AdminAccountingRow {
+  id: number
+  familyId: number
+  familyName: string
+  userId: number
+  creatorName: string
+  type: number
+  categoryId: number
+  categoryName: string
+  amount: string
+  remark: string | null
+  recordDate: string
+  createdAt: string
+}
+
+export interface AdminEntityRow {
+  id: number
+  familyId: number
+  familyName: string
+  type: string
+  name: string
+  icon: string
+  status: number
+  createdAt: string
+}
+
+function toQs(params: Record<string, unknown>): string {
+  const q = new URLSearchParams()
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== undefined && v !== '' && v !== null) q.set(k, String(v))
+  })
+  const s = q.toString()
+  return s ? '?' + s : ''
+}
+
+export function getAccountingRecords(params: {
+  page?: number
+  size?: number
+  keyword?: string
+  type?: number
+  familyId?: number
+  startDate?: string
+  endDate?: string
+  sortField?: string
+  sortOrder?: string
+}) {
+  return request<{ total: number; page: number; size: number; items: AdminAccountingRow[] }>(
+    `/admin/accounting/records${toQs(params as Record<string, unknown>)}`
+  )
+}
+
+export function deleteAccountingRecord(id: number) {
+  return request<{ success: boolean }>(`/admin/accounting/records/${id}`, 'DELETE')
+}
+
+export function getEntities(params: { page?: number; size?: number; keyword?: string; type?: string; familyId?: number }) {
+  return request<{ total: number; page: number; size: number; items: AdminEntityRow[] }>(
+    `/admin/entities${toQs(params as Record<string, unknown>)}`
+  )
+}
+
+export function deleteEntity(id: number) {
+  return request<{ success: boolean }>(`/admin/entities/${id}`, 'DELETE')
+}
+
+export interface AdminTodoRow {
+  id: number
+  familyId: number
+  familyName: string
+  creatorName: string
+  assigneeName: string
+  title: string
+  status: number
+  priority: number
+  dueDate: string | null
+  createdAt: string
+}
+
+export interface AdminFamilyRow {
+  id: number
+  name: string
+  ownerId: number
+  inviteCode: string
+  memberCount: number
+  createdAt: string
+}
+
+export function getTodos(params: { page?: number; size?: number; keyword?: string; status?: number; familyId?: number; sortField?: string; sortOrder?: string }) {
+  return request<{ total: number; page: number; size: number; items: AdminTodoRow[] }>(
+    `/admin/todos${toQs(params as Record<string, unknown>)}`
+  )
+}
+
+export function deleteTodo(id: number) {
+  return request<{ success: boolean }>(`/admin/todos/${id}`, 'DELETE')
+}
+
+export function getFamilies(params: { page?: number; size?: number; keyword?: string }) {
+  return request<{ total: number; page: number; size: number; items: AdminFamilyRow[] }>(
+    `/admin/families${toQs(params as Record<string, unknown>)}`
+  )
+}
+
+export interface AdminOverview {
+  userCount: number
+  familyCount: number
+  recordCount: number
+  todoCount: number
+  entityCount: number
+}
+export interface AdminTrend { months: string[]; income: number[]; expense: number[] }
+export interface AdminCategoryStat { name: string; amount: number; percent: number }
+export interface AdminEntityTypeStat { type: string; count: number }
+
+export function getStatsOverview() {
+  return request<AdminOverview>('/admin/stats/overview')
+}
+export function getAccountingTrend(months = 6) {
+  return request<AdminTrend>(`/admin/stats/accounting-trend?months=${months}`)
+}
+export function getAccountingCategories(type: number) {
+  return request<{ items: AdminCategoryStat[]; total: number }>(`/admin/stats/accounting-categories?type=${type}`)
+}
+export function getEntityTypes() {
+  return request<AdminEntityTypeStat[]>('/admin/stats/entity-types')
+}
+
+export interface AdminAiConfig { enabled: boolean; baseUrl: string; apiKey: string; model: string }
+
+export interface AdminAccountingCategory {
+  id: number
+  familyId: number | null
+  parentId: number | null
+  name: string
+  type: number
+  icon: string
+  sort: number
+}
+
+export function getAiConfig() {
+  return request<AdminAiConfig>('/admin/ai/config')
+}
+export function updateAiConfig(data: { baseUrl?: string; apiKey?: string; model?: string }) {
+  return request<AdminAiConfig>('/admin/ai/config', 'PUT', data)
+}
+export function getCategories(type?: number) {
+  return request<AdminAccountingCategory[]>(`/admin/accounting/categories${type ? `?type=${type}` : ''}`)
+}
+export function createAccountingCategory(data: { name: string; type: number; icon?: string; sort?: number; parentId?: number }) {
+  return request<{ id: number }>('/admin/accounting/categories', 'POST', data)
+}
+export function updateAccountingCategory(id: number, data: { name?: string; icon?: string; sort?: number; type?: number }) {
+  return request<{ id: number }>(`/admin/accounting/categories/${id}`, 'PUT', data)
+}
+export function deleteAccountingCategory(id: number) {
+  return request<{ success: boolean }>(`/admin/accounting/categories/${id}`, 'DELETE')
+}
+
+export function adminExportData(familyId: number) {
+  return request<Record<string, unknown>>(`/admin/data/export?familyId=${familyId}`)
+}
+export function adminImportData(familyId: number, data: Record<string, unknown>) {
+  return request<{ message: string; counts: Record<string, number> }>(`/admin/data/import?familyId=${familyId}`, 'POST', { data })
+}
+
+export interface AdminNotification {
+  id: number
+  familyId: number
+  userId: number
+  userNickname: string
+  title: string
+  content: string | null
+  type: string
+  isRead: number
+  createdAt: string
+}
+
+export function sendNotification(data: { target: 'all' | 'family' | 'user'; familyId?: number; userId?: number; title: string; content?: string; type?: string }) {
+  return request<{ count: number }>('/admin/notifications', 'POST', data)
+}
+export function getNotifications(params: { page?: number; size?: number }) {
+  return request<{ total: number; page: number; size: number; items: AdminNotification[] }>(
+    `/admin/notifications${toQs(params as Record<string, unknown>)}`
+  )
+}
+
+export function createUser(data: { phone: string; password: string; nickname?: string }) {
+  return request<{ id: number }>('/admin/users', 'POST', data)
+}
+export function createAccountingRecord(data: { familyId: number; type: number; categoryId: number; amount: string; remark?: string; recordDate?: string; userId?: number }) {
+  return request<{ id: number }>('/admin/accounting/records', 'POST', data)
+}
+export function updateAccountingRecord(id: number, data: { type?: number; categoryId?: number; amount?: string; remark?: string; recordDate?: string }) {
+  return request<{ id: number }>(`/admin/accounting/records/${id}`, 'PUT', data)
+}
+export function createEntity(data: { familyId: number; type: string; name: string; icon?: string }) {
+  return request<{ id: number }>('/admin/entities', 'POST', data)
+}
+export function updateEntity(id: number, data: { type?: string; name?: string; icon?: string; status?: number }) {
+  return request<{ id: number }>(`/admin/entities/${id}`, 'PUT', data)
+}
+export function createTodo(data: { familyId: number; title: string; description?: string; dueDate?: string; priority?: number; status?: number; assigneeId?: number }) {
+  return request<{ id: number }>('/admin/todos', 'POST', data)
+}
+export function updateTodo(id: number, data: { title?: string; description?: string; dueDate?: string; priority?: number; status?: number; assigneeId?: number }) {
+  return request<{ id: number }>(`/admin/todos/${id}`, 'PUT', data)
+}
+export function createFamily(data: { name: string }) {
+  return request<{ id: number; inviteCode: string }>('/admin/families', 'POST', data)
+}
+export function updateFamily(id: number, data: { name: string }) {
+  return request<{ id: number }>(`/admin/families/${id}`, 'PUT', data)
+}
+export function deleteFamily(id: number) {
+  return request<{ success: boolean }>(`/admin/families/${id}`, 'DELETE')
+}
+
+export interface AdminEventRow {
+  id: number
+  familyId: number
+  familyName: string
+  userId: number
+  creatorName: string
+  title: string
+  content: string | null
+  logDate: string
+  logType: string
+  createdAt: string
+}
+
+export function getEvents(params: { page?: number; size?: number; keyword?: string; logType?: string; familyId?: number }) {
+  return request<{ total: number; page: number; size: number; items: AdminEventRow[] }>(
+    `/admin/events${toQs(params as Record<string, unknown>)}`
+  )
+}
+export function createEvent(data: { familyId: number; title: string; content?: string; logDate?: string; logType?: string; userId?: number }) {
+  return request<{ id: number }>('/admin/events', 'POST', data)
+}
+export function updateEvent(id: number, data: { title?: string; content?: string; logDate?: string; logType?: string }) {
+  return request<{ id: number }>(`/admin/events/${id}`, 'PUT', data)
+}
+export function deleteEvent(id: number) {
+  return request<{ success: boolean }>(`/admin/events/${id}`, 'DELETE')
+}
+
+export interface AdminNoteRow {
+  id: number; familyId: number; familyName: string; userId: number; creatorName: string
+  title: string; content: string | null; createdAt: string
+}
+export function getNotes(params: { page?: number; size?: number; keyword?: string; familyId?: number }) {
+  return request<{ total: number; page: number; size: number; items: AdminNoteRow[] }>(`/admin/notes${toQs(params as Record<string, unknown>)}`)
+}
+export function createNote(data: { familyId: number; title: string; content?: string; userId?: number }) {
+  return request<{ id: number }>('/admin/notes', 'POST', data)
+}
+export function updateNote(id: number, data: { title?: string; content?: string }) {
+  return request<{ id: number }>(`/admin/notes/${id}`, 'PUT', data)
+}
+export function deleteNote(id: number) {
+  return request<{ success: boolean }>(`/admin/notes/${id}`, 'DELETE')
+}
+
+export interface AdminPurchaseRow {
+  id: number; familyId: number; familyName: string; userId: number; creatorName: string
+  title: string; status: number; items: string; totalAmount: string | null; createdAt: string
+}
+export function getPurchases(params: { page?: number; size?: number; keyword?: string; status?: number; familyId?: number }) {
+  return request<{ total: number; page: number; size: number; items: AdminPurchaseRow[] }>(`/admin/purchases${toQs(params as Record<string, unknown>)}`)
+}
+export function createPurchase(data: { familyId: number; title: string; items?: string; totalAmount?: string; status?: number; userId?: number }) {
+  return request<{ id: number }>('/admin/purchases', 'POST', data)
+}
+export function updatePurchase(id: number, data: { title?: string; items?: string; totalAmount?: string; status?: number }) {
+  return request<{ id: number }>(`/admin/purchases/${id}`, 'PUT', data)
+}
+export function deletePurchase(id: number) {
+  return request<{ success: boolean }>(`/admin/purchases/${id}`, 'DELETE')
+}
+
+export interface AdminDateRow {
+  id: number; familyId: number; familyName: string; userId: number | null
+  title: string; date: string; dateType: string; repeatYearly: number; remindDays: number; notes: string | null
+}
+export function getDates(params: { page?: number; size?: number; keyword?: string; familyId?: number }) {
+  return request<{ total: number; page: number; size: number; items: AdminDateRow[] }>(`/admin/dates${toQs(params as Record<string, unknown>)}`)
+}
+export function createDate(data: { familyId: number; title: string; date: string; dateType?: string; repeatYearly?: number; remindDays?: number; notes?: string }) {
+  return request<{ id: number }>('/admin/dates', 'POST', data)
+}
+export function updateDate(id: number, data: { title?: string; date?: string; dateType?: string; repeatYearly?: number; remindDays?: number; notes?: string }) {
+  return request<{ id: number }>(`/admin/dates/${id}`, 'PUT', data)
+}
+export function deleteDate(id: number) {
+  return request<{ success: boolean }>(`/admin/dates/${id}`, 'DELETE')
+}
+
+export interface AdminMessageRow {
+  id: number; familyId: number; familyName: string; userId: number; creatorName: string
+  type: string; content: string; createdAt: string
+}
+export function getMessages(params: { page?: number; size?: number; keyword?: string; familyId?: number }) {
+  return request<{ total: number; page: number; size: number; items: AdminMessageRow[] }>(`/admin/messages${toQs(params as Record<string, unknown>)}`)
+}
+export function createMessage(data: { familyId: number; content: string; type?: string; userId?: number }) {
+  return request<{ id: number }>('/admin/messages', 'POST', data)
+}
+export function updateMessage(id: number, data: { content?: string; type?: string }) {
+  return request<{ id: number }>(`/admin/messages/${id}`, 'PUT', data)
+}
+export function deleteMessage(id: number) {
+  return request<{ success: boolean }>(`/admin/messages/${id}`, 'DELETE')
+}
+
+export interface AdminAssetRow {
+  id: number; familyId: number; familyName: string; userId: number; creatorName: string
+  name: string; assetType: string; value: string; cost: string | null; purchaseDate: string | null
+  location: string | null; description: string | null; status: number; createdAt: string
+}
+export function getAssets(params: { page?: number; size?: number; keyword?: string; assetType?: string; familyId?: number }) {
+  return request<{ total: number; page: number; size: number; items: AdminAssetRow[] }>(`/admin/assets${toQs(params as Record<string, unknown>)}`)
+}
+export function createAsset(data: { familyId: number; name: string; assetType?: string; value?: string; cost?: string; purchaseDate?: string; location?: string; description?: string; userId?: number }) {
+  return request<{ id: number }>('/admin/assets', 'POST', data)
+}
+export function updateAsset(id: number, data: { name?: string; assetType?: string; value?: string; cost?: string; purchaseDate?: string; location?: string; description?: string; status?: number }) {
+  return request<{ id: number }>(`/admin/assets/${id}`, 'PUT', data)
+}
+export function deleteAsset(id: number) {
+  return request<{ success: boolean }>(`/admin/assets/${id}`, 'DELETE')
+}
+
+export interface AdminFileRow {
+  id: number; familyId: number; familyName: string; userId: number; creatorName: string
+  name: string; category: string; tags: string | null; fileUrl: string; size: number | null
+  expiryDate: string | null; remark: string | null; isPrivate: number; createdAt: string
+}
+export function getFiles(params: { page?: number; size?: number; keyword?: string; category?: string; familyId?: number }) {
+  return request<{ total: number; page: number; size: number; items: AdminFileRow[] }>(`/admin/files${toQs(params as Record<string, unknown>)}`)
+}
+export function updateFile(id: number, data: { name?: string; category?: string; remark?: string; expiryDate?: string; isPrivate?: number }) {
+  return request<{ id: number }>(`/admin/files/${id}`, 'PUT', data)
+}
+export function deleteFile(id: number) {
+  return request<{ success: boolean }>(`/admin/files/${id}`, 'DELETE')
+}
+
+export interface AdminBiographyRow {
+  id: number; familyId: number; familyName: string; entityId: number | null; entityName: string
+  title: string; content: string | null; periodStart: string | null; periodEnd: string | null; createdAt: string
+}
+export function getBiographies(params: { page?: number; size?: number; keyword?: string; familyId?: number }) {
+  return request<{ total: number; page: number; size: number; items: AdminBiographyRow[] }>(`/admin/biographies${toQs(params as Record<string, unknown>)}`)
+}
+export function createBiography(data: { familyId: number; title: string; entityId?: number; content?: string; periodStart?: string; periodEnd?: string }) {
+  return request<{ id: number }>('/admin/biographies', 'POST', data)
+}
+export function updateBiography(id: number, data: { entityId?: number; title?: string; content?: string; periodStart?: string; periodEnd?: string }) {
+  return request<{ id: number }>(`/admin/biographies/${id}`, 'PUT', data)
+}
+export function deleteBiography(id: number) {
+  return request<{ success: boolean }>(`/admin/biographies/${id}`, 'DELETE')
+}
+
+export interface AdminRewardRuleRow {
+  id: number; familyId: number; familyName: string; title: string; type: string; points: number
+  description: string | null; status: number; createdAt: string
+}
+export function getRewardRules(params: { page?: number; size?: number; keyword?: string; familyId?: number }) {
+  return request<{ total: number; page: number; size: number; items: AdminRewardRuleRow[] }>(`/admin/rewards/rules${toQs(params as Record<string, unknown>)}`)
+}
+export function createRewardRule(data: { familyId: number; title: string; type?: string; points?: number; description?: string; status?: number }) {
+  return request<{ id: number }>('/admin/rewards/rules', 'POST', data)
+}
+export function updateRewardRule(id: number, data: { title?: string; type?: string; points?: number; description?: string; status?: number }) {
+  return request<{ id: number }>(`/admin/rewards/rules/${id}`, 'PUT', data)
+}
+export function deleteRewardRule(id: number) {
+  return request<{ success: boolean }>(`/admin/rewards/rules/${id}`, 'DELETE')
+}
+
+export interface AdminRewardRecordRow {
+  id: number; familyId: number; familyName: string; entityId: number; entityName: string
+  title: string; type: string; points: number; status: number; remark: string | null; createdAt: string
+}
+export function getRewardRecords(params: { page?: number; size?: number; status?: number; familyId?: number }) {
+  return request<{ total: number; page: number; size: number; items: AdminRewardRecordRow[] }>(`/admin/rewards/records${toQs(params as Record<string, unknown>)}`)
+}
+export function createRewardRecord(data: { familyId: number; entityId: number; title: string; type?: string; points?: number; status?: number; remark?: string }) {
+  return request<{ id: number }>('/admin/rewards/records', 'POST', data)
+}
+export function updateRewardRecord(id: number, data: { status: number }) {
+  return request<{ id: number }>(`/admin/rewards/records/${id}`, 'PUT', data)
+}
+export function deleteRewardRecord(id: number) {
+  return request<{ success: boolean }>(`/admin/rewards/records/${id}`, 'DELETE')
+}
+
+export interface AdminVehicleRow {
+  id: number; familyId: number; familyName: string; name: string; status: number
+  plate: string; fuelCount: number; expenseCount: number
+}
+export function getVehicles(params: { page?: number; size?: number; keyword?: string; familyId?: number }) {
+  return request<{ total: number; page: number; size: number; items: AdminVehicleRow[] }>(`/admin/vehicles${toQs(params as Record<string, unknown>)}`)
+}
+export function createVehicle(data: { familyId: number; name: string; plate?: string }) {
+  return request<{ id: number }>('/admin/vehicles', 'POST', data)
+}
+export function updateVehicle(id: number, data: { name?: string; plate?: string; status?: number }) {
+  return request<{ id: number }>(`/admin/vehicles/${id}`, 'PUT', data)
+}
+export function deleteVehicle(id: number) {
+  return request<{ success: boolean }>(`/admin/vehicles/${id}`, 'DELETE')
+}
+export interface AdminFuelRow {
+  id: number; entityId: number; vehicleName: string; familyId: number; familyName: string
+  fuelDate: string; mileage: number; unitPrice: string; volume: string; actualAmount: string
+  station: string | null; remark: string | null
+}
+export function getFuel(params: { page?: number; size?: number; vehicleId?: number; familyId?: number }) {
+  return request<{ total: number; page: number; size: number; items: AdminFuelRow[] }>(`/admin/fuel${toQs(params as Record<string, unknown>)}`)
+}
+export function deleteFuel(id: number) {
+  return request<{ success: boolean }>(`/admin/fuel/${id}`, 'DELETE')
+}
+
+export interface AdminHealthMetricRow {
+  id: number; entityId: number; entityName: string; familyId: number; familyName: string
+  metricType: string; value: string; unit: string; recordDate: string; remark: string | null
+}
+export function getHealthMetrics(params: { page?: number; size?: number; metricType?: string; familyId?: number }) {
+  return request<{ total: number; page: number; size: number; items: AdminHealthMetricRow[] }>(`/admin/health/metrics${toQs(params as Record<string, unknown>)}`)
+}
+export function deleteHealthMetric(id: number) {
+  return request<{ success: boolean }>(`/admin/health/metrics/${id}`, 'DELETE')
+}
+export interface AdminHealthProfileRow {
+  id: number; entityId: number; entityName: string; familyId: number; familyName: string
+  bloodType: string | null; allergies: string | null; chronicConditions: string | null; medicationInfo: string | null
+}
+export function getHealthProfiles() {
+  return request<AdminHealthProfileRow[]>('/admin/health/profiles')
+}
+export function deleteHealthProfile(id: number) {
+  return request<{ success: boolean }>(`/admin/health/profiles/${id}`, 'DELETE')
+}
+export interface AdminMedicationRow {
+  id: number; entityId: number; entityName: string; familyId: number; familyName: string
+  name: string; dosage: string | null; startDate: string | null; endDate: string | null; note: string | null
+}
+export function getMedications() {
+  return request<AdminMedicationRow[]>('/admin/health/medications')
+}
+export function deleteMedication(id: number) {
+  return request<{ success: boolean }>(`/admin/health/medications/${id}`, 'DELETE')
+}
+
+export interface AdminSecretRow {
+  id: number; familyId: number; familyName: string; userId: number; creatorName: string
+  title: string; category: string; username: string | null; notes: string | null; createdAt: string
+}
+export function getSecrets(params: { page?: number; size?: number; keyword?: string; familyId?: number }) {
+  return request<{ total: number; page: number; size: number; items: AdminSecretRow[] }>(`/admin/secrets${toQs(params as Record<string, unknown>)}`)
+}
+export function deleteSecret(id: number) {
+  return request<{ success: boolean }>(`/admin/secrets/${id}`, 'DELETE')
+}
+
+export interface AdminVehicleExpenseRow {
+  id: number; entityId: number; vehicleName: string; familyId: number; familyName: string
+  expenseType: string; expenseDate: string; amount: string; title: string; description: string | null; mileage: number | null
+}
+export function getVehicleExpenses(params: { page?: number; size?: number; vehicleId?: number; familyId?: number; expenseType?: string }) {
+  return request<{ total: number; page: number; size: number; items: AdminVehicleExpenseRow[] }>(`/admin/vehicle-expenses${toQs(params as Record<string, unknown>)}`)
+}
+export function createVehicleExpense(data: { vehicleId: number; expenseType?: string; expenseDate?: string; amount: string; title?: string; description?: string; mileage?: number }) {
+  return request<{ id: number }>('/admin/vehicle-expenses', 'POST', data)
+}
+export function updateVehicleExpense(id: number, data: { expenseType?: string; expenseDate?: string; amount?: string; title?: string; description?: string; mileage?: number }) {
+  return request<{ id: number }>(`/admin/vehicle-expenses/${id}`, 'PUT', data)
+}
+export function deleteVehicleExpense(id: number) {
+  return request<{ success: boolean }>(`/admin/vehicle-expenses/${id}`, 'DELETE')
+}
+
+export interface AdminVehicleLogRow {
+  id: number; entityId: number; vehicleName: string; familyId: number; familyName: string
+  logType: string; logDate: string; title: string; content: string | null; mileage: number | null
+}
+export function getVehicleLogs(params: { page?: number; size?: number; vehicleId?: number; familyId?: number; logType?: string }) {
+  return request<{ total: number; page: number; size: number; items: AdminVehicleLogRow[] }>(`/admin/vehicle-logs${toQs(params as Record<string, unknown>)}`)
+}
+export function createVehicleLog(data: { vehicleId: number; logType?: string; logDate?: string; title: string; content?: string; mileage?: number }) {
+  return request<{ id: number }>('/admin/vehicle-logs', 'POST', data)
+}
+export function updateVehicleLog(id: number, data: { logType?: string; logDate?: string; title?: string; content?: string; mileage?: number }) {
+  return request<{ id: number }>(`/admin/vehicle-logs/${id}`, 'PUT', data)
+}
+export function deleteVehicleLog(id: number) {
+  return request<{ success: boolean }>(`/admin/vehicle-logs/${id}`, 'DELETE')
+}
+
+export function createFuel(data: { vehicleId: number; fuelDate: string; mileage?: number; unitPrice?: string; volume?: string; actualAmount?: string; station?: string; remark?: string }) {
+  return request<{ id: number }>('/admin/fuel', 'POST', data)
+}
+
+export function createHealthMetric(data: { familyId: number; entityId: number; metricType: string; value: string; unit?: string; recordDate?: string; remark?: string }) {
+  return request<{ id: number }>('/admin/health/metrics', 'POST', data)
+}
+export function updateHealthMetric(id: number, data: { value?: string; unit?: string; recordDate?: string; remark?: string }) {
+  return request<{ id: number }>(`/admin/health/metrics/${id}`, 'PUT', data)
+}
+export function updateHealthProfile(entityId: number, data: { familyId?: number; bloodType?: string; allergies?: string; chronicConditions?: string; medicationInfo?: string }) {
+  return request<{ id: number }>(`/admin/health/profiles/${entityId}`, 'PUT', data)
+}
+export function createMedication(data: { familyId: number; entityId: number; name: string; dosage?: string; startDate?: string; endDate?: string; note?: string }) {
+  return request<{ id: number }>('/admin/health/medications', 'POST', data)
+}
+export function updateMedication(id: number, data: { name?: string; dosage?: string; startDate?: string; endDate?: string; note?: string }) {
+  return request<{ id: number }>(`/admin/health/medications/${id}`, 'PUT', data)
+}

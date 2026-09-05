@@ -4,7 +4,7 @@ node_modules/
 # Build output
 web/dist/
 mobile/dist/
-backend-node/dist/
+server/dist/
 
 # Environment variables
 .env
@@ -38,3 +38,13 @@ env/
 # Database
 *.db
 *.db-journal
+
+# Uploads
+uploads/
+server/uploads/
+
+# Scratch & Tool caches
+scratch/
+mobile/scratch/
+.omo/
+.claude/

@@ -18,11 +18,16 @@
 
       <template v-if="vehicleId">
         <!-- Vehicle Hero Card (Dark Blue/Purple Premium Gradient) -->
-        <view class="vehicle-hero">
+        <view class="vehicle-hero" @click="showEditModal = true">
           <view class="vhero-bg-circle"></view>
           <view class="vhero-left">
-            <text class="vhero-brand">{{ vehicleInfo.brand || 'Tesla' }}</text>
-            <text class="vhero-model">{{ vehicleInfo.series || vehicleInfo.brand || 'Model Y' }}</text>
+            <view style="display: flex; align-items: center; gap: 16rpx;">
+              <text class="vhero-brand">{{ vehicleInfo.brand || '未设置品牌' }}</text>
+              <view @click.stop="triggerSwitchVehicle" style="background: rgba(255,255,255,0.2); padding: 4rpx 12rpx; border-radius: 8rpx; font-size: 20rpx; display: flex; align-items: center; gap: 4rpx;">
+                切换车辆 <tm-icon name="arrow-down-s-line" size="16"></tm-icon>
+              </view>
+            </view>
+            <text class="vhero-model">{{ vehicleInfo.series || vehicleInfo.brand || '未知型号' }}</text>
             <view class="vhero-plate-row">
               <text class="vhero-plate">{{ vehicleInfo.plate || '未上牌' }}</text>
             </view>
@@ -32,13 +37,16 @@
                 <text class="vhero-stat-lbl">当前里程 (km)</text>
               </view>
               <view class="vhero-stat-item">
-                <text class="vhero-stat-val">{{ vehicleInfo.fuelType || '92#' }}</text>
+                <text class="vhero-stat-val">{{ vehicleInfo.fuelType || '未知' }}</text>
                 <text class="vhero-stat-lbl">{{ isEV ? '能源类型' : '燃油标号' }}</text>
               </view>
             </view>
           </view>
-          <image class="vhero-image" :src="getVehicleImage(vehicleInfo.icon)" mode="aspectFit"></image>
-          <!-- Removed vehicle edit settings button -->
+          <image class="vhero-image" :src="getVehicleImage(vehicleInfo.pics ? vehicleInfo.pics.split(',')[0] : vehicleInfo.icon)" mode="aspectFit"></image>
+          
+          <view class="vhero-edit-btn" @click.stop="showEditModal = true">
+            <tm-icon name="pencil-line" size="28" color="white"></tm-icon>
+          </view>
         </view>
 
         <!-- Quick Entry Row matching demo -->
@@ -161,7 +169,12 @@
       <view style="height: calc(96px + env(safe-area-inset-bottom) + 40rpx);"></view>
     </scroll-view>
 
-    <!-- Removed Add/Edit Vehicle Modal -->
+    <VehicleEditModal 
+      v-if="vehicleInfo"
+      v-model="showEditModal" 
+      :vehicle-data="vehicleInfo"
+      @saved="loadVehicles"
+    />
 
     <FHTabbar :current="3" />
   </view>
@@ -183,14 +196,17 @@ const goBack = () => {
 import FHChart from "../../../components/FHChart.vue";
 import { api } from "../../../utils/api";
 import config from "../../../config/index.js";
+import VehicleEditModal from "./components/VehicleEditModal.vue";
 
 const loading = ref(true);
+const vehicleList = ref<any[]>([]);
 const vehicleId = ref<any>(null);
 const vehicleInfo = ref<any>(null);
 const fuelStats = ref<any>({});
 const lifecycleStats = ref<any>(null);
 const hasFamilyId = ref(false);
 const recentOps = ref<any[]>([]);
+const showEditModal = ref(false);
 
 // Determine if vehicle is an Electric Vehicle (EV)
 const isEV = computed(() => {
@@ -307,16 +323,32 @@ function getConsumptionClass(item: any) {
 }
 
 async function loadVehicles() {
+  let currentUserId: number | null = null;
   try {
     const userStr = uni.getStorageSync("familyhub_user");
-    if (userStr) hasFamilyId.value = !!JSON.parse(userStr).currentFamilyId;
+    if (userStr) {
+      const u = JSON.parse(userStr);
+      hasFamilyId.value = !!u.currentFamilyId;
+      currentUserId = u.id;
+    }
   } catch { /* ignore */ }
   if (!hasFamilyId.value) { loading.value = false; return; }
   loading.value = true;
   try {
     const res = await api.getVehicles();
     if (res.code === 200 && res.data && res.data.length > 0) {
-      const v = res.data[0];
+      vehicleList.value = res.data;
+      
+      // Default to the one owned by current user, or else the first one
+      let v = res.data.find((x: any) => x.ownerId === currentUserId);
+      if (!v) v = res.data[0];
+      
+      // If we already have a selected vehicleId from a switch, try to keep it
+      if (vehicleId.value) {
+        const found = res.data.find((x: any) => x.id === vehicleId.value);
+        if (found) v = found;
+      }
+      
       vehicleId.value = v.id;
       vehicleInfo.value = v;
       
@@ -325,8 +357,31 @@ async function loadVehicles() {
         loadLifecycleStats(),
         loadRecentOps()
       ]);
+    } else {
+      vehicleList.value = [];
+      vehicleId.value = null;
+      vehicleInfo.value = null;
     }
   } catch { /* ignore */ } finally { loading.value = false; }
+}
+
+function triggerSwitchVehicle() {
+  if (vehicleList.value.length <= 1) {
+    uni.showToast({ title: '没有更多车辆', icon: 'none' });
+    return;
+  }
+  const items = vehicleList.value.map(v => v.plate || v.name || '未命名车辆');
+  uni.showActionSheet({
+    itemList: items,
+    success: (res) => {
+      const v = vehicleList.value[res.tapIndex];
+      vehicleId.value = v.id;
+      vehicleInfo.value = v;
+      loadFuelStats();
+      loadLifecycleStats();
+      loadRecentOps();
+    }
+  });
 }
 
 async function loadLifecycleStats() {

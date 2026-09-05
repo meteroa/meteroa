@@ -6,12 +6,15 @@
       <view class="plan-list">
         <view v-for="plan in plans" :key="plan.id" class="plan-card">
           <view class="plan-header" @click="toggleExpand(plan)">
-            <view class="header-left">
-              <text class="plan-title">{{ plan.title }}</text>
-              <view class="plan-status" :class="{ completed: plan.status === 1 }">
-                {{ plan.status === 1 ? '已完成' : '待办' }}
+            <view class="header-left" style="display: flex; flex-direction: column; align-items: flex-start; gap: 8rpx; flex: 1; min-width: 0;">
+              <view style="display: flex; align-items: center; gap: 12rpx; width: 100%;">
+                <text class="plan-title" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 250rpx;">{{ plan.title }}</text>
+                <view class="plan-status" :class="{ completed: plan.status === 1 }">
+                  {{ plan.status === 1 ? '已完成' : '待办' }}
+                </view>
+                <tm-icon :name="plan._expanded ? 'arrow-up-s-line' : 'arrow-down-s-line'" size="20" color="#9ca3af"></tm-icon>
               </view>
-              <tm-icon :name="plan._expanded ? 'arrow-up-s-line' : 'arrow-down-s-line'" size="20" color="#9ca3af" style="margin-left: 8rpx;"></tm-icon>
+              <text style="font-size: 20rpx; color: #9ca3af;">创建时间: {{ formatPlanDate(plan.createdAt) }}</text>
             </view>
             
             <view class="operation-bar" v-if="plan.status === 0">
@@ -269,6 +272,32 @@ function deletePlan(plan: any) {
       }
     }
   });
+}
+
+function formatPlanDate(dateStr: string): string {
+  if (!dateStr || dateStr === "CURRENT_TIMESTAMP") {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  try {
+    let cleanStr = dateStr;
+    if (cleanStr.includes(' ') && !cleanStr.includes('T')) {
+      cleanStr = cleanStr.replace(' ', 'T');
+    }
+    const d = new Date(cleanStr);
+    if (isNaN(d.getTime())) {
+      const altDate = new Date(dateStr.replace(/-/g, '/'));
+      if (isNaN(altDate.getTime())) {
+        const fallback = new Date();
+        return `${fallback.getFullYear()}-${String(fallback.getMonth() + 1).padStart(2, '0')}-${String(fallback.getDate()).padStart(2, '0')}`;
+      }
+      return `${altDate.getFullYear()}-${String(altDate.getMonth() + 1).padStart(2, '0')}-${String(altDate.getDate()).padStart(2, '0')}`;
+    }
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  } catch {
+    const fallback = new Date();
+    return `${fallback.getFullYear()}-${String(fallback.getMonth() + 1).padStart(2, '0')}-${String(fallback.getDate()).padStart(2, '0')}`;
+  }
 }
 
 onMounted(() => {

@@ -58,23 +58,10 @@
           <tm-icon name="arrow-right-s-line" size="16" color="#d1d5db"></tm-icon>
         </view>
         
-        <view class="menu-item" @click="handleBudgetClick">
-          <view class="icon-wrap bg-purple">💰</view>
-          <text class="menu-label">预算管理</text>
-          <tm-icon name="arrow-right-s-line" size="16" color="#d1d5db"></tm-icon>
-        </view>
-
-        <view class="menu-item" @click="navigateTo('/pages/entity/index')">
-          <view class="icon-wrap bg-cyan">🏷️</view>
-          <text class="menu-label">家庭档案</text>
-          <text class="menu-extra">人 / 车 / 房 / 宠物 / 设备</text>
-          <tm-icon name="arrow-right-s-line" size="16" color="#d1d5db"></tm-icon>
-        </view>
-
-        <view class="menu-item" @click="navigateTo('/pages/system/categories')">
-          <view class="icon-wrap bg-green">📊</view>
-          <text class="menu-label">记账分类管理</text>
-          <text class="menu-extra">大类 / 小类 / 图标</text>
+        <view class="menu-item" @click="handleImportData">
+          <view class="icon-wrap bg-purple">📥</view>
+          <text class="menu-label">数据导入</text>
+          <text class="menu-extra">从导出文件恢复</text>
           <tm-icon name="arrow-right-s-line" size="16" color="#d1d5db"></tm-icon>
         </view>
       </view>
@@ -83,12 +70,6 @@
       <view class="menu-section">
         <text class="section-title">设置</text>
 
-        <view class="menu-item">
-          <view class="icon-wrap bg-grey">📱</view>
-          <text class="menu-label">深色模式</text>
-          <tm-switch v-model="darkMode" color="#1fbe6b"></tm-switch>
-        </view>
-        
         <view class="menu-item">
           <view class="icon-wrap bg-grey">🔔</view>
           <text class="menu-label">通知推送</text>
@@ -108,44 +89,52 @@
       <view style="height: calc(96px + env(safe-area-inset-bottom) + 40rpx);"></view>
     </scroll-view>
 
-    <!-- Profile Edit Modal -->
-    <tm-modal v-model:show="showEditProfile" title="编辑个人资料" :show-cancel="false" confirm-text="保存" @confirm="handleSaveProfile" height="950">
-      <view class="modal-form-wrap">
-        <text class="form-section-title">基本信息</text>
-        <tm-input v-model="editForm.nickname" placeholder="昵称" :margin="[0,0,0,16]"></tm-input>
-        <tm-input v-model="editForm.phone" placeholder="手机号" :margin="[0,0,0,16]"></tm-input>
-        
-        <!-- Birthday Picker -->
-        <view class="form-item" style="margin-bottom: 16rpx;">
+    <!-- Profile Edit Bottom Sheet -->
+    <view v-if="showEditProfile" class="sheet-overlay" @click="showEditProfile = false"></view>
+    <view v-if="showEditProfile" class="profile-sheet">
+      <view class="sheet-handle"></view>
+      <view class="sheet-title">编辑个人资料</view>
+      <scroll-view scroll-y class="sheet-scroll">
+        <view class="sheet-field">
+          <text class="field-label">昵称</text>
+          <input class="field-input" v-model="editForm.nickname" placeholder="请输入昵称" />
+        </view>
+        <view class="sheet-field">
+          <text class="field-label">手机号</text>
+          <input class="field-input" v-model="editForm.phone" type="number" placeholder="手机号" />
+        </view>
+        <view class="sheet-field">
+          <text class="field-label">生日</text>
           <picker mode="date" @change="onBirthdayChange" :value="editForm.birthday">
-            <view class="picker-box">
-              <text>{{ editForm.birthday || '请选择生日' }}</text>
+            <view class="field-picker">
+              <text :class="{ placeholder: !editForm.birthday }">{{ editForm.birthday || '请选择生日' }}</text>
               <tm-icon name="calendar-2-line" size="16" color="#9ca3af"></tm-icon>
             </view>
           </picker>
         </view>
-
-        <!-- Gender selection -->
-        <view class="form-item" style="margin-bottom: 24rpx;">
-          <text class="gender-label">性别</text>
-          <radio-group class="gender-radio-group" @change="onGenderChange">
-            <label class="radio-label">
-              <radio value="male" :checked="editForm.gender === 'male'" color="#1fbe6b" /> 男
-            </label>
-            <label class="radio-label">
-              <radio value="female" :checked="editForm.gender === 'female'" color="#1fbe6b" /> 女
-            </label>
-            <label class="radio-label">
-              <radio value="other" :checked="editForm.gender === 'other'" color="#1fbe6b" /> 其他
-            </label>
-          </radio-group>
+        <view class="sheet-field">
+          <text class="field-label">性别</text>
+          <view class="gender-options">
+            <view :class="['gender-option', { active: editForm.gender === 'male' }]" @click="editForm.gender = 'male'">男</view>
+            <view :class="['gender-option', { active: editForm.gender === 'female' }]" @click="editForm.gender = 'female'">女</view>
+            <view :class="['gender-option', { active: editForm.gender === 'other' }]" @click="editForm.gender = 'other'">其他</view>
+          </view>
         </view>
-
-        <text class="form-section-title">安全与密码修改 (不改则空)</text>
-        <tm-input v-model="editForm.password" placeholder="当前密码" password showEye :margin="[0,0,0,16]"></tm-input>
-        <tm-input v-model="editForm.newPassword" placeholder="新密码" password showEye></tm-input>
+        <view class="sheet-section-title">修改密码（不改则留空）</view>
+        <view class="sheet-field">
+          <text class="field-label">当前密码</text>
+          <input class="field-input" :password="true" v-model="editForm.password" placeholder="当前密码" />
+        </view>
+        <view class="sheet-field">
+          <text class="field-label">新密码</text>
+          <input class="field-input" :password="true" v-model="editForm.newPassword" placeholder="新密码" />
+        </view>
+      </scroll-view>
+      <view class="sheet-btns">
+        <view class="sheet-btn cancel" @click="showEditProfile = false">取消</view>
+        <view class="sheet-btn save" @click="handleSaveProfile">保存</view>
       </view>
-    </tm-modal>
+    </view>
 
     <FHTabbar :current="4" />
   </view>
@@ -174,7 +163,6 @@ const unreadCount = ref(0);
 
 const showEditProfile = ref(false);
 const editForm = ref({ nickname: "", phone: "", birthday: "", gender: "male", password: "", newPassword: "" });
-const darkMode = ref(false);
 const notifyPush = ref(true);
 
 const avatarLetter = computed(() => (userInfo.value.nickname || "?").charAt(0).toUpperCase());
@@ -196,7 +184,9 @@ async function loadProfile() {
       inviteCodeVal.value = res.data.inviteCode || "";
       const currentMember = res.data.members?.find((m: any) => m.userId === userInfo.value.id);
       if (currentMember) {
-        userRoleLabel.value = currentMember.role === 0 ? "家长" : (currentMember.role === 1 ? "管理员" : "成员");
+        userRoleLabel.value = currentMember.userId === res.data.ownerId
+          ? "创建者"
+          : (currentMember.role === 1 ? "管理员" : "成员");
       }
     }
   } catch { /* ignore */ }
@@ -211,10 +201,6 @@ async function loadProfile() {
 
 function onBirthdayChange(e: any) {
   editForm.value.birthday = e.detail.value;
-}
-
-function onGenderChange(e: any) {
-  editForm.value.gender = e.detail.value;
 }
 
 async function handleSaveProfile() {
@@ -249,12 +235,68 @@ async function handleSaveProfile() {
   }
 }
 
-function handleExportData() {
-  uni.showToast({ title: "账单数据已导出", icon: "success" });
+async function handleExportData() {
+  uni.showLoading({ title: "导出中..." });
+  try {
+    const res = await api.exportData("json", "all");
+    uni.hideLoading();
+    if (res.code === 200 && res.data) {
+      const json = JSON.stringify(res.data, null, 2);
+      // #ifdef H5
+      const blob = new Blob([json], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `familyhub_export_${Date.now()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      uni.showToast({ title: "导出完成，已下载 JSON 文件", icon: "success" });
+      // #endif
+      // #ifndef H5
+      uni.setClipboardData({
+        data: json,
+        success: () => uni.showToast({ title: "数据已复制到剪贴板（可粘贴保存）", icon: "success" }),
+      });
+      // #endif
+    } else {
+      uni.showToast({ title: res.msg || "导出失败", icon: "none" });
+    }
+  } catch {
+    uni.hideLoading();
+    uni.showToast({ title: "导出失败", icon: "none" });
+  }
 }
 
-function handleBudgetClick() {
-  uni.showToast({ title: "预算管理功能开发中", icon: "none" });
+function handleImportData() {
+  // #ifdef H5
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = ".json,application/json";
+  input.onchange = async () => {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+      uni.showLoading({ title: "导入中..." });
+      const res = await api.importData(data);
+      uni.hideLoading();
+      if (res.code === 200) {
+        const c = res.data?.counts || {};
+        uni.showToast({ title: `导入完成：账目${c.records || 0} 待办${c.todos || 0} 资产${c.assets || 0}`, icon: "success" });
+      } else {
+        uni.showToast({ title: res.msg || "导入失败", icon: "none" });
+      }
+    } catch {
+      uni.hideLoading();
+      uni.showToast({ title: "文件解析失败，请选择导出的 JSON", icon: "none" });
+    }
+  };
+  input.click();
+  // #endif
+  // #ifndef H5
+  uni.showToast({ title: "导入暂仅支持 H5 端", icon: "none" });
+  // #endif
 }
 
 function handleLogout() {
@@ -326,13 +368,26 @@ onMounted(() => { loadProfile(); });
 .logout-btn:active { background-color: #fde8e8; }
 .version-text { display: block; text-align: center; font-size: 20rpx; color: #888888; padding: 48rpx 0 64rpx; }
 
-/* Form modal styles */
-.modal-form-wrap { padding-top: 10rpx; display: flex; flex-direction: column; }
-.form-section-title { font-size: 22rpx; color: #888888; font-weight: 700; margin: 16rpx 0 12rpx; text-transform: uppercase; letter-spacing: 2rpx; }
-.picker-box { height: 88rpx; border: 2rpx solid #e0e0e0; border-radius: 16rpx; padding: 0 20rpx; display: flex; align-items: center; justify-content: space-between; font-size: 28rpx; color: #1a1a1a; background: #f7f7f7; box-sizing: border-box; }
-.gender-label { font-size: 24rpx; color: #555555; margin-bottom: 8rpx; }
-.gender-radio-group { display: flex; gap: 32rpx; margin-top: 8rpx; }
-.radio-label { font-size: 26rpx; color: #1a1a1a; display: flex; align-items: center; gap: 8rpx; }
+/* Profile Edit Bottom Sheet */
+.sheet-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 101; backdrop-filter: blur(2px); }
+.profile-sheet { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-radius: 32rpx 32rpx 0 0; z-index: 102; padding: 16rpx 32rpx calc(32rpx + env(safe-area-inset-bottom)); max-height: 80vh; display: flex; flex-direction: column; box-sizing: border-box; animation: sheetUp .28s ease; }
+.sheet-handle { width: 64rpx; height: 6rpx; background: #d1d5db; border-radius: 999rpx; margin: 8rpx auto 24rpx; }
+.sheet-title { font-size: 32rpx; font-weight: 700; color: #1f2937; margin-bottom: 20rpx; }
+.sheet-scroll { height: 56vh; }
+.sheet-field { margin-bottom: 24rpx; }
+.field-label { font-size: 24rpx; color: #5f6368; font-weight: 500; margin-bottom: 10rpx; display: block; }
+.field-input { width: 100%; height: 88rpx; border: 2rpx solid #e5e7eb; border-radius: 16rpx; padding: 0 20rpx; font-size: 28rpx; color: #1f2937; background: #fafafa; box-sizing: border-box; }
+.field-picker { height: 88rpx; border: 2rpx solid #e5e7eb; border-radius: 16rpx; padding: 0 20rpx; display: flex; align-items: center; justify-content: space-between; font-size: 28rpx; color: #1f2937; background: #fafafa; box-sizing: border-box; }
+.field-picker .placeholder { color: #9ca3af; }
+.gender-options { display: flex; gap: 16rpx; }
+.gender-option { flex: 1; text-align: center; padding: 20rpx 0; border: 2rpx solid #e5e5e5; border-radius: 16rpx; font-size: 26rpx; color: #5f6368; background: #fafafa; }
+.gender-option.active { background: #e6f8ef; border-color: #1fbe6b; color: #1fbe6b; font-weight: 600; }
+.sheet-section-title { font-size: 22rpx; color: #888888; font-weight: 700; margin: 8rpx 0 16rpx; }
+.sheet-btns { display: flex; gap: 16rpx; margin-top: 20rpx; }
+.sheet-btn { flex: 1; height: 88rpx; border-radius: 24rpx; display: flex; align-items: center; justify-content: center; font-size: 30rpx; font-weight: 700; }
+.sheet-btn.cancel { background: #f3f4f6; color: #5f6368; }
+.sheet-btn.save { background: #1fbe6b; color: #fff; }
+@keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
 
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(8px); }

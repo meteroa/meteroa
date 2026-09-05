@@ -1,36 +1,38 @@
 <template>
   <view class="entity-selector-wrap">
-    <view class="entity-chips-row">
-      <!-- Top 2 Quick Entity Chips -->
-      <view
-        v-for="e in topEntities"
-        :key="e.id"
-        :class="['entity-quick-chip', { selected: modelValue.includes(e.id) }]"
-        @click="toggleEntitySelect(e.id)"
-      >
-        {{ getEmoji(e.type) }} {{ e.name }}
-        <text
-          v-if="modelValue.includes(e.id)"
-          class="entity-nav-icon"
-          @click.stop="goToEntityDetail(e.id)"
-        >↗</text>
-      </view>
+    <slot name="trigger" :open="openAssociateModal">
+      <view class="entity-chips-row">
+        <!-- Top 2 Quick Entity Chips -->
+        <view
+          v-for="e in topEntities"
+          :key="e.id"
+          :class="['entity-quick-chip', { selected: modelValue.includes(e.id) }]"
+          @click="toggleEntitySelect(e.id)"
+        >
+          {{ getEmoji(e.type) }} {{ e.name }}
+          <text
+            v-if="modelValue.includes(e.id)"
+            class="entity-nav-icon"
+            @click.stop="goToEntityDetail(e.id)"
+          >↗</text>
+        </view>
 
-      <!-- Other Selected Entities -->
-      <view
-        v-for="e in selectedOtherEntities"
-        :key="e.id"
-        class="entity-quick-chip selected"
-      >
-        <text @click="toggleEntitySelect(e.id)">{{ getEmoji(e.type) }} {{ e.name }} ✕</text>
-        <text class="entity-nav-icon" @click.stop="goToEntityDetail(e.id)">↗</text>
-      </view>
+        <!-- Other Selected Entities -->
+        <view
+          v-for="e in selectedOtherEntities"
+          :key="e.id"
+          class="entity-quick-chip selected"
+        >
+          <text @click="toggleEntitySelect(e.id)">{{ getEmoji(e.type) }} {{ e.name }} ✕</text>
+          <text class="entity-nav-icon" @click.stop="goToEntityDetail(e.id)">↗</text>
+        </view>
 
-      <!-- Trigger Button for Custom Multi-Select Modal -->
-      <view class="entity-quick-chip other-chip" @click="openAssociateModal">
-        其他 ▾
+        <!-- Trigger Button for Custom Multi-Select Modal -->
+        <view class="entity-quick-chip other-chip" @click="openAssociateModal">
+          其他 ▾
+        </view>
       </view>
-    </view>
+    </slot>
 
     <!-- Unified Entity Modal -->
     <FHInputModal
@@ -45,7 +47,7 @@
       <view class="category-area-unified">
         <view class="category-tabs-unified">
           <view
-            v-for="cat in pickerCategories"
+            v-for="cat in displayCategories"
             :key="cat.key"
             :class="['cat-tab-unified', { active: activeCat === cat.key }]"
             @click="activeCat = cat.key"
@@ -88,7 +90,9 @@ import { api } from '../utils/api';
 import FHInputModal from './FHInputModal.vue';
 
 const props = defineProps({
-  modelValue: { type: Array as () => number[], default: () => [] }
+  modelValue: { type: Array as () => number[], default: () => [] },
+  single: { type: Boolean, default: false },
+  filterType: { type: String, default: '' }
 });
 
 const emit = defineEmits(['update:modelValue']);
@@ -119,18 +123,29 @@ async function loadEntities() {
   }
 }
 
+const displayCategories = computed(() => {
+  if (props.filterType) {
+    return pickerCategories.filter(c => c.key === 'all' || c.key === props.filterType);
+  }
+  return pickerCategories;
+});
+
 const filteredEntities = computed(() => {
-  if (activeCat.value === 'all') return entities.value;
-  return entities.value.filter(e => e.type === activeCat.value);
+  let list = entities.value;
+  if (props.filterType) {
+    list = list.filter(e => e.type === props.filterType);
+  }
+  if (activeCat.value === 'all') return list;
+  return list.filter(e => e.type === activeCat.value);
 });
 
 const topEntities = computed(() => {
-  return entities.value.slice(0, 2);
+  return filteredEntities.value.slice(0, 2);
 });
 
 const selectedOtherEntities = computed(() => {
   const topIds = topEntities.value.map(e => e.id);
-  return entities.value.filter(e => props.modelValue.includes(e.id) && !topIds.includes(e.id));
+  return filteredEntities.value.filter(e => props.modelValue.includes(e.id) && !topIds.includes(e.id));
 });
 
 function getEmoji(type: string) {
@@ -146,6 +161,11 @@ function getTypeLabel(type: string) {
 }
 
 function toggleEntitySelect(entityId: number) {
+  if (props.single) {
+    emit('update:modelValue', [entityId]);
+    showModal.value = false;
+    return;
+  }
   const ids = [...props.modelValue];
   const idx = ids.indexOf(entityId);
   if (idx > -1) {

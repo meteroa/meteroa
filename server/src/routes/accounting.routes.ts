@@ -410,7 +410,9 @@ router.get(
   '/records',
   authMiddleware,
   asyncHandler(async (req: AuthRequest, res) => {
-    const yearMonth = req.query.yearMonth as string;
+    let startDate = req.query.startDate as string | undefined;
+    let endDate = req.query.endDate as string | undefined;
+    const yearMonth = req.query.yearMonth as string | undefined;
     const page = parseInt(req.query.page as string) || 1;
     const size = Math.min(parseInt(req.query.size as string) || 20, 100);
     const entityId = req.query.entityId ? parseInt(req.query.entityId as string) : undefined;
@@ -418,10 +420,20 @@ router.get(
     const user = req.user!;
     const familyId = await requireFamilyId(user.id, user.currentFamilyId);
 
-    const [year, month] = yearMonth.split('-').map(Number);
-    const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
-    const lastDay = new Date(year, month, 0).getDate();
-    const endDate = `${year}-${String(month).padStart(2, '0')}-${lastDay}`;
+    if (yearMonth && !startDate && !endDate) {
+      const [year, month] = yearMonth.split('-').map(Number);
+      startDate = `${year}-${String(month).padStart(2, '0')}-01`;
+      const lastDay = new Date(year, month, 0).getDate();
+      endDate = `${year}-${String(month).padStart(2, '0')}-${lastDay}`;
+    }
+
+    const dateFilter: Record<string, unknown> = {};
+    if (startDate || endDate) {
+      dateFilter.recordDate = {
+        ...(startDate ? { gte: startDate } : {}),
+        ...(endDate ? { lte: endDate } : {}),
+      };
+    }
 
     // 构建实体筛选条件
     let entityFilter: Record<string, unknown> = {};
@@ -434,7 +446,7 @@ router.get(
 
     const whereClause = {
       familyId,
-      recordDate: { gte: startDate, lte: endDate },
+      ...dateFilter,
       ...entityFilter,
     };
 
@@ -449,6 +461,8 @@ router.get(
           category: { select: { name: true } },
           user: { select: { nickname: true } },
           entity: { select: { id: true, name: true, type: true } },
+          fuelRecords: { select: { id: true } },
+          vehicleExpenses: { select: { id: true } },
         },
       }),
     ]);
@@ -471,6 +485,8 @@ router.get(
           entityId: r.entityId,
           entityName: r.entity?.name ?? null,
           entityType: r.entity?.type ?? null,
+          fuelRecordId: r.fuelRecords?.[0]?.id ?? null,
+          vehicleExpenseId: r.vehicleExpenses?.[0]?.id ?? null,
         })),
       })
     );
@@ -502,19 +518,23 @@ router.get(
     }
 
     const records = await prisma.accountingRecord.findMany({
-      where: { familyId, recordDate: { gte: startDate, lte: endDate }, ...entityFilter },
+      where: { familyId, recordDate: { gte: startDate, lte: endDate }, ...entityFilter, ...(req.query.scope === 'mine' ? { userId: user.id } : {}) },
       include: { category: { select: { name: true } } },
     });
 
     let income = 0;
     let expense = 0;
     const categoryTotals: Record<string, number> = {};
+    const incomeCategoryTotals: Record<string, number> = {};
     const dailyMap: Record<string, { day: number; income: number; expense: number }> = {};
 
     for (const r of records) {
       const amount = parseFloat(r.amount);
-      if (r.type === 1) income += amount;
-      else {
+      if (r.type === 1) {
+        income += amount;
+        const catName = r.category.name;
+        incomeCategoryTotals[catName] = (incomeCategoryTotals[catName] || 0) + amount;
+      } else {
         expense += amount;
         const catName = r.category.name;
         categoryTotals[catName] = (categoryTotals[catName] || 0) + amount;
@@ -536,6 +556,14 @@ router.get(
       }))
       .sort((a, b) => b.amount - a.amount);
 
+    const incomeByCategory = Object.entries(incomeCategoryTotals)
+      .map(([categoryName, total]) => ({
+        categoryName,
+        amount: total,
+        percent: income > 0 ? Math.round((total / income) * 10000) / 100 : 0,
+      }))
+      .sort((a, b) => b.amount - a.amount);
+
     res.json(
       success({
         yearMonth,
@@ -543,6 +571,7 @@ router.get(
         expense,
         balance: income - expense,
         byCategory,
+        incomeByCategory,
         dailyTrend: Object.values(dailyMap).sort((a, b) => a.day - b.day),
       })
     );
@@ -616,6 +645,71 @@ router.get(
         byCategory,
       })
     );
+  })
+);
+
+// GET /statistics/range?startDate=&endDate=&scope=mine - 自定义时间段统计（按月汇总趋势）
+router.get(
+  '/statistics/range',
+  authMiddleware,
+  asyncHandler(async (req: AuthRequest, res) => {
+    const startDate = req.query.startDate as string;
+    const endDate = req.query.endDate as string;
+    const user = req.user!;
+    const familyId = await requireFamilyId(user.id, user.currentFamilyId);
+
+    if (!startDate || !/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !endDate || !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) {
+      throw new AppError(422, 'startDate and endDate (YYYY-MM-DD) are required');
+    }
+
+    const records = await prisma.accountingRecord.findMany({
+      where: { familyId, recordDate: { gte: startDate, lte: endDate }, ...(req.query.scope === 'mine' ? { userId: user.id } : {}) },
+      include: { category: { select: { name: true } } },
+    });
+
+    let income = 0;
+    let expense = 0;
+    const categoryTotals: Record<string, number> = {};
+    const incomeCategoryTotals: Record<string, number> = {};
+    const monthlyMap: Record<string, { month: string; income: number; expense: number }> = {};
+
+    for (const r of records) {
+      const amount = parseFloat(r.amount);
+      if (r.type === 1) {
+        income += amount;
+        const catName = r.category.name;
+        incomeCategoryTotals[catName] = (incomeCategoryTotals[catName] || 0) + amount;
+      } else {
+        expense += amount;
+        const catName = r.category.name;
+        categoryTotals[catName] = (categoryTotals[catName] || 0) + amount;
+      }
+      const month = r.recordDate.slice(0, 7);
+      if (!monthlyMap[month]) monthlyMap[month] = { month, income: 0, expense: 0 };
+      if (r.type === 1) monthlyMap[month].income += amount;
+      else monthlyMap[month].expense += amount;
+    }
+
+    const byCategory = Object.entries(categoryTotals)
+      .map(([categoryName, total]) => ({ categoryName, amount: total, percent: expense > 0 ? Math.round((total / expense) * 10000) / 100 : 0 }))
+      .sort((a, b) => b.amount - a.amount);
+    const incomeByCategory = Object.entries(incomeCategoryTotals)
+      .map(([categoryName, total]) => ({ categoryName, amount: total, percent: income > 0 ? Math.round((total / income) * 10000) / 100 : 0 }))
+      .sort((a, b) => b.amount - a.amount);
+
+    const daysCount = Math.max(1, Math.round((new Date(endDate).getTime() - new Date(startDate).getTime()) / 86400000) + 1);
+
+    res.json(success({
+      startDate,
+      endDate,
+      income,
+      expense,
+      balance: income - expense,
+      byCategory,
+      incomeByCategory,
+      monthlyTrend: Object.values(monthlyMap).sort((a, b) => a.month.localeCompare(b.month)),
+      daysCount,
+    }));
   })
 );
 

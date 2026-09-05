@@ -22,6 +22,38 @@ async function requireFamilyId(userId: number, currentFamilyId: number | null): 
 }
 
 // ============================================================
+// 车辆 / 房屋 联动到资产
+// 添加车辆自动进入「实物资产」，房屋自动进入「不动产」，修改同步
+// ============================================================
+
+function assetTypeOf(entityType: string): string | null {
+  if (entityType === 'vehicle') return 'physical';
+  if (entityType === 'house') return 'real_estate';
+  return null;
+}
+
+function assetDescPattern(entityId: number): string {
+  return `(entityId: ${entityId})`;
+}
+
+// 实体 → 资产价值（元）。车辆取购车金额；房屋 purchasePrice 单位为「万」，转元
+function entityToAssetValue(type: string, meta: any): string {
+  if (type === 'vehicle') {
+    return meta?.purchaseAmount ? String(meta.purchaseAmount) : '0';
+  }
+  if (type === 'house') {
+    const p = Number(meta?.purchasePrice);
+    return p ? String(Math.round(p * 10000)) : '0';
+  }
+  return '0';
+}
+
+function parseMeta(meta: any): any {
+  if (!meta) return {};
+  return typeof meta === 'string' ? JSON.parse(meta) : meta;
+}
+
+// ============================================================
 // 实体 CRUD
 // ============================================================
 
@@ -287,6 +319,25 @@ router.post(
       },
     });
 
+    // 车辆 / 房屋 → 自动同步创建对应资产
+    const assetType = assetTypeOf(type);
+    if (assetType) {
+      const metaObj = parseMeta(meta);
+      await prisma.familyAsset.create({
+        data: {
+          familyId,
+          userId: user.id,
+          name,
+          assetType,
+          value: entityToAssetValue(type, metaObj),
+          cost: null,
+          purchaseDate: metaObj?.purchaseDate || null,
+          ownerId: ownerId ?? user.id,
+          description: `添加${type === 'vehicle' ? '车辆' : '房屋'}自动生成 ${assetDescPattern(entity.id)}`,
+        },
+      });
+    }
+
     res.json(success({ id: entity.id }));
   })
 );
@@ -337,6 +388,53 @@ router.put(
       data: updateData,
     });
 
+    // 车辆 / 房屋 → 同步更新对应资产（不存在则创建）
+    const entityType = type ?? existing.type;
+    const assetType = assetTypeOf(entityType);
+    if (assetType) {
+      const metaObj = meta !== undefined ? parseMeta(meta) : parseMeta(existing.meta);
+      const finalName = name ?? existing.name;
+      const pattern = assetDescPattern(entityId);
+      const matchedAsset = await prisma.familyAsset.findFirst({
+        where: {
+          familyId,
+          assetType,
+          description: { contains: pattern },
+        },
+      });
+
+      // 仅在请求携带 meta 时重算价值/购入日期，避免名称类编辑覆盖资产价值
+      const value = meta !== undefined ? entityToAssetValue(entityType, metaObj) : undefined;
+      const purchaseDate = meta !== undefined ? (metaObj?.purchaseDate || null) : undefined;
+
+      if (matchedAsset) {
+        await prisma.familyAsset.update({
+          where: { id: matchedAsset.id },
+          data: {
+            name: finalName,
+            ...(value !== undefined && { value }),
+            ...(purchaseDate !== undefined && { purchaseDate }),
+            ...(ownerId !== undefined && { ownerId }),
+            updatedAt: new Date().toISOString(),
+          },
+        });
+      } else {
+        await prisma.familyAsset.create({
+          data: {
+            familyId,
+            userId: user.id,
+            name: finalName,
+            assetType,
+            value: value !== undefined ? value : entityToAssetValue(entityType, metaObj),
+            cost: null,
+            purchaseDate: metaObj?.purchaseDate || null,
+            ownerId: ownerId ?? existing.ownerId ?? user.id,
+            description: `添加${entityType === 'vehicle' ? '车辆' : '房屋'}自动生成 ${pattern}`,
+          },
+        });
+      }
+    }
+
     res.json(success({ id: entityId }));
   })
 );
@@ -362,9 +460,30 @@ router.delete(
     // 归档实体及其所有后代
     const descendantIds = await EntityService.getDescendantIds(entityId, familyId);
 
-    await prisma.entity.updateMany({
-      where: { id: { in: descendantIds } },
-      data: { status: 0, updatedAt: new Date().toISOString() },
+    await prisma.$transaction(async (tx) => {
+      await tx.entity.updateMany({
+        where: { id: { in: descendantIds } },
+        data: { status: 0, updatedAt: new Date().toISOString() },
+      });
+
+      // 如果被归档的实体包含车辆/房屋，同步归档其对应的资产
+      const syncEntities = await tx.entity.findMany({
+        where: { id: { in: descendantIds }, type: { in: ['vehicle', 'house'] } }
+      });
+
+      for (const syncEntity of syncEntities) {
+        const assetType = assetTypeOf(syncEntity.type);
+        if (!assetType) continue;
+        const assetDescPattern = `(entityId: ${syncEntity.id})`;
+        await tx.familyAsset.updateMany({
+          where: {
+            familyId,
+            assetType,
+            description: { contains: assetDescPattern }
+          },
+          data: { status: 0, updatedAt: new Date().toISOString() }
+        });
+      }
     });
 
     res.json(success(null));

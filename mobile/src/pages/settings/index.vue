@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <view class="page-wrap">
     <FHHeader fallback-url="/pages/tabbar/my/index" />
 
@@ -44,26 +44,27 @@
 import { ref } from "vue";
 import FHHeader from "../../components/FHHeader.vue";
 import FHTabbar from "../../components/FHTabbar.vue";
+import { MODULES } from "../../config/modules";
 
 function goBack() { uni.navigateBack(); }
 
 const STORAGE_KEY = "familyhub_tabbar_config";
 
-// All assignable pages in the app
-const assignablePages = [
-  { label: "首页", url: "/pages/tabbar/home/index", icon: "home-4-line" },
-  { label: "家庭", url: "/pages/family/index", icon: "group-line" },
-  { label: "车辆", url: "/pages/tabbar/vehicle/index", icon: "steering-line" },
-  { label: "我的", url: "/pages/tabbar/my/index", icon: "user-3-line" },
-  { label: "记账", url: "/pages/tabbar/accounting/index", icon: "bill-line" },
-  { label: "统计报表", url: "/pages/statistics/index", icon: "chart-bar-line" },
-  { label: "待办事项", url: "/pages/todo/index", icon: "list-check-line" },
-  { label: "资产管理", url: "/pages/asset/index", icon: "safe-line" },
-  { label: "系统消息", url: "/pages/notification/index", icon: "notification-line" },
-  { label: "实体管理", url: "/pages/entity/index", icon: "grid-line" },
-  { label: "油耗列表", url: "/pages/vehicle/list", icon: "gas-station-line" },
-  { label: "家庭管理", url: "/pages/family/manage", icon: "group-line" },
+// 可分配到底部导航的页面：核心页面 + 全部功能模块（emoji 图标，由 FHTabbar 直显）
+const corePages = [
+  { label: "首页", url: "/pages/tabbar/home/index", icon: "🏠" },
+  { label: "家庭", url: "/pages/family/index", icon: "👨‍👩‍👧‍👦" },
+  { label: "车辆", url: "/pages/tabbar/vehicle/index", icon: "🚗" },
+  { label: "我的", url: "/pages/tabbar/my/index", icon: "👤" },
+  { label: "系统消息", url: "/pages/notification/index", icon: "🔔" },
+  { label: "实体管理", url: "/pages/entity/index", icon: "🗂️" },
+  { label: "家庭管理", url: "/pages/family/manage", icon: "👨‍👩‍👧‍👦" },
 ];
+const _seenUrl = new Set<string>();
+const assignablePages = [
+  ...corePages,
+  ...MODULES.map((m: any) => ({ label: m.label, url: m.url, icon: m.icon })),
+].filter((p) => { if (_seenUrl.has(p.url)) return false; _seenUrl.add(p.url); return true; });
 
 interface TabItem {
   key: string;
@@ -74,10 +75,10 @@ interface TabItem {
 }
 
 const defaultTabs: TabItem[] = [
-  { key: "home", label: "首页", icon: "home-4-line", url: "/pages/tabbar/home/index", visible: true },
-  { key: "family", label: "家庭", icon: "group-line", url: "/pages/family/index", visible: true },
-  { key: "vehicle", label: "车辆", icon: "steering-line", url: "/pages/tabbar/vehicle/index", visible: true },
-  { key: "my", label: "我的", icon: "user-3-line", url: "/pages/tabbar/my/index", visible: true },
+  { key: "home", label: "首页", icon: "🏠", url: "/pages/tabbar/home/index", visible: true },
+  { key: "family", label: "家庭", icon: "👨‍👩‍👧‍👦", url: "/pages/family/index", visible: true },
+  { key: "vehicle", label: "车辆", icon: "🚗", url: "/pages/tabbar/vehicle/index", visible: true },
+  { key: "my", label: "我的", icon: "👤", url: "/pages/tabbar/my/index", visible: true },
 ];
 
 const tabItems = ref<TabItem[]>([]);
@@ -186,8 +187,6 @@ loadConfig();
 .page-picker-display { display: flex; align-items: center; gap: 8rpx; padding: 8rpx 20rpx; background: #f3f4f6; border-radius: 12rpx; cursor: pointer; }
 .page-picker-label { font-size: 26rpx; font-weight: 500; color: #1f2937; }
 .page-picker-arrow { font-size: 18rpx; color: #9ca3af; }
-
-.config-note { font-size: 20rpx; color: #9ca3af; display: block; margin-top: 20rpx; text-align: center; }
 
 .save-btn { margin-top: 32rpx; height: 88rpx; background: #1fbe6b; color: #fff; font-size: 30rpx; font-weight: 700; border-radius: 24rpx; display: flex; align-items: center; justify-content: center; }
 </style>

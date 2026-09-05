@@ -170,4 +170,101 @@ router.get(
   })
 );
 
+// GET /api/feed?type=all|accounting|todo|log|message|asset|vehicle&page=&size=
+// 统一动态流：系统日志 + 家庭日志 + 留言板，按时间合并
+router.get(
+  '/feed',
+  authMiddleware,
+  asyncHandler(async (req: AuthRequest, res) => {
+    const user = req.user!;
+    const familyId = await requireFamilyId(user.id, user.currentFamilyId);
+    const { type = 'all', page = '1', size = '20' } = req.query;
+    const pageNum = parseInt(page as string) || 1;
+    const sizeNum = Math.min(50, Math.max(1, parseInt(size as string) || 20));
+    const skip = (pageNum - 1) * sizeNum;
+    const takeAll = skip + sizeNum;
+
+    // 类型 → 日志 logType 集合（null 表示不查日志；'all' 查全部日志）
+    const TYPE_LOG_TYPES: Record<string, string[] | null> = {
+      accounting: ['consumption', 'expense'],
+      todo: ['task_created', 'task_completed'],
+      asset: ['asset_change'],
+      vehicle: ['refuel', 'vehicle_log'],
+      log: ['log', 'event', 'milestone', 'memory', 'general'],
+      message: null,
+      all: null,
+    };
+    const logTypes = TYPE_LOG_TYPES[type as string] ?? null;
+
+    const items: any[] = [];
+
+    // 1) 日志（系统日志 + 家庭日志）
+    if (type === 'all' || logTypes !== null) {
+      const logs = await prisma.familyLog.findMany({
+        where: { familyId, ...(logTypes ? { logType: { in: logTypes } } : {}) },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: takeAll,
+        include: {
+          user: { select: { id: true, nickname: true, avatar: true } },
+          entity: { select: { id: true, name: true, type: true, icon: true } },
+        },
+      });
+      for (const l of logs) {
+        items.push({
+          id: l.id,
+          source: 'log',
+          type: l.logType,
+          title: l.title,
+          content: l.content,
+          actorName: l.user?.nickname || '家庭成员',
+          actorId: l.userId,
+          createdAt: l.createdAt,
+          date: l.logDate,
+          entityId: l.entityId,
+          entityName: l.entity?.name ?? null,
+          entityType: l.entity?.type ?? null,
+          pics: l.pics ? String(l.pics).split(',').filter(Boolean) : [],
+          attributes: extractAttributes(l),
+        });
+      }
+    }
+
+    // 2) 留言板（type=message 或 all）
+    if (type === 'message' || type === 'all') {
+      const msgs = await prisma.familyMessage.findMany({
+        where: { familyId },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: takeAll,
+        include: { user: { select: { id: true, nickname: true, avatar: true } } },
+      });
+      for (const m of msgs) {
+        let pics: string[] = [];
+        try { pics = m.pics ? JSON.parse(m.pics) : []; } catch { pics = []; }
+        const kind = m.type === 'mood' ? '条心情' : m.type === 'announcement' ? '条公告' : m.type === 'photo' ? '张照片' : '条留言';
+        items.push({
+          id: m.id,
+          source: 'message',
+          type: m.type,
+          title: `${m.user?.nickname || '家庭成员'} 发了${kind}`,
+          content: m.content,
+          actorName: m.user?.nickname || '家庭成员',
+          actorId: m.userId,
+          createdAt: m.createdAt,
+          date: m.createdAt ? String(m.createdAt).slice(0, 10) : null,
+          entityId: null,
+          entityName: null,
+          entityType: null,
+          pics,
+          attributes: {},
+        });
+      }
+    }
+
+    items.sort((a, b) => (String(b.createdAt) < String(a.createdAt) ? -1 : 1));
+    res.json(success({ items: items.slice(skip, skip + sizeNum), total: items.length, page: pageNum, size: sizeNum }));
+  })
+);
+
 export default router;

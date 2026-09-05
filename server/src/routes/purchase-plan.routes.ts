@@ -44,6 +44,8 @@ router.post(
         userId: user.id,
         title: title || "日常采购",
         items: items ? JSON.stringify(items) : "[]",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
       }
     });
 

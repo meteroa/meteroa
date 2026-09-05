@@ -20,8 +20,16 @@ const getEnvApiUrl = () => {
 };
 
 const config = {
-  // API 基础地址
-  baseUrl: getEnvApiUrl(),
+  // API 基础地址：优先用登录页保存的运行时地址，否则用环境变量默认值
+  get baseUrl() {
+    try {
+      const saved = typeof uni !== 'undefined' && typeof uni.getStorageSync === 'function'
+        ? uni.getStorageSync('familyhub_api_base')
+        : '';
+      if (saved) return saved;
+    } catch (e) { /* ignore */ }
+    return getEnvApiUrl();
+  },
 
   // 是否为开发模式
   isDev,
@@ -32,6 +40,8 @@ const config = {
   // Token 存储键名
   tokenKey: 'familyhub_token',
   userKey: 'familyhub_user',
+  // 服务器地址存储键名（登录页可改，运行时生效）
+  apiBaseKey: 'familyhub_api_base',
 };
 
 export default config;

@@ -24,7 +24,8 @@ const TRANSPORT_SUBCATEGORIES = [
   { name: '停车费', icon: 'parking', sort: 5 },
   { name: '过路费', icon: 'toll', sort: 6 },
   { name: '洗车', icon: 'wash', sort: 7 },
-  { name: '其他杂项', icon: 'other', sort: 8 },
+  { name: '违章罚款', icon: 'fine', sort: 8 },
+  { name: '其他杂项', icon: 'other', sort: 9 },
 ];
 
 export async function seedDefaultCategories(): Promise<void> {
@@ -77,5 +78,6 @@ export const EXPENSE_TYPE_CATEGORY_MAP: Record<string, string> = {
   parking: '停车费',
   toll: '过路费',
   wash: '洗车',
+  fine: '违章罚款',
   other: '其他杂项',
 };

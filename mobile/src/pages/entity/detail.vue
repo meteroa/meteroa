@@ -19,6 +19,13 @@
           </view>
         </view>
 
+        <!-- Time Range Banner -->
+        <view class="time-range-banner" @click="goToSettings">
+          <text class="banner-icon">🕒</text>
+          <text class="banner-text">当前展示数据时间：{{ timeRangeLabel }}</text>
+          <text class="banner-link">系统设置 ›</text>
+        </view>
+
         <!-- Stats Bar -->
         <view class="hero-stats-grid">
           <view class="stat-col">
@@ -61,7 +68,7 @@
             <view class="ev-card">
               <view class="ev-header">
                 <text class="ev-title">{{ ev.action || ev.title || '系统事件' }}</text>
-                <text class="ev-date">{{ ev.logDate || ev.createdAt?.substring(0, 10) }}</text>
+                <text class="ev-date">{{ formatLogDate(ev) }}</text>
               </view>
               <view v-if="ev.content" class="ev-desc">
                 <FHMentionText :text="ev.content" />
@@ -156,12 +163,50 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
-import { onLoad } from '@dcloudio/uni-app';
+import { onLoad, onShow } from '@dcloudio/uni-app';
 import { api } from '../../utils/api';
 import config from '../../config/index';
 import FHHeader from '../../components/FHHeader.vue';
 import FHTabbar from '../../components/FHTabbar.vue';
 import FHMentionText from '../../components/FHMentionText.vue';
+
+const timeRangeLabel = ref('最近 1 个月');
+const dateParams = ref<{ startDate?: string; endDate?: string }>({});
+
+function setupTimeRange() {
+  const stored = uni.getStorageSync('familyhub_detail_time_range');
+  const months = stored !== undefined && stored !== '' ? Number(stored) : 1;
+  if (months === 0) {
+    timeRangeLabel.value = '全部时间';
+    dateParams.value = {};
+    return;
+  }
+  if (months === 1) timeRangeLabel.value = '最近 1 个月';
+  else if (months === 3) timeRangeLabel.value = '最近 3 个月';
+  else if (months === 6) timeRangeLabel.value = '最近 6 个月';
+  else if (months === 12) timeRangeLabel.value = '最近 1 年';
+  else timeRangeLabel.value = `最近 ${months} 个月`;
+
+  const now = new Date();
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
+  const start = new Date(now.getFullYear(), now.getMonth() - months, now.getDate(), 0, 0, 0);
+
+  const format = (d: Date) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+
+  dateParams.value = {
+    startDate: format(start),
+    endDate: format(end)
+  };
+}
+
+function goToSettings() {
+  uni.navigateTo({ url: '/pages/settings/index' });
+}
 
 const entity = ref<any>(null);
 const summary = ref<any>(null);
@@ -198,11 +243,22 @@ function getEntityIconUrl(icon: string, type: string) {
 }
 
 const displayMeta = computed(() => {
-  if (!entity.value || !entity.value.meta) return {};
+  if (!entity.value) return {};
   const res: Record<string, any> = {};
-  for (const [k, v] of Object.entries(entity.value.meta)) {
-    if (v !== '' && v !== null && v !== undefined) {
-      res[k] = v;
+  if (entity.value.meta) {
+    for (const [k, v] of Object.entries(entity.value.meta)) {
+      // 跳过空值与数组/对象（如 customProperties: []）
+      if (v !== '' && v !== null && v !== undefined && typeof v !== 'object') {
+        res[k] = v;
+      }
+    }
+  }
+  if (entity.value.vehicleDetail) {
+    const ignoreKeys = ['id', 'entityId', 'createdAt', 'updatedAt', 'status'];
+    for (const [k, v] of Object.entries(entity.value.vehicleDetail)) {
+      if (!ignoreKeys.includes(k) && v !== '' && v !== null && v !== undefined && typeof v !== 'object') {
+        res[k] = v;
+      }
     }
   }
   return res;
@@ -217,14 +273,27 @@ function formatKey(key: string) {
     role: '角色', phone: '电话', birthday: '生日', sysPermission: '权限',
     bloodType: '血型', allergyHistory: '过敏史', emergencyContact: '紧急联系人',
     brand: '品牌', series: '车系', plate: '车牌', vin: '车架号', fuelType: '动力类型',
+    modelYear: '年份/款型', model: '详细车型', currentMileage: '当前里程',
+    defaultPrice: '默认油底价/过路费', batteryCapacity: '电池容量', tankCapacity: '油箱容量',
+    purchaseDate: '购置日期', purchaseAmount: '购置金额', insuranceExpiry: '保险到期日', inspectionExpiry: '年检到期日',
     address: '地址', area: '面积', propertyInfo: '物业信息', breed: '品种', age: '年龄',
-    vaccineInfo: '疫苗记录', ipAddress: 'IP地址', macAddress: 'MAC地址'
+    vaccineInfo: '疫苗记录', ipAddress: 'IP地址', macAddress: 'MAC地址', description: '说明/备注'
   };
   return map[key] || key;
 }
 
+function formatLogDate(ev: any) {
+  if (ev.logDate) return ev.logDate;
+  if (!ev.createdAt || ev.createdAt === 'CURRENT_TIMESTAMP') {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  return ev.createdAt.substring(0, 10);
+}
+
 async function loadEntityData(idOrName: { id?: number; name?: string }) {
   try {
+    setupTimeRange();
     let targetId = idOrName.id;
 
     if (!targetId && idOrName.name) {
@@ -243,7 +312,7 @@ async function loadEntityData(idOrName: { id?: number; name?: string }) {
 
     const [detRes, sumRes] = await Promise.all([
       api.getEntity(targetId),
-      api.getEntitySummary(targetId)
+      api.getEntitySummary(targetId, true, dateParams.value)
     ]);
 
     if (detRes.code === 200 && detRes.data) {
@@ -253,8 +322,10 @@ async function loadEntityData(idOrName: { id?: number; name?: string }) {
       summary.value = sumRes.data;
     }
 
-    // Load timeline & records for entity
+    // Load timeline, records & todos for entity
     loadTimeline(targetId);
+    loadRecords(targetId);
+    loadTodos(targetId);
   } catch (e) {
     console.error(e);
   }
@@ -262,9 +333,40 @@ async function loadEntityData(idOrName: { id?: number; name?: string }) {
 
 async function loadTimeline(entityId: number) {
   try {
-    const res = await api.getEventTimeline({ entityId });
+    const [tlRes, flRes] = await Promise.allSettled([
+      api.getEventTimeline({ entityId, ...dateParams.value }),
+      api.getFamilyLogs('', '', 1, 30, entityId)
+    ]);
+    let list: any[] = [];
+    if (tlRes.status === "fulfilled" && tlRes.value.code === 200) {
+      list = list.concat(tlRes.value.data?.items || []);
+    }
+    if (flRes.status === "fulfilled" && flRes.value.code === 200) {
+      list = list.concat(flRes.value.data?.items || []);
+    }
+    list.sort((a, b) => String(b.createdAt || b.logDate || '').localeCompare(String(a.createdAt || a.logDate || '')));
+    timelineEvents.value = list;
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+async function loadRecords(entityId: number) {
+  try {
+    const res = await api.getRecords(undefined, 1, 50, { entityId, ...dateParams.value });
     if (res.code === 200 && res.data) {
-      timelineEvents.value = res.data.items || res.data || [];
+      records.value = res.data.items || res.data || [];
+    }
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+async function loadTodos(entityId: number) {
+  try {
+    const res = await api.getTodos({ entityId, ...dateParams.value });
+    if (res.code === 200 && res.data) {
+      todos.value = res.data.items || res.data || [];
     }
   } catch (e) {
     console.error(e);
@@ -282,6 +384,12 @@ onLoad((options: any) => {
     loadEntityData({ name: decodeURIComponent(options.name) });
   }
 });
+
+onShow(() => {
+  if (entity.value?.id) {
+    loadEntityData({ id: entity.value.id });
+  }
+});
 </script>
 
 <style scoped>
@@ -296,6 +404,7 @@ onLoad((options: any) => {
 
 .content-scroll {
   flex: 1;
+  height: 0;
   padding: 24rpx;
   box-sizing: border-box;
 }
@@ -314,8 +423,23 @@ onLoad((options: any) => {
   display: flex;
   align-items: center;
   gap: 24rpx;
-  margin-bottom: 28rpx;
+  margin-bottom: 24rpx;
 }
+
+.time-range-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #f8fafc;
+  border: 1rpx solid #e2e8f0;
+  padding: 14rpx 20rpx;
+  border-radius: 16rpx;
+  margin-bottom: 24rpx;
+  cursor: pointer;
+}
+.banner-icon { font-size: 26rpx; margin-right: 12rpx; }
+.banner-text { font-size: 24rpx; color: #475569; flex: 1; font-weight: 500; }
+.banner-link { font-size: 22rpx; color: #1fbe6b; font-weight: 600; }
 
 .entity-avatar-box {
   width: 112rpx;
@@ -537,6 +661,29 @@ onLoad((options: any) => {
   color: #5f6368;
   margin-top: 10rpx;
 }
+
+/* 关联收支 */
+.records-list { display: flex; flex-direction: column; gap: 16rpx; }
+.rec-item { display: flex; align-items: center; justify-content: space-between; background: #ffffff; border: 1rpx solid #e5e5e5; border-radius: 20rpx; padding: 20rpx 24rpx; }
+.rec-left { display: flex; align-items: center; gap: 16rpx; }
+.rec-icon { width: 64rpx; height: 64rpx; border-radius: 16rpx; display: flex; align-items: center; justify-content: center; background: #f3f4f6; font-size: 28rpx; }
+.rec-info { display: flex; flex-direction: column; gap: 2rpx; }
+.rec-cat { font-size: 28rpx; font-weight: 600; color: #1a1a1a; }
+.rec-date { font-size: 22rpx; color: #9ca3af; }
+.rec-amount { font-size: 30rpx; font-weight: 700; }
+.rec-amount.income { color: #07c160; }
+.rec-amount.expense { color: #ea5b5b; }
+
+/* 相关待办 */
+.todos-list { display: flex; flex-direction: column; gap: 16rpx; }
+.todo-card { background: #ffffff; border: 1rpx solid #e5e5e5; border-radius: 20rpx; padding: 20rpx 24rpx; }
+.todo-main { display: flex; flex-direction: column; gap: 8rpx; }
+.todo-title { font-size: 28rpx; font-weight: 600; color: #1a1a1a; }
+.todo-title.done { text-decoration: line-through; color: #9ca3af; }
+.todo-sub { display: flex; gap: 20rpx; font-size: 22rpx; color: #9ca3af; }
+
+.expand-btn { display: flex; align-items: center; justify-content: center; gap: 6rpx; margin-top: 16rpx; font-size: 26rpx; color: #1fbe6b; font-weight: 600; padding: 12rpx; }
+
 
 /* Children Grid */
 .children-grid {

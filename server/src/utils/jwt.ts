@@ -12,13 +12,15 @@ function base64UrlDecode(data: string): Buffer {
 
 export interface JwtPayload {
   sub: number;
+  role?: 'user' | 'admin';
   exp: number;
 }
 
-export function createAccessToken(userId: number): string {
+export function createAccessToken(userId: number, role: 'user' | 'admin' = 'user'): string {
   const header = { alg: 'HS256', typ: 'JWT' };
   const payload = {
     sub: userId,
+    role,
     exp: Math.floor(Date.now() / 1000) + config.jwt.expireDays * 24 * 60 * 60,
   };
 

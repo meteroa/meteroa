@@ -16,6 +16,7 @@ const VALID_EXPENSE_TYPES = [
   'parking',
   'toll',
   'wash',
+  'fine',
   'other',
 ];
 

@@ -9,30 +9,39 @@ import { AppError } from '../middleware/error';
 
 const router = Router();
 
-// Configure storage
+const IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+
+function isPdf(file: Express.Multer.File): boolean {
+  return file.mimetype === 'application/pdf' || /\.pdf$/i.test(file.originalname);
+}
+
+function ensureDir(dir: string) {
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+}
+
+// 根据文件类型分目录存储：图片 → uploads/images，PDF → uploads/files
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    const uploadDir = path.join(process.cwd(), 'uploads', 'images');
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
-    }
-    cb(null, uploadDir);
+    const dir = isPdf(file) ? 'uploads/files' : 'uploads/images';
+    ensureDir(path.join(process.cwd(), dir));
+    cb(null, dir);
   },
   filename: (req, file, cb) => {
     const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-    cb(null, uniqueSuffix + path.extname(file.originalname));
+    cb(null, uniqueSuffix + path.extname(file.originalname).toLowerCase());
   },
 });
 
 const upload = multer({
   storage,
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
+  limits: { fileSize: 20 * 1024 * 1024 }, // 20MB
   fileFilter: (req, file, cb) => {
-    const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
-    if (allowedMimeTypes.includes(file.mimetype)) {
+    const isImage = IMAGE_MIMES.includes(file.mimetype);
+    const isPdfFile = isPdf(file);
+    if (isImage || isPdfFile) {
       cb(null, true);
     } else {
-      cb(new AppError(400, 'Invalid file type. Only JPG, PNG, GIF, and WEBP are allowed.') as any, false);
+      cb(new AppError(400, '仅支持图片 (JPG/PNG/GIF/WEBP) 或 PDF 文件') as any, false);
     }
   },
 });
@@ -46,9 +55,14 @@ router.post(
       throw new AppError(400, 'No file uploaded');
     }
 
-    // Return the URL for the uploaded file
-    const fileUrl = `/uploads/images/${req.file.filename}`;
-    res.json(success({ url: fileUrl }));
+    const isPdfFile = isPdf(req.file);
+    const fileUrl = `/uploads/${isPdfFile ? 'files' : 'images'}/${req.file.filename}`;
+    res.json(success({
+      url: fileUrl,
+      name: req.file.originalname,
+      size: req.file.size,
+      type: isPdfFile ? 'pdf' : 'image',
+    }));
   }
 );
 
