@@ -5,7 +5,7 @@ export const ADMIN_TOKEN_KEY = 'admin_token'
 export const ADMIN_API_BASE_KEY = 'admin_api_base'
 
 function resolveBase(): string {
-  return localStorage.getItem(ADMIN_API_BASE_KEY) || 'http://localhost:8001/api'
+  return localStorage.getItem(ADMIN_API_BASE_KEY) || import.meta.env.VITE_API_BASE_URL || '/api'
 }
 
 const client = axios.create({
@@ -33,13 +33,24 @@ client.interceptors.response.use(
   }
 )
 
-export async function request<T>(url: string, method = 'GET', data?: unknown): Promise<ApiResponse<T>> {
+export async function request<T>(
+  url: string,
+  method = 'GET',
+  data?: unknown,
+  headers?: Record<string, string>
+): Promise<ApiResponse<T>> {
+  const isFormData = typeof FormData !== 'undefined' && data instanceof FormData
+  const reqHeaders = { ...(headers || {}) }
+  if (isFormData) {
+    reqHeaders['Content-Type'] = 'multipart/form-data'
+  }
   const res = await client.request<ApiResponse<T>>({
     url,
     method,
     data,
     baseURL: resolveBase(),
     params: method === 'GET' ? data : undefined,
+    headers: Object.keys(reqHeaders).length > 0 ? reqHeaders : undefined,
   })
   return res.data
 }

@@ -55,8 +55,8 @@ onMounted(() => { load(); loadFamilies() })
   <div>
     <el-card>
       <div class="flex flex-wrap gap-3 mb-4 items-center">
-        <el-input v-model="query.keyword" placeholder="搜索采购标题" clearable class="w-52" @keyup.enter="onSearch" />
-        <el-select v-model="query.status" placeholder="状态" clearable class="w-28" @change="onStatusChange">
+        <el-input v-model="query.keyword" placeholder="搜索采购标题" clearable class="w-60" @keyup.enter="onSearch" />
+        <el-select v-model="query.status" placeholder="状态" clearable class="w-36" @change="onStatusChange">
           <el-option label="待办" :value="0" />
           <el-option label="已完成" :value="1" />
         </el-select>

@@ -40,12 +40,26 @@ export function getUsers(params: { page?: number; size?: number; keyword?: strin
   )
 }
 
-export function updateUser(id: number, data: { phone?: string; nickname?: string; gender?: string; birthday?: string; status?: number; password?: string }) {
+export function uploadAdminFile(file: File) {
+  const fd = new FormData()
+  fd.append('file', file)
+  return request<{ url: string; filename: string; originalName: string; size: number; mimeType: string }>(
+    '/admin/upload',
+    'POST',
+    fd
+  )
+}
+
+export function updateUser(id: number, data: { phone?: string; nickname?: string; gender?: string; birthday?: string; status?: number; password?: string; avatar?: string }) {
   return request<{ id: number }>(`/admin/users/${id}`, 'PUT', data)
 }
 
 export function deleteUser(id: number) {
   return request<{ success: boolean }>(`/admin/users/${id}`, 'DELETE')
+}
+
+export function batchDeleteUsers(ids: number[]) {
+  return request<{ success: boolean; count: number }>('/admin/users/batch-delete', 'POST', { ids })
 }
 
 export interface AdminAccountingRow {
@@ -103,14 +117,37 @@ export function deleteAccountingRecord(id: number) {
   return request<{ success: boolean }>(`/admin/accounting/records/${id}`, 'DELETE')
 }
 
+export function batchDeleteAccounting(ids: number[]) {
+  return request<{ success: boolean; count: number }>('/admin/accounting/records/batch-delete', 'POST', { ids })
+}
+
 export function getEntities(params: { page?: number; size?: number; keyword?: string; type?: string; familyId?: number }) {
   return request<{ total: number; page: number; size: number; items: AdminEntityRow[] }>(
     `/admin/entities${toQs(params as Record<string, unknown>)}`
   )
 }
 
-export function deleteEntity(id: number) {
-  return request<{ success: boolean }>(`/admin/entities/${id}`, 'DELETE')
+export function deleteEntity(id: number, opts?: { hard?: boolean; action?: 'restore' }) {
+  const q = new URLSearchParams()
+  if (opts?.hard) q.set('hard', '1')
+  if (opts?.action) q.set('action', opts.action)
+  const qs = q.toString()
+  return request<{ success?: boolean; archived?: boolean; hardDeleted?: boolean; restored?: boolean }>(
+    `/admin/entities/${id}${qs ? '?' + qs : ''}`,
+    'DELETE'
+  )
+}
+
+export function restoreEntity(id: number) {
+  return deleteEntity(id, { action: 'restore' })
+}
+
+export function batchDeleteEntities(ids: number[], hard?: boolean) {
+  return request<{ success: boolean; count: number; hardDeleted?: boolean; archived?: boolean }>(
+    '/admin/entities/batch-delete',
+    'POST',
+    { ids, hard }
+  )
 }
 
 export interface AdminTodoRow {
@@ -143,6 +180,10 @@ export function getTodos(params: { page?: number; size?: number; keyword?: strin
 
 export function deleteTodo(id: number) {
   return request<{ success: boolean }>(`/admin/todos/${id}`, 'DELETE')
+}
+
+export function batchDeleteTodos(ids: number[]) {
+  return request<{ success: boolean; count: number }>('/admin/todos/batch-delete', 'POST', { ids })
 }
 
 export function getFamilies(params: { page?: number; size?: number; keyword?: string }) {
@@ -310,6 +351,10 @@ export function deleteNote(id: number) {
   return request<{ success: boolean }>(`/admin/notes/${id}`, 'DELETE')
 }
 
+export function batchDeleteNotes(ids: number[]) {
+  return request<{ success: boolean; count: number }>('/admin/notes/batch-delete', 'POST', { ids })
+}
+
 export interface AdminPurchaseRow {
   id: number; familyId: number; familyName: string; userId: number; creatorName: string
   title: string; status: number; items: string; totalAmount: string | null; createdAt: string
@@ -344,6 +389,10 @@ export function deleteDate(id: number) {
   return request<{ success: boolean }>(`/admin/dates/${id}`, 'DELETE')
 }
 
+export function batchDeleteDates(ids: number[]) {
+  return request<{ success: boolean; count: number }>('/admin/dates/batch-delete', 'POST', { ids })
+}
+
 export interface AdminMessageRow {
   id: number; familyId: number; familyName: string; userId: number; creatorName: string
   type: string; content: string; createdAt: string
@@ -364,19 +413,36 @@ export function deleteMessage(id: number) {
 export interface AdminAssetRow {
   id: number; familyId: number; familyName: string; userId: number; creatorName: string
   name: string; assetType: string; value: string; cost: string | null; purchaseDate: string | null
-  location: string | null; description: string | null; status: number; createdAt: string
+  location: string | null; description: string | null; pics: string | null; ownerId: number | null; status: number; createdAt: string
 }
-export function getAssets(params: { page?: number; size?: number; keyword?: string; assetType?: string; familyId?: number }) {
+export function getAssets(params: { page?: number; size?: number; keyword?: string; assetType?: string; familyId?: number; status?: number }) {
   return request<{ total: number; page: number; size: number; items: AdminAssetRow[] }>(`/admin/assets${toQs(params as Record<string, unknown>)}`)
 }
-export function createAsset(data: { familyId: number; name: string; assetType?: string; value?: string; cost?: string; purchaseDate?: string; location?: string; description?: string; userId?: number }) {
+export function createAsset(data: { familyId: number; name: string; assetType?: string; value?: string; cost?: string; purchaseDate?: string; location?: string; description?: string; userId?: number; pics?: string; ownerId?: number }) {
   return request<{ id: number }>('/admin/assets', 'POST', data)
 }
-export function updateAsset(id: number, data: { name?: string; assetType?: string; value?: string; cost?: string; purchaseDate?: string; location?: string; description?: string; status?: number }) {
+export function updateAsset(id: number, data: { name?: string; assetType?: string; value?: string; cost?: string; purchaseDate?: string; location?: string; description?: string; status?: number; pics?: string; ownerId?: number }) {
   return request<{ id: number }>(`/admin/assets/${id}`, 'PUT', data)
 }
-export function deleteAsset(id: number) {
-  return request<{ success: boolean }>(`/admin/assets/${id}`, 'DELETE')
+export function deleteAsset(id: number, opts?: { hard?: boolean; action?: 'restore' }) {
+  const q = new URLSearchParams()
+  if (opts?.hard) q.set('hard', '1')
+  if (opts?.action) q.set('action', opts.action)
+  const qs = q.toString()
+  return request<{ success?: boolean; archived?: boolean; hardDeleted?: boolean; restored?: boolean; fileCleaned?: boolean; retainedFiles?: string[] }>(
+    `/admin/assets/${id}${qs ? '?' + qs : ''}`,
+    'DELETE'
+  )
+}
+export function restoreAsset(id: number) {
+  return deleteAsset(id, { action: 'restore' })
+}
+export function batchDeleteAssets(ids: number[], hard?: boolean) {
+  return request<{ success: boolean; count: number; hardDeleted?: boolean; archived?: boolean }>(
+    '/admin/assets/batch-delete',
+    'POST',
+    { ids, hard }
+  )
 }
 
 export interface AdminFileRow {
@@ -387,11 +453,34 @@ export interface AdminFileRow {
 export function getFiles(params: { page?: number; size?: number; keyword?: string; category?: string; familyId?: number }) {
   return request<{ total: number; page: number; size: number; items: AdminFileRow[] }>(`/admin/files${toQs(params as Record<string, unknown>)}`)
 }
-export function updateFile(id: number, data: { name?: string; category?: string; remark?: string; expiryDate?: string; isPrivate?: number }) {
+export function createFile(data: { familyId: number; name: string; category?: string; fileUrl: string; tags?: string; size?: number; expiryDate?: string; remark?: string; isPrivate?: number }) {
+  return request<{ id: number }>('/admin/files', 'POST', data)
+}
+export function updateFile(id: number, data: { name?: string; category?: string; remark?: string; expiryDate?: string; isPrivate?: number; tags?: string; fileUrl?: string }) {
   return request<{ id: number }>(`/admin/files/${id}`, 'PUT', data)
 }
+export function checkFileReferences(url: string, excludeTable?: string, excludeId?: number) {
+  return request<{ references: { table: string; id: number; name: string }[] }>(
+    '/admin/files/check-refs',
+    'POST',
+    { url, excludeTable, excludeId }
+  )
+}
 export function deleteFile(id: number) {
-  return request<{ success: boolean }>(`/admin/files/${id}`, 'DELETE')
+  return request<{
+    success: boolean
+    fileCleaned?: boolean
+    fileMessage?: string
+    references?: { table: string; id: number; name: string }[]
+  }>(`/admin/files/${id}`, 'DELETE')
+}
+export function batchDeleteFiles(ids: number[]) {
+  return request<{
+    success: boolean
+    deletedCount: number
+    cleanedFilesCount: number
+    retainedFiles: { name: string; message: string; references: any[] }[]
+  }>('/admin/files/batch-delete', 'POST', { ids })
 }
 
 export interface AdminBiographyRow {
@@ -407,9 +496,13 @@ export function createBiography(data: { familyId: number; title: string; entityI
 export function updateBiography(id: number, data: { entityId?: number; title?: string; content?: string; periodStart?: string; periodEnd?: string }) {
   return request<{ id: number }>(`/admin/biographies/${id}`, 'PUT', data)
 }
-export function deleteBiography(id: number) {
-  return request<{ success: boolean }>(`/admin/biographies/${id}`, 'DELETE')
+export function deleteBiography(idOrIds: number | number[]) {
+  if (Array.isArray(idOrIds)) {
+    return request<{ success: boolean; count: number }>('/admin/biographies', 'DELETE', { ids: idOrIds })
+  }
+  return request<{ success: boolean }>(`/admin/biographies/${idOrIds}`, 'DELETE')
 }
+export const batchDeleteBiographies = (ids: number[]) => deleteBiography(ids)
 
 export interface AdminRewardRuleRow {
   id: number; familyId: number; familyName: string; title: string; type: string; points: number
@@ -424,15 +517,19 @@ export function createRewardRule(data: { familyId: number; title: string; type?:
 export function updateRewardRule(id: number, data: { title?: string; type?: string; points?: number; description?: string; status?: number }) {
   return request<{ id: number }>(`/admin/rewards/rules/${id}`, 'PUT', data)
 }
-export function deleteRewardRule(id: number) {
-  return request<{ success: boolean }>(`/admin/rewards/rules/${id}`, 'DELETE')
+export function deleteRewardRule(idOrIds: number | number[]) {
+  if (Array.isArray(idOrIds)) {
+    return request<{ success: boolean; count: number }>('/admin/rewards/rules', 'DELETE', { ids: idOrIds })
+  }
+  return request<{ success: boolean }>(`/admin/rewards/rules/${idOrIds}`, 'DELETE')
 }
+export const batchDeleteRewardRules = (ids: number[]) => deleteRewardRule(ids)
 
 export interface AdminRewardRecordRow {
   id: number; familyId: number; familyName: string; entityId: number; entityName: string
   title: string; type: string; points: number; status: number; remark: string | null; createdAt: string
 }
-export function getRewardRecords(params: { page?: number; size?: number; status?: number; familyId?: number }) {
+export function getRewardRecords(params: { page?: number; size?: number; status?: number; familyId?: number; keyword?: string }) {
   return request<{ total: number; page: number; size: number; items: AdminRewardRecordRow[] }>(`/admin/rewards/records${toQs(params as Record<string, unknown>)}`)
 }
 export function createRewardRecord(data: { familyId: number; entityId: number; title: string; type?: string; points?: number; status?: number; remark?: string }) {
@@ -441,37 +538,132 @@ export function createRewardRecord(data: { familyId: number; entityId: number; t
 export function updateRewardRecord(id: number, data: { status: number }) {
   return request<{ id: number }>(`/admin/rewards/records/${id}`, 'PUT', data)
 }
-export function deleteRewardRecord(id: number) {
-  return request<{ success: boolean }>(`/admin/rewards/records/${id}`, 'DELETE')
+export function deleteRewardRecord(idOrIds: number | number[]) {
+  if (Array.isArray(idOrIds)) {
+    return request<{ success: boolean; count: number }>('/admin/rewards/records', 'DELETE', { ids: idOrIds })
+  }
+  return request<{ success: boolean }>(`/admin/rewards/records/${idOrIds}`, 'DELETE')
 }
+export const batchDeleteRewardRecords = (ids: number[]) => deleteRewardRecord(ids)
 
 export interface AdminVehicleRow {
-  id: number; familyId: number; familyName: string; name: string; status: number
-  plate: string; fuelCount: number; expenseCount: number
+  id: number
+  familyId: number
+  familyName: string
+  name: string
+  status: number
+  icon: string | null
+  ownerId: number | null
+  brand: string
+  series: string
+  modelYear: string
+  model: string
+  plate: string
+  currentMileage: number
+  fuelType: string
+  defaultPrice: string
+  purchaseDate: string | null
+  purchaseAmount: string | null
+  vin: string | null
+  insuranceExpiry: string | null
+  inspectionExpiry: string | null
+  assetId: number | null
+  value: string
+  cost: string | null
+  pics: string | null
+  fuelCount: number
+  expenseCount: number
 }
 export function getVehicles(params: { page?: number; size?: number; keyword?: string; familyId?: number }) {
   return request<{ total: number; page: number; size: number; items: AdminVehicleRow[] }>(`/admin/vehicles${toQs(params as Record<string, unknown>)}`)
 }
-export function createVehicle(data: { familyId: number; name: string; plate?: string }) {
+export function createVehicle(data: {
+  familyId: number
+  name?: string
+  plate?: string
+  brand?: string
+  series?: string
+  modelYear?: string
+  model?: string
+  purchaseDate?: string
+  purchaseAmount?: string
+  currentMileage?: number
+  fuelType?: string
+  defaultPrice?: string
+  vin?: string
+  insuranceExpiry?: string
+  inspectionExpiry?: string
+  value?: string
+  cost?: string
+  pics?: string
+  ownerId?: number
+}) {
   return request<{ id: number }>('/admin/vehicles', 'POST', data)
 }
-export function updateVehicle(id: number, data: { name?: string; plate?: string; status?: number }) {
+export function updateVehicle(
+  id: number,
+  data: {
+    name?: string
+    plate?: string
+    brand?: string
+    series?: string
+    modelYear?: string
+    model?: string
+    purchaseDate?: string
+    purchaseAmount?: string
+    currentMileage?: number
+    fuelType?: string
+    defaultPrice?: string
+    vin?: string
+    insuranceExpiry?: string
+    inspectionExpiry?: string
+    value?: string
+    cost?: string
+    pics?: string
+    ownerId?: number
+    status?: number
+  }
+) {
   return request<{ id: number }>(`/admin/vehicles/${id}`, 'PUT', data)
 }
-export function deleteVehicle(id: number) {
-  return request<{ success: boolean }>(`/admin/vehicles/${id}`, 'DELETE')
+export function deleteVehicle(id: number, opts?: { hard?: boolean; action?: 'restore' }) {
+  const q = new URLSearchParams()
+  if (opts?.hard) q.set('hard', '1')
+  if (opts?.action) q.set('action', opts.action)
+  const qs = q.toString()
+  return request<{ success?: boolean; archived?: boolean; hardDeleted?: boolean; restored?: boolean }>(
+    `/admin/vehicles/${id}${qs ? '?' + qs : ''}`,
+    'DELETE'
+  )
+}
+export function restoreVehicle(id: number) {
+  return deleteVehicle(id, { action: 'restore' })
+}
+export function batchDeleteVehicles(ids: number[], hard?: boolean) {
+  return request<{ success: boolean; count: number; hardDeleted?: boolean; archived?: boolean }>(
+    '/admin/vehicles/batch-delete',
+    'POST',
+    { ids, hard }
+  )
 }
 export interface AdminFuelRow {
   id: number; entityId: number; vehicleName: string; familyId: number; familyName: string
   fuelDate: string; mileage: number; unitPrice: string; volume: string; actualAmount: string
   station: string | null; remark: string | null
 }
-export function getFuel(params: { page?: number; size?: number; vehicleId?: number; familyId?: number }) {
+export function getFuel(params: { page?: number; size?: number; vehicleId?: number; familyId?: number; keyword?: string }) {
   return request<{ total: number; page: number; size: number; items: AdminFuelRow[] }>(`/admin/fuel${toQs(params as Record<string, unknown>)}`)
 }
-export function deleteFuel(id: number) {
-  return request<{ success: boolean }>(`/admin/fuel/${id}`, 'DELETE')
+export function updateFuel(id: number, data: { fuelDate?: string; mileage?: number; unitPrice?: string; volume?: string; actualAmount?: string; station?: string; remark?: string }) {
+  return request<{ id: number }>(`/admin/fuel/${id}`, 'PUT', data)
 }
+export function deleteFuel(idOrIds: number | number[]) {
+  if (Array.isArray(idOrIds)) {
+    return request<{ success: boolean; count: number }>('/admin/fuel', 'DELETE', { ids: idOrIds })
+  }
+  return request<{ success: boolean }>(`/admin/fuel/${idOrIds}`, 'DELETE')
+}
+export const batchDeleteFuel = (ids: number[]) => deleteFuel(ids)
 
 export interface AdminHealthMetricRow {
   id: number; entityId: number; entityName: string; familyId: number; familyName: string
@@ -482,6 +674,9 @@ export function getHealthMetrics(params: { page?: number; size?: number; metricT
 }
 export function deleteHealthMetric(id: number) {
   return request<{ success: boolean }>(`/admin/health/metrics/${id}`, 'DELETE')
+}
+export function batchDeleteHealthMetrics(ids: number[]) {
+  return request<{ success: boolean; count: number }>('/admin/health/metrics/batch-delete', 'POST', { ids })
 }
 export interface AdminHealthProfileRow {
   id: number; entityId: number; entityName: string; familyId: number; familyName: string
@@ -511,15 +706,19 @@ export interface AdminSecretRow {
 export function getSecrets(params: { page?: number; size?: number; keyword?: string; familyId?: number }) {
   return request<{ total: number; page: number; size: number; items: AdminSecretRow[] }>(`/admin/secrets${toQs(params as Record<string, unknown>)}`)
 }
-export function deleteSecret(id: number) {
-  return request<{ success: boolean }>(`/admin/secrets/${id}`, 'DELETE')
+export function deleteSecret(idOrIds: number | number[]) {
+  if (Array.isArray(idOrIds)) {
+    return request<{ success: boolean; count: number }>('/admin/secrets', 'DELETE', { ids: idOrIds })
+  }
+  return request<{ success: boolean }>(`/admin/secrets/${idOrIds}`, 'DELETE')
 }
+export const batchDeleteSecrets = (ids: number[]) => deleteSecret(ids)
 
 export interface AdminVehicleExpenseRow {
   id: number; entityId: number; vehicleName: string; familyId: number; familyName: string
   expenseType: string; expenseDate: string; amount: string; title: string; description: string | null; mileage: number | null
 }
-export function getVehicleExpenses(params: { page?: number; size?: number; vehicleId?: number; familyId?: number; expenseType?: string }) {
+export function getVehicleExpenses(params: { page?: number; size?: number; vehicleId?: number; familyId?: number; expenseType?: string; keyword?: string }) {
   return request<{ total: number; page: number; size: number; items: AdminVehicleExpenseRow[] }>(`/admin/vehicle-expenses${toQs(params as Record<string, unknown>)}`)
 }
 export function createVehicleExpense(data: { vehicleId: number; expenseType?: string; expenseDate?: string; amount: string; title?: string; description?: string; mileage?: number }) {
@@ -528,15 +727,19 @@ export function createVehicleExpense(data: { vehicleId: number; expenseType?: st
 export function updateVehicleExpense(id: number, data: { expenseType?: string; expenseDate?: string; amount?: string; title?: string; description?: string; mileage?: number }) {
   return request<{ id: number }>(`/admin/vehicle-expenses/${id}`, 'PUT', data)
 }
-export function deleteVehicleExpense(id: number) {
-  return request<{ success: boolean }>(`/admin/vehicle-expenses/${id}`, 'DELETE')
+export function deleteVehicleExpense(idOrIds: number | number[]) {
+  if (Array.isArray(idOrIds)) {
+    return request<{ success: boolean; count: number }>('/admin/vehicle-expenses', 'DELETE', { ids: idOrIds })
+  }
+  return request<{ success: boolean }>(`/admin/vehicle-expenses/${idOrIds}`, 'DELETE')
 }
+export const batchDeleteVehicleExpenses = (ids: number[]) => deleteVehicleExpense(ids)
 
 export interface AdminVehicleLogRow {
   id: number; entityId: number; vehicleName: string; familyId: number; familyName: string
   logType: string; logDate: string; title: string; content: string | null; mileage: number | null
 }
-export function getVehicleLogs(params: { page?: number; size?: number; vehicleId?: number; familyId?: number; logType?: string }) {
+export function getVehicleLogs(params: { page?: number; size?: number; vehicleId?: number; familyId?: number; logType?: string; keyword?: string }) {
   return request<{ total: number; page: number; size: number; items: AdminVehicleLogRow[] }>(`/admin/vehicle-logs${toQs(params as Record<string, unknown>)}`)
 }
 export function createVehicleLog(data: { vehicleId: number; logType?: string; logDate?: string; title: string; content?: string; mileage?: number }) {
@@ -545,9 +748,13 @@ export function createVehicleLog(data: { vehicleId: number; logType?: string; lo
 export function updateVehicleLog(id: number, data: { logType?: string; logDate?: string; title?: string; content?: string; mileage?: number }) {
   return request<{ id: number }>(`/admin/vehicle-logs/${id}`, 'PUT', data)
 }
-export function deleteVehicleLog(id: number) {
-  return request<{ success: boolean }>(`/admin/vehicle-logs/${id}`, 'DELETE')
+export function deleteVehicleLog(idOrIds: number | number[]) {
+  if (Array.isArray(idOrIds)) {
+    return request<{ success: boolean; count: number }>('/admin/vehicle-logs', 'DELETE', { ids: idOrIds })
+  }
+  return request<{ success: boolean }>(`/admin/vehicle-logs/${idOrIds}`, 'DELETE')
 }
+export const batchDeleteVehicleLogs = (ids: number[]) => deleteVehicleLog(ids)
 
 export function createFuel(data: { vehicleId: number; fuelDate: string; mileage?: number; unitPrice?: string; volume?: string; actualAmount?: string; station?: string; remark?: string }) {
   return request<{ id: number }>('/admin/fuel', 'POST', data)

@@ -8,7 +8,7 @@ const router = createRouter({
       path: '/login',
       name: 'login',
       component: () => import('@/views/admin/AdminLogin.vue'),
-      meta: { requiresAuth: false },
+      meta: { requiresAuth: false, title: '管理员登录' },
     },
     {
       path: '/',
@@ -55,6 +55,11 @@ router.beforeEach((to) => {
   if (to.name === 'login' && token) {
     return { name: 'dashboard' }
   }
+})
+
+router.afterEach((to) => {
+  const pageTitle = to.meta.title as string | undefined
+  document.title = pageTitle ? `${pageTitle} - 觅途家 · 管理后台` : '觅途家 · 管理后台'
 })
 
 export default router

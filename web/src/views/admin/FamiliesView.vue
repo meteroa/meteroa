@@ -26,6 +26,11 @@ async function load() {
 }
 function onSearch() { query.page = 1; load() }
 function onPage(p: number) { query.page = p; load() }
+function resetQuery() {
+  query.page = 1
+  query.keyword = ''
+  load()
+}
 
 const dialogVisible = ref(false)
 const editingId = ref<number | null>(null)
@@ -84,10 +89,13 @@ onMounted(load)
 <template>
   <div>
     <el-card>
-      <div class="flex flex-wrap gap-3 mb-4 items-center">
-        <el-input v-model="query.keyword" placeholder="搜索家庭名称" clearable class="w-52" @keyup.enter="onSearch" />
-        <el-button type="primary" @click="onSearch">查询</el-button>
-        <el-button type="success" @click="openCreate">新增家庭</el-button>
+      <div class="flex items-center justify-between gap-3 mb-4 flex-wrap sm:flex-nowrap">
+        <div class="flex items-center gap-2.5 flex-nowrap overflow-x-auto pb-1 shrink-0">
+          <el-input v-model="query.keyword" placeholder="搜索家庭名称" clearable class="w-52" @keyup.enter="onSearch" />
+          <el-button type="primary" @click="onSearch">查询</el-button>
+          <el-button @click="resetQuery">重置</el-button>
+        </div>
+        <el-button type="success" @click="openCreate">+ 新增家庭</el-button>
       </div>
 
       <el-table :data="rows" v-loading="loading" border stripe>
@@ -110,7 +118,15 @@ onMounted(load)
       </el-table>
 
       <div class="flex justify-end mt-4">
-        <el-pagination layout="total, prev, pager, next" :total="total" :page-size="query.size" :current-page="query.page" @current-change="onPage" />
+        <el-pagination
+          v-model:current-page="query.page"
+          v-model:page-size="query.size"
+          :page-sizes="[10, 20, 50, 100]"
+          layout="total, sizes, prev, pager, next, jumper"
+          :total="total"
+          @size-change="(sz: number) => { query.size = sz; query.page = 1; load() }"
+          @current-change="onPage"
+        />
       </div>
     </el-card>
 

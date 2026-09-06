@@ -734,9 +734,11 @@ let notifTimer: any = null;
 let lastNotifId = 0;
 
 async function pollNotifications() {
+  const token = uni.getStorageSync('fh_token');
+  if (!token) return;
   try {
     const res = await api.getNotifications();
-    if (res.code === 200) {
+    if (res && res.code === 200) {
       const list = res.data || [];
       const latest = list.reduce((m: number, n: any) => (n.id > m ? n.id : m), 0);
       if (lastNotifId > 0 && latest > lastNotifId) {
@@ -744,7 +746,9 @@ async function pollNotifications() {
       }
       lastNotifId = latest;
     }
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore network errors during reconnection */
+  }
 }
 
 onShow(() => {

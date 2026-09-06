@@ -1,0 +1,31 @@
+# ── Stage 1: Build Web Assets ──
+FROM node:20-alpine AS builder
+
+WORKDIR /app
+
+# Copy dependencies manifest
+COPY package*.json ./
+
+# Install dependencies
+RUN npm install
+
+# Copy source code and build
+COPY . .
+RUN npm run build
+
+# ── Stage 2: Nginx Production Image ──
+FROM nginx:alpine
+
+# Copy built distribution files to Nginx web root
+COPY --from=builder /app/dist /usr/share/nginx/html
+
+# Copy custom Nginx configuration
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+
+# Ensure correct file permissions to prevent 403 Forbidden issues
+RUN chmod -R 755 /usr/share/nginx/html && \
+    chown -R nginx:nginx /usr/share/nginx/html
+
+EXPOSE 80
+
+CMD ["nginx", "-g", "daemon off;"]

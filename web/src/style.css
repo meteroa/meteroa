@@ -1,15 +1,107 @@
 @import "tailwindcss";
 
 @theme {
-  --color-primary: #1fbe6b;
-  --color-primary-dark: #159b56;
-  --color-text-primary: #000000;
-  --color-text-secondary: #5f6368;
-  --color-text-muted: #8f9499;
+  --color-primary: #07c160;
+  --color-primary-dark: #059050;
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #475569;
+  --color-text-muted: #94a3b8;
   --color-bg-page: #f6f7f8;
   --color-bg-card: #ffffff;
-  --color-line: rgba(0, 0, 0, 0.08);
-  --color-danger: #ea5b5b;
-  --color-warning: #f5b942;
-  --color-info: #4c8df6;
+  --color-line: rgba(226, 232, 240, 0.8);
+  --color-danger: #ef4444;
+  --color-warning: #f59e0b;
+  --color-info: #3b82f6;
+}
+
+:root {
+  --el-color-primary: #07c160;
+  --el-color-primary-light-3: #52d490;
+  --el-color-primary-light-5: #83e0b0;
+  --el-color-primary-light-7: #b5edd0;
+  --el-color-primary-light-8: #dcf5e7;
+  --el-color-primary-light-9: #e6f8ef;
+  --el-color-primary-dark-2: #059050;
+}
+
+/* 现代化全局 Element Plus 样式精细化覆盖 */
+.el-card {
+  border-radius: 12px !important;
+  border-color: rgba(226, 232, 240, 0.8) !important;
+  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.04) !important;
+  transition: all 0.2s ease-in-out;
+}
+
+.el-card:hover {
+  box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.06), 0 2px 4px -2px rgba(15, 23, 42, 0.04) !important;
+}
+
+.el-card__body {
+  padding: 20px !important;
+}
+
+/* 表格视觉优化 */
+.el-table {
+  border-radius: 8px !important;
+  overflow: hidden;
+  --el-table-header-bg-color: #f8fafc !important;
+  --el-table-header-text-color: #475569 !important;
+  --el-table-row-hover-bg-color: #f1f5f9 !important;
+}
+
+.el-table th.el-table__cell {
+  font-weight: 600 !important;
+  font-size: 13px !important;
+}
+
+.el-table td.el-table__cell {
+  font-size: 13px !important;
+  color: #334155;
+}
+
+/* 弹窗对话框美化 */
+.el-dialog {
+  border-radius: 14px !important;
+  overflow: hidden;
+  box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.15), 0 8px 10px -6px rgba(15, 23, 42, 0.1) !important;
+}
+
+.el-dialog__header {
+  padding: 16px 20px !important;
+  margin-right: 0 !important;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.el-dialog__title {
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  color: #0f172a !important;
+}
+
+.el-dialog__body {
+  padding: 20px !important;
+}
+
+.el-dialog__footer {
+  padding: 14px 20px !important;
+  border-top: 1px solid #f1f5f9;
+  background-color: #fafbfc;
+}
+
+/* 标签 Tag 美化 */
+.el-tag {
+  border-radius: 6px !important;
+  font-weight: 500 !important;
+}
+
+/* 按钮美化 */
+.el-button {
+  border-radius: 8px !important;
+  font-weight: 500 !important;
+}
+
+/* 分页组件居中微调 */
+.el-pagination {
+  --el-pagination-button-bg-color: transparent;
+  font-size: 13px;
 }

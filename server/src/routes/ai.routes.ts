@@ -210,7 +210,7 @@ async function executeAction(familyId: number, userId: number, user: AuthRequest
         ? params.yearMonth
         : currentMonth();
       const scope = params.scope === 'mine' ? 'mine' : 'family';
-      const mineWhere = scope === 'mine' ? { userId: user.id } : {};
+      const mineWhere = scope === 'mine' && user ? { userId: user.id } : {};
       const scopePrefix = scope === 'mine' ? '我的 ' : '';
       let result = '';
 
@@ -230,7 +230,7 @@ async function executeAction(familyId: number, userId: number, user: AuthRequest
         result = `${scopePrefix}${ym} ${category?.name || '该分类'} 支出 ¥${total.toFixed(2)}`;
       } else if (queryType === 'open_todos') {
         const todos = await prisma.familyTodo.findMany({
-          where: { familyId, status: 0, ...(scope === 'mine' ? { assigneeId: user.id } : {}) },
+          where: { familyId, status: 0, ...(scope === 'mine' && user ? { assigneeId: user.id } : {}) },
           orderBy: { dueDate: 'asc' },
           take: 10,
         });
@@ -270,7 +270,7 @@ async function executeAction(familyId: number, userId: number, user: AuthRequest
         const metricType = String(params.metricType || 'blood_pressure');
         const metricLabel: Record<string, string> = { blood_pressure: '血压', weight: '体重', blood_sugar: '血糖', heart_rate: '心率', height: '身高' };
         const label = metricLabel[metricType] || metricType;
-        if (!user.personEntityId) {
+        if (!user || !user.personEntityId) {
           result = '尚未认领健康档案，请在健康页「我的健康」中选择你的档案';
         } else {
           const m = await prisma.healthMetric.findFirst({
