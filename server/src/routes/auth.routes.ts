@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { hashPassword, verifyPassword } from '../utils/password';
-import { createAccessToken } from '../utils/jwt';
+import { createAccessToken, decodeAccessToken } from '../utils/jwt';
 import { success, error } from '../utils/response';
 import { asyncHandler, AppError } from '../middleware/error';
 import { maskPhone } from '../utils/phone';
@@ -162,5 +162,32 @@ router.post(
     );
   })
 );
+
+/**
+ * @openapi
+ * /auth/validate:
+ *   all:
+ *     tags: [Auth]
+ *     summary: Validate Bearer token for reverse proxy auth_request subrequest
+ */
+router.all('/validate', (req: Request, res: Response) => {
+  if (req.method === 'OPTIONS') {
+    return res.status(204).end();
+  }
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json(error(401, 'Missing bearer token'));
+  }
+  try {
+    const token = authHeader.slice(7);
+    const payload = decodeAccessToken(token);
+    if (!payload || !payload.sub) {
+      return res.status(401).json(error(401, 'Invalid token payload'));
+    }
+    return res.status(200).json(success({ sub: payload.sub, role: payload.role || 'user' }));
+  } catch (err: any) {
+    return res.status(401).json(error(401, err?.message || 'Invalid or expired token'));
+  }
+});
 
 export default router;

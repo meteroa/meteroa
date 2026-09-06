@@ -7,11 +7,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
-- **容器化构建与 Docker Compose 统一编排部署**:
-  - 根目录新增 `docker-compose.yml`，通过桥接网络 `familyhub-network` 联通后端与后台管理，宿主机分别映射 7001 端口（后端服务 `familyhub-server`）与 7002 端口（后台管理 `familyhub-web`）；
-  - 新增 `server/Dockerfile`（Node 20 Alpine），集成 OpenSSL 依赖、Prisma Client 自动生成与 TypeScript 编译，挂载 `familyhub.db` 与 `uploads/` 实现数据与物理附件持久化；
-  - 新增 `web/Dockerfile` 与 `web/nginx.conf`，采用多阶段构建生成前端静态资源并通过 Nginx Alpine 代理分发，容器内统一执行 `chmod -R 755` 与 `chown -R nginx:nginx` 严格修复静态文件权限，杜绝 403 访问限制；
-  - Nginx 内置 SPA 路由保活（`try_files`）、50M 大文件上传配额、Gzip 压缩优化以及 `/api/`、`/uploads/` 反向代理路由。
+- **H5 移动端首页顶部滑动卡片体验增强与指标扩充 (`mobile/src/pages/tabbar/home/index.vue`)**:
+  - **轮播指示器点标**: 顶部滑动卡下方新增响应式指示器，随滑动在两卡间平滑展开与切换（财务卡对应翡翠绿，待办卡对应科技蓝紫）；
+  - **财务收支卡内容充实**: 顶部增加公历日期、农历日期（如“农历七月25日”）及实时天气；中间展示净结余与储蓄率/蓄水充盈健康度胶囊；加入支出使用进度条与当期记账笔数；底部集成收入、支出及主要开销/日均三列毛玻璃洞察卡；
+  - **待办提醒卡内容充实**: 顶部整合总待办数与紧急、今日到期、已办结三色状态徽章；列表升级为包含优先级标识与逾期/到期预警标签的富文本列表，待办清空时显示温馨空状态；底部展示整体完成率并支持快捷进入待办中心。
+
+### Fixed
+- **H5 移动端统计分析页面图表重复与高度显示截断修复 (`mobile/src/pages/statistics/index.vue`, `FHChart.vue`)**:
+  - 移除支出/收入分析模块下方冗余残留的静态支出分类占比饼图；
+  - 扩大环形图与趋势柱状图外层容器高度（环形图 500rpx，收支趋势柱状图 560rpx），彻底解决底部图例与 X 轴日期文字被截断隐藏的问题；
+  - 优化 `FHChart` 的 uCharts 配置，增加底部内边距，按当月天数动态计算柱宽并均匀分布横坐标刻度，避免柱体与日期重叠。
+
+- **容器化构建与单入口网关架构升级 (Docker Compose & Nginx Auth Proxy)**:
+  - 调整根目录 `docker-compose.yml` 架构为**单端口对外暴露**：后端服务仅在内部桥接网络 `familyhub-network` 声明 `expose: ["8001"]`，彻底移除宿主机 7001 端口映射；仅向宿主机开放管理后台端口 `7002:80`，所有外部访问统一通过管理后台 Nginx 网关接入；
+  - **数据库专用存储目录隔离 (`server/data/`)**：将 SQLite 数据库文件从服务端根目录迁移至独立专属子目录 `server/data/familyhub.db`，Docker Compose 卷挂载升级为目录级映射 `./server/data:/app/data`，彻底避免单文件挂载锁冲突并便于备份与 WAL 日志生成；同步更新 `.env`、`config/index.ts`、`Dockerfile` 中的 `DATABASE_URL` 为 `file:../data/familyhub.db`；
+  - **登录请求免鉴权直转**：在 `web/nginx.conf` 中为 APP 端登录（`/api/auth/login`）、注册（`/api/auth/register`）及管理员登录（`/api/admin/login`）配置直通反向代理，免除前置 Token 限制；
+  - **业务请求鉴权门禁转发 (`auth_request`)**：在服务端扩展 `ALL /api/auth/validate` 轻量级 Token 验证接口；Nginx 在转发 `/api/` 业务请求前通过内部子请求 `/_auth_validate` 进行 Bearer Token 合法性与有效期检查，鉴权通过方予转发至后端容器，未携带或无效 Token 则直接在 Nginx 层拦截并返回标准 401 JSON 响应；
+  - Nginx 内置 SPA 路由保活（`try_files`）、CORS 预检放行、50M 大文件上传配额、Gzip 压缩优化以及 `/uploads/` 资源代理。
 - **统一单删与批量删除 API 端点 (`DELETE /api/admin/<resource>/:id?`)**:
   - 将人生传记、积分规则、积分流水、加油记录、保险箱、车辆费用、车辆日志的单条删除与批量删除无缝整合至单一 DELETE 接口（支持 `DELETE /:id` 路径参数与 `DELETE /` Body `{ ids: [...] }` 两种形态共用后端处理逻辑）；
   - 为上述端点全部扩展 `keyword` 模糊查询支持。

@@ -79,21 +79,26 @@ function renderChart() {
     width: canvasWidth.value,
     height: canvasHeight.value,
     fontSize: 11,
-    padding: [15, 15, 10, 15],
-    legend: { show: true, position: "bottom", lineHeight: 20 },
+    padding: [10, 15, 12, 15],
+    legend: { show: true, position: "bottom", lineHeight: 22, margin: 10 },
     animation: true,
-    dataLabel: props.type !== "line", // disable data labels on line chart for cleaner look
+    dataLabel: props.type !== "line" && (props.type !== "column" || props.categories.length <= 12),
     dataPointShape: true,
     categories: props.categories,
     series: chartData.series,
     color: props.colors || ["#07c160", "#576b95", "#fab702", "#fa5151", "#8b5cf6", "#06b6d4"],
-    xAxis: { disableGrid: true },
+    xAxis: {
+      disableGrid: true,
+      labelCount: props.type === "column" && props.categories.length > 15 ? 7 : undefined,
+    },
     yAxis: { data: [{ min: 0 }] },
     extra: {
       pie: { labelWidth: 15, labelLine: true },
-      ring: { ringWidth: 20, labelWidth: 15, labelLine: true },
+      ring: { ringWidth: 22, labelWidth: 15, labelLine: true },
       line: { type: "curve", width: 2 },
-      column: { width: 20 },
+      column: {
+        width: props.categories && props.categories.length > 15 ? 6 : (props.categories && props.categories.length > 7 ? 12 : 18),
+      },
     },
   });
 }

@@ -20,64 +20,139 @@
       <!-- Overview Card (左右滑动：收支概览 | 待办提醒) -->
       <view class="overview-wrap">
         <swiper class="overview-swiper" :current="overviewIndex" @change="onOverviewChange" :circular="false">
+          <!-- Card 1: 收支概览 -->
           <swiper-item>
             <view class="hero-card" @click="goToStatistics">
               <view class="hero-circle-1"></view>
               <view class="hero-circle-2"></view>
-              <!-- 左：收支信息 -->
-              <view class="hero-info">
-                <view class="hero-month-row">
-                  <text class="hero-month">{{ overviewLabel }}</text>
-                  <view class="hero-period-toggle" @click.stop>
-                    <view v-for="p in periods" :key="p.value" :class="['period-btn', { active: overviewPeriod === p.value }]" @click.stop="overviewPeriod = p.value">{{ p.label }}</view>
-                  </view>
+              
+              <!-- 顶部行：周期切换 + 农历/公历/天气 -->
+              <view class="hero-top-row">
+                <view class="hero-period-pill" @click.stop>
+                  <view
+                    v-for="p in periods"
+                    :key="p.value"
+                    :class="['hero-period-btn', { active: overviewPeriod === p.value }]"
+                    @click.stop="overviewPeriod = p.value"
+                  >{{ p.label }}</view>
                 </view>
-                <view class="hero-balance-row">
-                  <text class="hero-balance">¥{{ formatNum(overviewStats.balance) }}</text>
-                  <text class="hero-sub">结余</text>
-                </view>
-                <view class="hero-row">
-                  <view class="hero-item">
-                    <text class="hero-label">收入</text>
-                    <text class="hero-amount income">¥{{ formatNum(overviewStats.income) }}</text>
-                  </view>
-                  <view class="hero-item">
-                    <text class="hero-label">支出</text>
-                    <text class="hero-amount expense">¥{{ formatNum(overviewStats.expense) }}</text>
-                  </view>
+                <view class="hero-date-side">
+                  <text class="hero-date-text">{{ todayLabel }}</text>
+                  <text class="hero-lunar-text" v-if="lunarLabel">{{ lunarLabel }}</text>
+                  <text class="hero-weather-text">{{ weather || '☀️' }}</text>
                 </view>
               </view>
-              <!-- 右：日期 + 天气（放大） -->
-              <view class="hero-side">
-                <text class="hero-date-big">{{ todayLabel }}</text>
-                <text class="hero-weather-big" v-if="weather">{{ weather }}</text>
-                <text class="hero-weather-big weather-placeholder" v-else>☀️</text>
+
+              <!-- 中部行：结余金额与健康度标签 -->
+              <view class="hero-mid-row">
+                <view class="hero-balance-wrap">
+                  <text class="hero-balance-label">净结余</text>
+                  <text class="hero-balance-val">¥{{ formatNum(overviewStats.balance) }}</text>
+                </view>
+                <view class="hero-status-pill" :class="{ negative: overviewStats.balance < 0 }">
+                  <text class="hero-status-icon">{{ overviewStats.balance >= 0 ? '✨' : '⚠️' }}</text>
+                  <text class="hero-status-text">
+                    {{ overviewStats.balance >= 0 ? (savingsRate !== null ? `储蓄率 ${savingsRate}%` : '蓄水充盈') : '赤字超支' }}
+                  </text>
+                </view>
+              </view>
+
+              <!-- 支出使用进度条 -->
+              <view class="hero-progress-wrap">
+                <view class="hero-progress-bar">
+                  <view class="hero-progress-fill" :style="{ width: expenseProgress + '%' }"></view>
+                </view>
+                <view class="hero-progress-meta">
+                  <text class="hero-progress-txt">支出占比 {{ expenseProgress }}%</text>
+                  <text class="hero-progress-txt">已记 {{ currentPeriodCount }} 笔</text>
+                </view>
+              </view>
+
+              <!-- 底部三列洞察胶囊 -->
+              <view class="hero-footer-pills">
+                <view class="hero-pill-item">
+                  <text class="hero-pill-label">收入</text>
+                  <text class="hero-pill-val income">+¥{{ formatSimpleAmount(overviewStats.income) }}</text>
+                </view>
+                <view class="hero-pill-item">
+                  <text class="hero-pill-label">支出</text>
+                  <text class="hero-pill-val expense">-¥{{ formatSimpleAmount(overviewStats.expense) }}</text>
+                </view>
+                <view class="hero-pill-item">
+                  <text class="hero-pill-label">{{ topExpenseCategory ? `主支·${topExpenseCategory.name}` : '日均支出' }}</text>
+                  <text class="hero-pill-val highlight">¥{{ formatSimpleAmount(topExpenseCategory ? topExpenseCategory.amount : dailyAvgExpense) }}</text>
+                </view>
               </view>
             </view>
           </swiper-item>
 
+          <!-- Card 2: 待办提醒 -->
           <swiper-item>
             <view class="hero-card todo-hero" @click="goToTodo">
-              <!-- 左：待办数量 -->
-              <view class="todo-count-col">
-                <text class="hero-month">待办提醒</text>
-                <view class="hero-balance-row">
-                  <text class="hero-balance">{{ myPendingTodos.length }}</text>
-                  <text class="hero-sub">项待办</text>
+              <view class="hero-circle-1"></view>
+              <view class="hero-circle-2"></view>
+
+              <!-- 顶部行：待办标题 + 状态徽章 -->
+              <view class="todo-header-row">
+                <view class="todo-title-group">
+                  <text class="todo-main-title">待办提醒</text>
+                  <text class="todo-sub-count">{{ myPendingTodos.length }} 项待处理</text>
+                </view>
+                <view class="todo-badge-pills">
+                  <view class="todo-badge-pill urgent" v-if="urgentTodoCount > 0">
+                    <text class="todo-badge-dot red"></text>
+                    <text class="todo-badge-text">{{ urgentTodoCount }} 紧急</text>
+                  </view>
+                  <view class="todo-badge-pill due-today" v-if="dueTodayTodoCount > 0">
+                    <text class="todo-badge-dot yellow"></text>
+                    <text class="todo-badge-text">{{ dueTodayTodoCount }} 今日</text>
+                  </view>
+                  <view class="todo-badge-pill completed" v-if="completedTodoCount > 0">
+                    <text class="todo-badge-dot green"></text>
+                    <text class="todo-badge-text">{{ completedTodoCount }} 已办</text>
+                  </view>
                 </view>
               </view>
-              <!-- 右：待办条目名称 -->
-              <view class="todo-list-col">
-                <view v-for="t in myPendingTodos.slice(0, 3)" :key="t.id" class="todo-hero-item">
-                  <text :class="['todo-hero-dot', 'p' + t.priority]"></text>
-                  <text class="todo-hero-title">{{ t.title }}</text>
+
+              <!-- 列表或空状态 -->
+              <view class="todo-rich-list" v-if="myPendingTodos.length > 0">
+                <view v-for="t in myPendingTodos.slice(0, 3)" :key="t.id" class="todo-rich-item">
+                  <view :class="['todo-p-dot', 'p' + t.priority]"></view>
+                  <text class="todo-rich-title">{{ t.title }}</text>
+                  <view v-if="getTodoUrgency(t)" :class="['todo-urgency-chip', getTodoUrgency(t).type]">
+                    {{ getTodoUrgency(t).label }}
+                  </view>
                 </view>
-                <text v-if="myPendingTodos.length === 0" class="todo-hero-empty">暂无待办 🎉</text>
-                <text v-if="myPendingTodos.length > 3" class="todo-hero-more">还有 {{ myPendingTodos.length - 3 }} 项，点击查看</text>
+              </view>
+              <view class="todo-empty-state" v-else>
+                <text class="todo-empty-emoji">✨</text>
+                <view class="todo-empty-texts">
+                  <text class="todo-empty-main">所有待办均已处理完毕</text>
+                  <text class="todo-empty-sub">家庭时光，轻松享受每一刻</text>
+                </view>
+              </view>
+
+              <!-- 底部：完成率统计与跳转 -->
+              <view class="todo-footer-row">
+                <text class="todo-footer-stat">
+                  {{ myPendingTodos.length > 3 ? `还有 ${myPendingTodos.length - 3} 项待办 · ` : '' }}完成率 {{ todoCompletionRate }}%
+                </text>
+                <view class="todo-enter-btn">
+                  <text class="todo-enter-text">待办中心</text>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <polyline points="9 18 15 12 9 6"/>
+                  </svg>
+                </view>
               </view>
             </view>
           </swiper-item>
         </swiper>
+
+        <!-- 轮播图圆点指示器 -->
+        <view class="overview-dots">
+          <view :class="['overview-dot', { active: overviewIndex === 0 }]" @click="overviewIndex = 0"></view>
+          <view :class="['overview-dot', 'todo-dot', { active: overviewIndex === 1 }]" @click="overviewIndex = 1"></view>
+        </view>
       </view>
 
       <!-- Quick Actions Grid (top 4 ordered modules + more) -->
@@ -247,7 +322,7 @@ function onOverviewChange(e: any) {
   overviewIndex.value = e.detail.current;
 }
 
-// ── 概览卡：收支周期切换（本月/本周/今日）+ 日期 + 天气 ──
+// ── 概览卡：收支周期切换（本月/本周/今日）+ 日期 + 天气 + 农历 ──
 const overviewPeriod = ref("month");
 const periods = [
   { label: "今日", value: "today" },
@@ -255,8 +330,8 @@ const periods = [
   { label: "本月", value: "month" },
 ];
 const overviewLabel = computed(() => (periods.find((p) => p.value === overviewPeriod.value)?.label || "本月") + "收支");
-const overviewStats = computed(() => {
-  if (overviewPeriod.value === "month") return stats.value;
+
+const currentPeriodRecords = computed(() => {
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, "0");
   const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
@@ -264,23 +339,133 @@ const overviewStats = computed(() => {
   const ws = new Date(now);
   ws.setDate(now.getDate() - day + 1);
   const weekStart = `${ws.getFullYear()}-${pad(ws.getMonth() + 1)}-${pad(ws.getDate())}`;
+  const monthPrefix = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+
+  return records.value.filter((r: any) => {
+    const d = r.recordDate || "";
+    if (overviewPeriod.value === "today" && d !== today) return false;
+    if (overviewPeriod.value === "week" && d < weekStart) return false;
+    if (overviewPeriod.value === "month" && !d.startsWith(monthPrefix)) return false;
+    return true;
+  });
+});
+
+const overviewStats = computed(() => {
+  if (overviewPeriod.value === "month" && stats.value.income !== undefined) {
+    // If stats has month summary, we can use it or compute from records
+    if (stats.value.income > 0 || stats.value.expense > 0) {
+      return stats.value;
+    }
+  }
   let income = 0;
   let expense = 0;
-  for (const r of records.value) {
-    const d = r.recordDate || "";
-    if (overviewPeriod.value === "today" && d !== today) continue;
-    if (overviewPeriod.value === "week" && d < weekStart) continue;
+  for (const r of currentPeriodRecords.value) {
     const amt = Number(r.amount) || 0;
     if (r.type === 1) income += amt;
     else expense += amt;
   }
   return { income, expense, balance: income - expense };
 });
+
+const currentPeriodCount = computed(() => currentPeriodRecords.value.length);
+
+const dailyAvgExpense = computed(() => {
+  const exp = overviewStats.value.expense;
+  if (exp <= 0) return 0;
+  const now = new Date();
+  if (overviewPeriod.value === "today") return exp;
+  if (overviewPeriod.value === "week") {
+    const day = now.getDay() || 7;
+    return Math.round(exp / day);
+  }
+  const dayOfMonth = Math.max(1, now.getDate());
+  return Math.round(exp / dayOfMonth);
+});
+
+const topExpenseCategory = computed(() => {
+  const map: Record<string, number> = {};
+  for (const r of currentPeriodRecords.value) {
+    if (r.type === 2) {
+      const name = r.categoryName || "其他";
+      map[name] = (map[name] || 0) + (Number(r.amount) || 0);
+    }
+  }
+  let topName = "";
+  let topAmt = 0;
+  for (const [k, v] of Object.entries(map)) {
+    if (v > topAmt) {
+      topAmt = v;
+      topName = k;
+    }
+  }
+  return topName ? { name: topName, amount: topAmt } : null;
+});
+
+const savingsRate = computed(() => {
+  const inc = overviewStats.value.income;
+  const exp = overviewStats.value.expense;
+  if (inc <= 0) return null;
+  return Math.round(((inc - exp) / inc) * 100);
+});
+
+const expenseProgress = computed(() => {
+  const inc = overviewStats.value.income;
+  const exp = overviewStats.value.expense;
+  if (inc <= 0) {
+    return exp > 0 ? 100 : 0;
+  }
+  return Math.min(100, Math.max(0, Math.round((exp / inc) * 100)));
+});
+
+const todayDateStr = computed(() => {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+});
+
 const todayLabel = computed(() => {
   const now = new Date();
   const weekdays = ["日", "一", "二", "三", "四", "五", "六"];
   return `${now.getMonth() + 1}月${now.getDate()}日 周${weekdays[now.getDay()]}`;
 });
+
+const lunarLabel = computed(() => {
+  try {
+    const d = new Date();
+    const formatter = new Intl.DateTimeFormat('zh-Hans-CN-u-ca-chinese', {
+      month: 'long',
+      day: 'numeric'
+    });
+    return '农历' + formatter.format(d);
+  } catch {
+    return '';
+  }
+});
+
+// 待办相关指标
+const urgentTodoCount = computed(() => myPendingTodos.value.filter((t: any) => t.priority === 2).length);
+const dueTodayTodoCount = computed(() => {
+  return myPendingTodos.value.filter((t: any) => t.dueDate && t.dueDate.startsWith(todayDateStr.value)).length;
+});
+const completedTodoCount = computed(() => todos.value.filter((t: any) => t.status === 1).length);
+const todoCompletionRate = computed(() => {
+  const total = todos.value.length;
+  if (total === 0) return 100;
+  return Math.round((completedTodoCount.value / total) * 100);
+});
+
+function getTodoUrgency(todo: any) {
+  if (!todo.dueDate) return null;
+  const dueDay = todo.dueDate.slice(0, 10);
+  if (dueDay < todayDateStr.value) {
+    return { label: "已逾期", type: "danger" };
+  }
+  if (dueDay === todayDateStr.value) {
+    return { label: "今日到期", type: "warning" };
+  }
+  const parts = dueDay.split("-");
+  return { label: `${Number(parts[1])}月${Number(parts[2])}日`, type: "normal" };
+}
 const weather = ref("");
 async function loadWeather() {
   try {
@@ -721,8 +906,7 @@ async function loadData() {
         .filter((t: any) => {
           const d = t.dueDate || t.createdAt || '';
           return d >= monthStr;
-        })
-        .slice(0, 5);
+        });
     }
   } catch {} finally {
     loading.value = false;
@@ -811,28 +995,10 @@ onUnload(() => {
   animation: fadeIn 0.35s ease;
 }
 .overview-swiper {
-  height: 340rpx;
+  height: 380rpx;
   border-radius: 32rpx;
   overflow: hidden;
 }
-.hero-side {
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 14rpx;
-  position: relative;
-  z-index: 1;
-  margin-left: 24rpx;
-}
-.hero-date-big { font-size: 32rpx; font-weight: 700; color: #ffffff; }
-.hero-weather-big { font-size: 44rpx; font-weight: 600; color: #ffffff; }
-.hero-weather-big.weather-placeholder { opacity: 0.9; }
-.hero-month-row { display: flex; align-items: center; gap: 12rpx; margin-bottom: 6rpx; }
-.hero-month { font-size: 24rpx; color: rgba(255, 255, 255, 0.9); }
-.hero-period-toggle { display: flex; background: rgba(255, 255, 255, 0.18); border-radius: 12rpx; padding: 2rpx; }
-.period-btn { padding: 4rpx 14rpx; font-size: 20rpx; color: rgba(255, 255, 255, 0.95); border-radius: 10rpx; }
-.period-btn.active { background: #ffffff; color: #07c160; font-weight: 700; }
 
 .feed-title-row { display: flex; align-items: center; justify-content: space-between; width: 100%; }
 .feed-scope-toggle { display: flex; background: #f3f4f6; border-radius: 12rpx; padding: 2rpx; }
@@ -851,69 +1017,18 @@ onUnload(() => {
   box-sizing: border-box;
   background: linear-gradient(135deg, #07c160, #059050);
   border-radius: 32rpx;
-  padding: 64rpx 40rpx 32rpx;
+  padding: 24rpx 28rpx 20rpx;
   color: #ffffff;
   display: flex;
+  flex-direction: column;
   justify-content: space-between;
-  align-items: center;
   box-shadow: 0 8rpx 24rpx rgba(7, 193, 96, 0.15);
   animation: fadeIn 0.35s ease;
 }
 
 .hero-card.todo-hero {
-  background: linear-gradient(135deg, #4c8df6, #6d28d9);
-  box-shadow: 0 8rpx 24rpx rgba(76, 141, 246, 0.2);
-}
-.todo-count-col {
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  z-index: 1;
-}
-.todo-list-col {
-  flex: 1;
-  min-width: 0;
-  margin-left: 28rpx;
-  display: flex;
-  flex-direction: column;
-  gap: 12rpx;
-  position: relative;
-  z-index: 1;
-}
-.todo-hero-item {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-  background: rgba(255, 255, 255, 0.12);
-  border-radius: 16rpx;
-  padding: 12rpx 20rpx;
-}
-.todo-hero-dot {
-  width: 16rpx;
-  height: 16rpx;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-.todo-hero-dot.p2 { background: #fecaca; }
-.todo-hero-dot.p1 { background: #fde68a; }
-.todo-hero-dot.p0 { background: #bfdbfe; }
-.todo-hero-dot.p-1 { background: #e5e7eb; }
-.todo-hero-title {
-  flex: 1;
-  font-size: 24rpx;
-  color: #ffffff;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.todo-hero-empty {
-  font-size: 24rpx;
-  color: rgba(255, 255, 255, 0.8);
-}
-.todo-hero-more {
-  font-size: 22rpx;
-  color: rgba(255, 255, 255, 0.7);
+  background: linear-gradient(135deg, #3b82f6 0%, #6366f1 55%, #7c3aed 100%);
+  box-shadow: 0 8rpx 24rpx rgba(79, 70, 229, 0.2);
 }
 
 .hero-circle-1 {
@@ -938,66 +1053,396 @@ onUnload(() => {
   pointer-events: none;
 }
 
-.hero-info {
-  flex: 1;
+/* ── Card 1: 顶部行 ── */
+.hero-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   position: relative;
   z-index: 1;
 }
 
-.hero-month {
-  font-size: 26rpx;
-  font-weight: 500;
-  opacity: 0.85;
-  display: block;
-  margin-bottom: 4rpx;
-}
-
-.hero-balance-row {
+.hero-period-pill {
   display: flex;
-  align-items: baseline;
-  gap: 8rpx;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 24rpx;
+  padding: 4rpx;
+  backdrop-filter: blur(8px);
 }
 
-.hero-balance {
-  font-size: 64rpx;
+.hero-period-btn {
+  padding: 4rpx 16rpx;
+  font-size: 22rpx;
+  color: rgba(255, 255, 255, 0.9);
+  border-radius: 20rpx;
+  transition: all 0.2s ease;
+}
+
+.hero-period-btn.active {
+  background: #ffffff;
+  color: #07c160;
   font-weight: 700;
-  letter-spacing: -2rpx;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.1);
 }
 
-.hero-sub {
-  font-size: 28rpx;
-  font-weight: 400;
-  opacity: 0.7;
-}
-
-.hero-row {
+.hero-date-side {
   display: flex;
-  gap: 48rpx;
-  margin-top: 24rpx;
+  align-items: center;
+  gap: 10rpx;
+  font-size: 22rpx;
+  color: rgba(255, 255, 255, 0.92);
 }
 
-.hero-item {
-  display: flex;
-  flex-direction: column;
-}
-
-.hero-label {
-  font-size: 24rpx;
-  opacity: 0.7;
-}
-
-.hero-amount {
-  font-size: 36rpx;
+.hero-date-text {
   font-weight: 600;
+}
+
+.hero-lunar-text {
+  opacity: 0.8;
+  font-size: 20rpx;
+}
+
+.hero-weather-text {
+  font-weight: 500;
+  background: rgba(255, 255, 255, 0.18);
+  padding: 2rpx 12rpx;
+  border-radius: 12rpx;
+}
+
+/* ── Card 1: 结余与状态 ── */
+.hero-mid-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  position: relative;
+  z-index: 1;
   margin-top: 4rpx;
 }
 
-.hero-amount.income {
-  color: rgba(255, 255, 255, 0.95);
+.hero-balance-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 10rpx;
 }
 
-.hero-amount.expense {
-  color: rgba(255, 220, 220, 0.9);
+.hero-balance-label {
+  font-size: 22rpx;
+  opacity: 0.82;
+}
+
+.hero-balance-val {
+  font-size: 50rpx;
+  font-weight: 800;
+  letter-spacing: -1rpx;
+  line-height: 1;
+}
+
+.hero-status-pill {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  background: rgba(255, 255, 255, 0.22);
+  padding: 6rpx 16rpx;
+  border-radius: 24rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
+}
+
+.hero-status-pill.negative {
+  background: rgba(239, 68, 68, 0.35);
+}
+
+.hero-status-icon {
+  font-size: 20rpx;
+}
+
+.hero-status-text {
+  color: #ffffff;
+}
+
+/* ── Card 1: 进度条 ── */
+.hero-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+  position: relative;
+  z-index: 1;
+}
+
+.hero-progress-bar {
+  width: 100%;
+  height: 8rpx;
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 4rpx;
+  overflow: hidden;
+}
+
+.hero-progress-fill {
+  height: 100%;
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 4rpx;
+  transition: width 0.35s ease;
+}
+
+.hero-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 20rpx;
+  opacity: 0.82;
+}
+
+.hero-progress-txt {
+  font-size: 20rpx;
+}
+
+/* ── Card 1: 底部三项洞察胶囊 ── */
+.hero-footer-pills {
+  display: flex;
+  gap: 12rpx;
+  position: relative;
+  z-index: 1;
+}
+
+.hero-pill-item {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 16rpx;
+  padding: 10rpx 14rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 2rpx;
+  backdrop-filter: blur(6px);
+}
+
+.hero-pill-label {
+  font-size: 20rpx;
+  opacity: 0.82;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hero-pill-val {
+  font-size: 26rpx;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hero-pill-val.income {
+  color: #d1fae5;
+}
+
+.hero-pill-val.expense {
+  color: #fee2e2;
+}
+
+.hero-pill-val.highlight {
+  color: #fef08a;
+}
+
+/* ── Card 2: 待办卡片 ── */
+.todo-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  z-index: 1;
+}
+
+.todo-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 12rpx;
+}
+
+.todo-main-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.todo-sub-count {
+  font-size: 22rpx;
+  opacity: 0.82;
+}
+
+.todo-badge-pills {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.todo-badge-pill {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  background: rgba(255, 255, 255, 0.18);
+  padding: 4rpx 12rpx;
+  border-radius: 16rpx;
+  font-size: 20rpx;
+  font-weight: 600;
+}
+
+.todo-badge-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+}
+
+.todo-badge-dot.red { background: #f87171; }
+.todo-badge-dot.yellow { background: #facc15; }
+.todo-badge-dot.green { background: #4ade80; }
+
+.todo-rich-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+  position: relative;
+  z-index: 1;
+}
+
+.todo-rich-item {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 16rpx;
+  padding: 10rpx 18rpx;
+  backdrop-filter: blur(6px);
+}
+
+.todo-p-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.todo-p-dot.p2 { background: #f87171; box-shadow: 0 0 6rpx rgba(248, 113, 113, 0.6); }
+.todo-p-dot.p1 { background: #fbbf24; }
+.todo-p-dot.p0 { background: #93c5fd; }
+.todo-p-dot.p-1 { background: #d1d5db; }
+
+.todo-rich-title {
+  flex: 1;
+  font-size: 24rpx;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.todo-urgency-chip {
+  flex-shrink: 0;
+  font-size: 18rpx;
+  padding: 2rpx 10rpx;
+  border-radius: 8rpx;
+  font-weight: 600;
+}
+
+.todo-urgency-chip.danger {
+  background: rgba(239, 68, 68, 0.4);
+  color: #fee2e2;
+}
+
+.todo-urgency-chip.warning {
+  background: rgba(245, 158, 11, 0.4);
+  color: #fef3c7;
+}
+
+.todo-urgency-chip.normal {
+  background: rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.todo-empty-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18rpx;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 20rpx;
+  padding: 24rpx;
+  position: relative;
+  z-index: 1;
+}
+
+.todo-empty-emoji {
+  font-size: 40rpx;
+}
+
+.todo-empty-texts {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.todo-empty-main {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.todo-empty-sub {
+  font-size: 20rpx;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.todo-footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  z-index: 1;
+}
+
+.todo-footer-stat {
+  font-size: 22rpx;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.todo-enter-btn {
+  display: flex;
+  align-items: center;
+  gap: 4rpx;
+  background: rgba(255, 255, 255, 0.2);
+  padding: 6rpx 16rpx;
+  border-radius: 20rpx;
+  font-size: 22rpx;
+  color: #ffffff;
+  font-weight: 600;
+  transition: opacity 0.2s;
+}
+
+/* ── 轮播图圆点指示器 ── */
+.overview-dots {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 16rpx;
+  margin-bottom: 4rpx;
+}
+
+.overview-dot {
+  width: 14rpx;
+  height: 10rpx;
+  border-radius: 5rpx;
+  background: #cbd5e1;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+}
+
+.overview-dot.active {
+  width: 36rpx;
+  background: #07c160;
+}
+
+.overview-dot.todo-dot.active {
+  background: #6366f1;
 }
 
 .quick-actions-container {

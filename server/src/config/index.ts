@@ -8,7 +8,7 @@ export const config = {
   appVersion: process.env.APP_VERSION || '0.1.0',
   debug: process.env.DEBUG === 'true',
   apiPrefix: process.env.API_PREFIX || '/api',
-  databaseUrl: process.env.DATABASE_URL || 'file:../familyhub.db',
+  databaseUrl: process.env.DATABASE_URL || 'file:../data/familyhub.db',
   jwt: {
     secret: process.env.JWT_SECRET_KEY || 'change-this-secret-in-production',
     algorithm: 'HS256',

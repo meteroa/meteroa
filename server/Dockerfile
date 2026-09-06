@@ -24,8 +24,8 @@ COPY src ./src/
 # Compile TypeScript
 RUN npm run build
 
-# Ensure uploads directory exists
-RUN mkdir -p uploads
+# Ensure data and uploads directories exist
+RUN mkdir -p data uploads
 
 # Expose backend port
 EXPOSE 8001
