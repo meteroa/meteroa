@@ -1,7 +1,7 @@
 {
-  "name": "familyhub-backend",
+  "name": "meteroa-backend",
   "version": "1.0.0",
-  "description": "FamilyHub Backend - Express + TypeScript + Prisma",
+  "description": "Meteroa Backend - Express + TypeScript + Prisma",
   "main": "dist/index.js",
   "scripts": {
     "dev": "tsx watch src/index.ts",

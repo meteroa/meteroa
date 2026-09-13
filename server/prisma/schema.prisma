@@ -127,6 +127,9 @@ model User {
   secrets              Secret[]
   files                FamilyFile[]
   messages             FamilyMessage[]
+  receipts             Receipt[]
+  pantryIngredients    PantryIngredient[]
+  createdRecipes       FamilyRecipe[]     @relation("RecipeCreator")
 
   @@map("users")
 }
@@ -164,6 +167,9 @@ model FamilyGroup {
   secrets              Secret[]
   files                FamilyFile[]
   messages             FamilyMessage[]
+  receipts             Receipt[]
+  pantryIngredients    PantryIngredient[]
+  recipes              FamilyRecipe[]
 
   @@map("family_groups")
 }
@@ -938,3 +944,139 @@ model AiConfig {
 
   @@map("ai_configs")
 }
+
+// ============================================================
+// 省钱助手：购物小票与商品比价
+// ============================================================
+
+model Receipt {
+  id           Int      @id @default(autoincrement())
+  familyId     Int
+  userId       Int
+  storeName    String   // 商店名称：例如 盒马鲜生、山姆会员店、永辉超市
+  purchaseDate String   // 购买日期 YYYY-MM-DD
+  totalAmount  String   // 小票总金额
+  imageUrl     String?  // 小票拍照图片地址
+  rawText      String?  // OCR 识别原始内容
+  remark       String?
+  createdAt    String   @default("CURRENT_TIMESTAMP")
+  updatedAt    String   @default("CURRENT_TIMESTAMP")
+
+  family       FamilyGroup   @relation(fields: [familyId], references: [id])
+  user         User          @relation(fields: [userId], references: [id])
+  items        ReceiptItem[]
+
+  @@index([familyId])
+  @@index([purchaseDate])
+  @@map("receipts")
+}
+
+model ReceiptItem {
+  id               Int      @id @default(autoincrement())
+  receiptId        Int
+  familyId         Int
+  name             String   // 商品原名，例如“蒙牛纯牛奶 250ml*24”
+  standardName     String   // 规范品名（用于跨店归一化比价），例如“纯牛奶”
+  spec             String?  // 规格，例如“250ml*24盒”或“500g”
+  quantity         String   @default("1") // 数量
+  unitPrice        String?  // 原单价/标价
+  discountType     String?  // 优惠类型，例如“满减”、“买一赠一”、“会员特价”、“无”
+  actualPrice      String   // 实付金额
+  unitCost         String?  // 折算标准单位价格（如元/ml、元/g、元/件），核心比价基准
+  storeName        String   // 冗余商店名，便于快速比价索引
+  purchaseDate     String   // 冗余购买日期
+  remark           String?  // 备注
+  isSyncedToPantry Int      @default(0) // 是否已同步为食材 0:否 1:是
+  createdAt        String   @default("CURRENT_TIMESTAMP")
+
+  receipt          Receipt  @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  pantryItems      PantryIngredient[]
+
+  @@index([receiptId])
+  @@index([familyId])
+  @@index([standardName])
+  @@index([name])
+  @@map("receipt_items")
+}
+
+// ============================================================
+// 菜谱管理：食材库与智能菜谱
+// ============================================================
+
+model PantryIngredient {
+  id            Int      @id @default(autoincrement())
+  familyId      Int
+  userId        Int
+  receiptItemId Int?     // 关联的小票明细 ID（如有）
+  name          String   // 食材名称，如“西红柿”、“牛里脊”
+  category      String   @default("vegetable") // 分类：vegetable, meat, seafood, dairy, seasoning, staple, fruit, other
+  quantity      String   // 剩余数量，如“2”或“500”
+  unit          String   @default("个") // 单位：个/斤/g/包/盒/ml
+  purchaseDate  String   // 购买日期 YYYY-MM-DD
+  shelfLifeDays Int      @default(3) // 保质期天数
+  expireDate    String   // 到期日 YYYY-MM-DD
+  storageType   String   @default("refrigerated") // 存放方式：refrigerated(冷藏), frozen(冷冻), room(常温)
+  status        Int      @default(0) // 0:在库, 1:已用完, 2:已过期
+  remark        String?
+  createdAt     String   @default("CURRENT_TIMESTAMP")
+  updatedAt     String   @default("CURRENT_TIMESTAMP")
+
+  receiptItem   ReceiptItem? @relation(fields: [receiptItemId], references: [id])
+  family        FamilyGroup  @relation(fields: [familyId], references: [id])
+  user          User         @relation(fields: [userId], references: [id])
+
+  @@index([familyId])
+  @@index([status])
+  @@index([expireDate])
+  @@map("pantry_ingredients")
+}
+
+model FamilyRecipe {
+  id          Int      @id @default(autoincrement())
+  familyId    Int
+  creatorId   Int
+  title       String   // 菜品名称，如“西红柿炖牛腩”
+  coverImage  String?  // 菜谱封面图
+  cookingTime String?  // 耗时，如“30分钟”
+  difficulty  String?  // 难度：简单/中等/大厨
+  tags        String?  // 标签 JSON: ["快手菜", "下饭菜", "高蛋白"]
+  ingredients String   // 食材清单 JSON: [{ name: "西红柿", amount: "2个", isExpiringPriority: true }]
+  steps       String   // 烹饪步骤 JSON: [{ step: 1, title: "备料", desc: "..." }]
+  tips        String?  // 小贴士 / 缺料替代建议
+  source      String   @default("ai") // 来源：ai(智能生成) / manual(手动录入)
+  createdAt   String   @default("CURRENT_TIMESTAMP")
+  updatedAt   String   @default("CURRENT_TIMESTAMP")
+
+  family      FamilyGroup @relation(fields: [familyId], references: [id])
+  creator     User        @relation("RecipeCreator", fields: [creatorId], references: [id])
+
+  @@index([familyId])
+  @@map("family_recipes")
+}
+
+// ============================================================
+// 系统全局操作审计日志 (Operation Log / Audit Log)
+// ============================================================
+
+model OperationLog {
+  id           Int      @id @default(autoincrement())
+  familyId     Int?     // 关联家庭（如适用）
+  operatorType String   // "admin" | "user" | "system"
+  operatorId   Int?     // 管理员ID 或 用户ID
+  operatorName String?  // 管理员账号 或 用户昵称/手机号
+  module       String   // 模块标识，如 "auth", "users", "receipts", "kitchen", "accounting", "llm", "system"
+  action       String   // 动作，如 "login", "create", "update", "delete", "batch_delete", "export", "clear"
+  description  String   // 中文详细描述
+  ip           String?  // 请求来源 IP
+  userAgent    String?  // 浏览器/客户端标识
+  status       Int      @default(1) // 1: 成功, 0: 失败
+  errorMsg     String?  // 异常原因
+  createdAt    String   @default("CURRENT_TIMESTAMP")
+
+  @@index([operatorType, operatorId])
+  @@index([module])
+  @@index([action])
+  @@index([createdAt])
+  @@map("operation_logs")
+}
+

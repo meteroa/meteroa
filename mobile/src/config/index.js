@@ -35,13 +35,13 @@ const config = {
   isDev,
 
   // 应用名称
-  appName: (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_APP_TITLE) || 'FamilyHub',
+  appName: (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_APP_TITLE) || '觅途家',
 
   // Token 存储键名
-  tokenKey: 'familyhub_token',
-  userKey: 'familyhub_user',
+  tokenKey: 'meteroa_token',
+  userKey: 'meteroa_user',
   // 服务器地址存储键名（登录页可改，运行时生效）
-  apiBaseKey: 'familyhub_api_base',
+  apiBaseKey: 'meteroa_api_base',
 };
 
 export default config;

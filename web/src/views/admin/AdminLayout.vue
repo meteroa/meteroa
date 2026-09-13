@@ -39,6 +39,8 @@ const menuGroups: MenuGroup[] = [
     title: '日常协同',
     items: [
       { path: '/accounting', label: '记账管理', icon: '💰' },
+      { path: '/receipts', label: '智惠采买', icon: '🧾' },
+      { path: '/kitchen', label: '灵感厨房', icon: '🍳' },
       { path: '/todos', label: '待办管理', icon: '📋' },
       { path: '/events', label: '事件管理', icon: '🎉' },
       { path: '/notes', label: '笔记管理', icon: '📒' },
@@ -67,6 +69,7 @@ const menuGroups: MenuGroup[] = [
   {
     title: '系统与工具',
     items: [
+      { path: '/logs', label: '操作日志', icon: '📜' },
       { path: '/llm', label: '大模型配置', icon: '🤖' },
       { path: '/data-transfer', label: '数据导入导出', icon: '⇄' },
       { path: '/push', label: '消息推送', icon: '📣' },

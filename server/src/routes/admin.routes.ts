@@ -12,6 +12,7 @@ import { hashPassword, verifyPassword } from '../utils/password';
 import { getAiConfig } from '../services/ai.service';
 import { exportFamilyData, importFamilyData } from '../services/data-transfer.service';
 import { findFileReferences, safeDeleteDiskFile } from '../services/file-reference.service';
+import { recordOperationLog, queryOperationLogs, clearOldOperationLogs } from '../services/operation-log.service';
 
 const router = Router();
 
@@ -60,9 +61,31 @@ router.post(
     if (!username || !password) throw new AppError(422, 'username and password are required');
     const admin = await prisma.adminUser.findUnique({ where: { username: String(username).trim() } });
     if (!admin || !verifyPassword(String(password), admin.passwordHash)) {
+      await recordOperationLog({
+        operatorType: 'admin',
+        operatorName: String(username).trim(),
+        module: 'auth',
+        action: 'login',
+        description: `管理员登录失败：用户名或密码错误（尝试用户: ${username}）`,
+        ip: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+        userAgent: (req.headers['user-agent'] as string) || null,
+        status: 0,
+        errorMsg: '用户名或密码错误',
+      });
       throw new AppError(401, '用户名或密码错误');
     }
     const token = createAccessToken(admin.id, 'admin');
+    await recordOperationLog({
+      operatorType: 'admin',
+      operatorId: admin.id,
+      operatorName: admin.username,
+      module: 'auth',
+      action: 'login',
+      description: `管理员【${admin.username}】成功登录系统后台`,
+      ip: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+      userAgent: (req.headers['user-agent'] as string) || null,
+      status: 1,
+    });
     res.json(success({ token, admin: { id: admin.id, username: admin.username, nickname: admin.nickname } }));
   })
 );
@@ -2935,6 +2958,370 @@ router.put(
     if (note !== undefined) data.note = note || null;
     await prisma.medicationReminder.update({ where: { id }, data });
     res.json(success({ id }));
+  })
+);
+
+// ============================================================
+// 系统全局操作审计日志 (Operation Logs)
+// ============================================================
+
+// GET /api/admin/logs - 分页查询操作审计日志
+router.get(
+  '/logs',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const page = parseInt(req.query.page as string) || 1;
+    const size = Math.min(parseInt(req.query.size as string) || 20, 100);
+    const keyword = (req.query.keyword as string) || '';
+    const module = (req.query.module as string) || '';
+    const action = (req.query.action as string) || '';
+    const operatorType = (req.query.operatorType as string) || '';
+    const startDate = (req.query.startDate as string) || '';
+    const endDate = (req.query.endDate as string) || '';
+    const status = req.query.status !== undefined && req.query.status !== '' ? parseInt(req.query.status as string) : undefined;
+
+    const result = await queryOperationLogs({
+      page,
+      size,
+      keyword,
+      module,
+      action,
+      operatorType,
+      startDate,
+      endDate,
+      status,
+    });
+
+    res.json(success(result));
+  })
+);
+
+// POST /api/admin/logs/clear - 清理历史日志
+router.post(
+  '/logs/clear',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const days = parseInt(req.body.days) || 90;
+    const deletedCount = await clearOldOperationLogs(days);
+
+    await recordOperationLog({
+      operatorType: 'admin',
+      operatorId: req.admin?.id,
+      operatorName: req.admin?.username,
+      module: 'system',
+      action: 'clear',
+      description: `清理了 ${days} 天前的历史操作审计日志，共清理 ${deletedCount} 条记录`,
+      ip: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+      userAgent: (req.headers['user-agent'] as string) || null,
+      status: 1,
+    });
+
+    res.json(success({ deletedCount }));
+  })
+);
+
+// ============================================================
+// 智惠采买管理 (Receipts & Price Comparison)
+// ============================================================
+
+// GET /api/admin/receipts - 小票凭证列表
+router.get(
+  '/receipts',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const page = parseInt(req.query.page as string) || 1;
+    const size = Math.min(parseInt(req.query.size as string) || 20, 100);
+    const familyId = req.query.familyId ? parseInt(req.query.familyId as string) : undefined;
+    const keyword = (req.query.keyword as string) || '';
+    const startDate = (req.query.startDate as string) || '';
+    const endDate = (req.query.endDate as string) || '';
+
+    const where: any = {};
+    if (familyId) where.familyId = familyId;
+    if (keyword) where.storeName = { contains: keyword.trim() };
+    if (startDate || endDate) {
+      where.purchaseDate = {};
+      if (startDate) where.purchaseDate.gte = startDate;
+      if (endDate) where.purchaseDate.lte = endDate;
+    }
+
+    const [total, items] = await Promise.all([
+      prisma.receipt.count({ where }),
+      prisma.receipt.findMany({
+        where,
+        include: {
+          family: { select: { id: true, name: true } },
+          user: { select: { id: true, nickname: true, phone: true } },
+          items: { select: { id: true } },
+        },
+        orderBy: { purchaseDate: 'desc' },
+        skip: (page - 1) * size,
+        take: size,
+      }),
+    ]);
+
+    const formatted = items.map((r) => ({
+      id: r.id,
+      familyId: r.familyId,
+      familyName: r.family?.name || '家庭',
+      userId: r.userId,
+      userName: r.user?.nickname || r.user?.phone || '成员',
+      storeName: r.storeName,
+      purchaseDate: r.purchaseDate,
+      totalAmount: r.totalAmount,
+      imageUrl: r.imageUrl,
+      remark: r.remark,
+      itemCount: r.items.length,
+      createdAt: r.createdAt,
+    }));
+
+    res.json(success({ total, page, size, items: formatted }));
+  })
+);
+
+// GET /api/admin/receipts/:id - 查看小票及明细商品
+router.get(
+  '/receipts/:id',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const id = parseInt(req.params.id);
+    const receipt = await prisma.receipt.findUnique({
+      where: { id },
+      include: {
+        family: { select: { id: true, name: true } },
+        user: { select: { id: true, nickname: true, phone: true } },
+        items: true,
+      },
+    });
+    if (!receipt) throw new AppError(404, 'Receipt not found');
+    res.json(success(receipt));
+  })
+);
+
+// DELETE /api/admin/receipts/:id - 删除小票
+router.delete(
+  '/receipts/:id',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const id = parseInt(req.params.id);
+    const existing = await prisma.receipt.findUnique({ where: { id } });
+    if (!existing) throw new AppError(404, 'Receipt not found');
+
+    await prisma.receipt.delete({ where: { id } });
+
+    await recordOperationLog({
+      operatorType: 'admin',
+      operatorId: req.admin?.id,
+      operatorName: req.admin?.username,
+      module: 'receipts',
+      action: 'delete',
+      description: `管理员删除了采买小票【${existing.storeName} - ¥${existing.totalAmount}】`,
+      ip: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+      userAgent: (req.headers['user-agent'] as string) || null,
+      status: 1,
+    });
+
+    res.json(success({ deletedId: id }));
+  })
+);
+
+// GET /api/admin/receipt-items - 全局商品比价大盘数据
+router.get(
+  '/receipt-items',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const page = parseInt(req.query.page as string) || 1;
+    const size = Math.min(parseInt(req.query.size as string) || 20, 100);
+    const keyword = (req.query.keyword as string) || '';
+
+    const where: any = {};
+    if (keyword) {
+      const kw = keyword.trim();
+      where.OR = [
+        { name: { contains: kw } },
+        { standardName: { contains: kw } },
+        { storeName: { contains: kw } },
+      ];
+    }
+
+    const [total, items] = await Promise.all([
+      prisma.receiptItem.count({ where }),
+      prisma.receiptItem.findMany({
+        where,
+        orderBy: { purchaseDate: 'desc' },
+        skip: (page - 1) * size,
+        take: size,
+      }),
+    ]);
+
+    res.json(success({ total, page, size, items }));
+  })
+);
+
+// ============================================================
+// 灵感厨房管理 (Pantry Ingredients & Recipes)
+// ============================================================
+
+// GET /api/admin/pantry - 在库食材列表
+router.get(
+  '/pantry',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const page = parseInt(req.query.page as string) || 1;
+    const size = Math.min(parseInt(req.query.size as string) || 20, 100);
+    const familyId = req.query.familyId ? parseInt(req.query.familyId as string) : undefined;
+    const category = (req.query.category as string) || '';
+    const keyword = (req.query.keyword as string) || '';
+    const status = req.query.status !== undefined && req.query.status !== '' ? parseInt(req.query.status as string) : undefined;
+
+    const where: any = {};
+    if (familyId) where.familyId = familyId;
+    if (category && category !== 'all') where.category = category;
+    if (status !== undefined) where.status = status;
+    if (keyword) where.name = { contains: keyword.trim() };
+
+    const [total, items] = await Promise.all([
+      prisma.pantryIngredient.count({ where }),
+      prisma.pantryIngredient.findMany({
+        where,
+        include: {
+          family: { select: { id: true, name: true } },
+          user: { select: { id: true, nickname: true, phone: true } },
+        },
+        orderBy: [{ expireDate: 'asc' }, { id: 'desc' }],
+        skip: (page - 1) * size,
+        take: size,
+      }),
+    ]);
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const enriched = items.map((item) => {
+      const exp = new Date(item.expireDate);
+      exp.setHours(0, 0, 0, 0);
+      const daysLeft = Math.ceil((exp.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+      let urgency = 'fresh';
+      if (daysLeft < 0) urgency = 'expired';
+      else if (daysLeft <= 3) urgency = 'urgent';
+      else if (daysLeft <= 7) urgency = 'warning';
+
+      return {
+        ...item,
+        familyName: item.family?.name || '家庭',
+        userName: item.user?.nickname || item.user?.phone || '成员',
+        daysLeft,
+        urgency,
+      };
+    });
+
+    res.json(success({ total, page, size, items: enriched }));
+  })
+);
+
+// DELETE /api/admin/pantry/:id - 删除食材
+router.delete(
+  '/pantry/:id',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const id = parseInt(req.params.id);
+    const existing = await prisma.pantryIngredient.findUnique({ where: { id } });
+    if (!existing) throw new AppError(404, 'Ingredient not found');
+
+    await prisma.pantryIngredient.delete({ where: { id } });
+
+    await recordOperationLog({
+      operatorType: 'admin',
+      operatorId: req.admin?.id,
+      operatorName: req.admin?.username,
+      module: 'kitchen',
+      action: 'delete',
+      description: `管理员删除了在库食材【${existing.name}】`,
+      ip: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+      userAgent: (req.headers['user-agent'] as string) || null,
+      status: 1,
+    });
+
+    res.json(success({ deletedId: id }));
+  })
+);
+
+// GET /api/admin/recipes - 家庭食谱库列表
+router.get(
+  '/recipes',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const page = parseInt(req.query.page as string) || 1;
+    const size = Math.min(parseInt(req.query.size as string) || 20, 100);
+    const familyId = req.query.familyId ? parseInt(req.query.familyId as string) : undefined;
+    const source = (req.query.source as string) || '';
+    const keyword = (req.query.keyword as string) || '';
+
+    const where: any = {};
+    if (familyId) where.familyId = familyId;
+    if (source && source !== 'all') where.source = source;
+    if (keyword) where.title = { contains: keyword.trim() };
+
+    const [total, items] = await Promise.all([
+      prisma.familyRecipe.count({ where }),
+      prisma.familyRecipe.findMany({
+        where,
+        include: {
+          family: { select: { id: true, name: true } },
+          creator: { select: { id: true, nickname: true, phone: true } },
+        },
+        orderBy: { id: 'desc' },
+        skip: (page - 1) * size,
+        take: size,
+      }),
+    ]);
+
+    const formatted = items.map((r) => {
+      let parsedTags: string[] = [];
+      let parsedIngredients: any[] = [];
+      let parsedSteps: any[] = [];
+      try { parsedTags = r.tags ? JSON.parse(r.tags) : []; } catch {}
+      try { parsedIngredients = r.ingredients ? JSON.parse(r.ingredients) : []; } catch {}
+      try { parsedSteps = r.steps ? JSON.parse(r.steps) : []; } catch {}
+
+      return {
+        ...r,
+        tags: parsedTags,
+        ingredients: parsedIngredients,
+        steps: parsedSteps,
+        familyName: r.family?.name || '家庭',
+        creatorName: r.creator?.nickname || r.creator?.phone || '成员',
+      };
+    });
+
+    res.json(success({ total, page, size, items: formatted }));
+  })
+);
+
+// DELETE /api/admin/recipes/:id - 删除菜谱
+router.delete(
+  '/recipes/:id',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const id = parseInt(req.params.id);
+    const existing = await prisma.familyRecipe.findUnique({ where: { id } });
+    if (!existing) throw new AppError(404, 'Recipe not found');
+
+    await prisma.familyRecipe.delete({ where: { id } });
+
+    await recordOperationLog({
+      operatorType: 'admin',
+      operatorId: req.admin?.id,
+      operatorName: req.admin?.username,
+      module: 'kitchen',
+      action: 'delete',
+      description: `管理员删除了家庭菜谱【${existing.title}】`,
+      ip: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+      userAgent: (req.headers['user-agent'] as string) || null,
+      status: 1,
+    });
+
+    res.json(success({ deletedId: id }));
   })
 );
 

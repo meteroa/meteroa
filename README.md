@@ -1,6 +1,6 @@
-# FamilyHub
+# 觅途家 (meteroa)
 
-FamilyHub is a full-stack family collaboration platform with shared accounting, asset management, vehicle tracking, todos, timeline, and data export.
+觅途家（meteroa）是一站式现代化家庭综合管理系统，涵盖家庭共享记账、省钱助手（小票拍照识别与跨店比价）、菜谱管理（食材库与AI临期组菜）、车辆追踪、资产管护、待办动态与智能生活AI管家。
 
 ## Architecture
 

@@ -775,3 +775,216 @@ export function createMedication(data: { familyId: number; entityId: number; nam
 export function updateMedication(id: number, data: { name?: string; dosage?: string; startDate?: string; endDate?: string; note?: string }) {
   return request<{ id: number }>(`/admin/health/medications/${id}`, 'PUT', data)
 }
+
+// ── 操作审计日志 (Logs) ──
+export interface AdminLogItem {
+  id: number
+  familyId: number | null
+  operatorType: string
+  operatorId: number | null
+  operatorName: string | null
+  module: string
+  action: string
+  description: string
+  ip: string | null
+  userAgent: string | null
+  status: number
+  errorMsg: string | null
+  createdAt: string
+}
+
+export function getAdminLogs(params: {
+  page?: number
+  size?: number
+  keyword?: string
+  module?: string
+  action?: string
+  operatorType?: string
+  startDate?: string
+  endDate?: string
+  status?: number
+}) {
+  const q = new URLSearchParams()
+  if (params.page) q.set('page', String(params.page))
+  if (params.size) q.set('size', String(params.size))
+  if (params.keyword) q.set('keyword', params.keyword)
+  if (params.module) q.set('module', params.module)
+  if (params.action) q.set('action', params.action)
+  if (params.operatorType) q.set('operatorType', params.operatorType)
+  if (params.startDate) q.set('startDate', params.startDate)
+  if (params.endDate) q.set('endDate', params.endDate)
+  if (params.status !== undefined) q.set('status', String(params.status))
+  const qs = q.toString()
+  return request<{ total: number; page: number; size: number; items: AdminLogItem[] }>(
+    `/admin/logs${qs ? '?' + qs : ''}`
+  )
+}
+
+export function clearAdminLogs(days: number = 90) {
+  return request<{ deletedCount: number }>('/admin/logs/clear', 'POST', { days })
+}
+
+// ── 智惠采买 (Receipts & Price Comparison) ──
+export interface AdminReceiptItem {
+  id: number
+  receiptId: number
+  familyId: number
+  name: string
+  standardName: string
+  spec: string | null
+  quantity: string
+  unitPrice: string | null
+  discountType: string | null
+  actualPrice: string
+  unitCost: string | null
+  storeName: string
+  purchaseDate: string
+  remark: string | null
+  isSyncedToPantry: number
+  createdAt: string
+}
+
+export interface AdminReceiptRow {
+  id: number
+  familyId: number
+  familyName: string
+  userId: number
+  userName: string
+  storeName: string
+  purchaseDate: string
+  totalAmount: string
+  imageUrl: string | null
+  remark: string | null
+  itemCount: number
+  createdAt: string
+  items?: AdminReceiptItem[]
+}
+
+export function getAdminReceipts(params: {
+  page?: number
+  size?: number
+  familyId?: number
+  keyword?: string
+  startDate?: string
+  endDate?: string
+}) {
+  const q = new URLSearchParams()
+  if (params.page) q.set('page', String(params.page))
+  if (params.size) q.set('size', String(params.size))
+  if (params.familyId) q.set('familyId', String(params.familyId))
+  if (params.keyword) q.set('keyword', params.keyword)
+  if (params.startDate) q.set('startDate', params.startDate)
+  if (params.endDate) q.set('endDate', params.endDate)
+  const qs = q.toString()
+  return request<{ total: number; page: number; size: number; items: AdminReceiptRow[] }>(
+    `/admin/receipts${qs ? '?' + qs : ''}`
+  )
+}
+
+export function getAdminReceiptDetail(id: number) {
+  return request<AdminReceiptRow>(`/admin/receipts/${id}`)
+}
+
+export function deleteAdminReceipt(id: number) {
+  return request<{ deletedId: number }>(`/admin/receipts/${id}`, 'DELETE')
+}
+
+export function getAdminReceiptItems(params: { page?: number; size?: number; keyword?: string }) {
+  const q = new URLSearchParams()
+  if (params.page) q.set('page', String(params.page))
+  if (params.size) q.set('size', String(params.size))
+  if (params.keyword) q.set('keyword', params.keyword)
+  const qs = q.toString()
+  return request<{ total: number; page: number; size: number; items: AdminReceiptItem[] }>(
+    `/admin/receipt-items${qs ? '?' + qs : ''}`
+  )
+}
+
+// ── 灵感厨房 (Pantry & Recipes) ──
+export interface AdminPantryRow {
+  id: number
+  familyId: number
+  familyName: string
+  userId: number
+  userName: string
+  receiptItemId: number | null
+  name: string
+  category: string
+  quantity: string
+  unit: string
+  purchaseDate: string
+  shelfLifeDays: number
+  expireDate: string
+  storageType: string
+  status: number
+  remark: string | null
+  daysLeft: number
+  urgency: 'expired' | 'urgent' | 'warning' | 'fresh'
+  createdAt: string
+}
+
+export function getAdminPantry(params: {
+  page?: number
+  size?: number
+  familyId?: number
+  category?: string
+  status?: number
+  keyword?: string
+}) {
+  const q = new URLSearchParams()
+  if (params.page) q.set('page', String(params.page))
+  if (params.size) q.set('size', String(params.size))
+  if (params.familyId) q.set('familyId', String(params.familyId))
+  if (params.category) q.set('category', params.category)
+  if (params.status !== undefined) q.set('status', String(params.status))
+  if (params.keyword) q.set('keyword', params.keyword)
+  const qs = q.toString()
+  return request<{ total: number; page: number; size: number; items: AdminPantryRow[] }>(
+    `/admin/pantry${qs ? '?' + qs : ''}`
+  )
+}
+
+export function deleteAdminPantryItem(id: number) {
+  return request<{ deletedId: number }>(`/admin/pantry/${id}`, 'DELETE')
+}
+
+export interface AdminRecipeRow {
+  id: number
+  familyId: number
+  familyName: string
+  creatorId: number
+  creatorName: string
+  title: string
+  coverImage: string | null
+  cookingTime: string | null
+  difficulty: string | null
+  tags: string[]
+  ingredients: Array<{ name: string; amount: string; isExpiring?: boolean }>
+  steps: Array<{ step: number; title?: string; desc: string }>
+  tips: string | null
+  source: string
+  createdAt: string
+}
+
+export function getAdminRecipes(params: {
+  page?: number
+  size?: number
+  familyId?: number
+  source?: string
+  keyword?: string
+}) {
+  const q = new URLSearchParams()
+  if (params.page) q.set('page', String(params.page))
+  if (params.size) q.set('size', String(params.size))
+  if (params.familyId) q.set('familyId', String(params.familyId))
+  if (params.source) q.set('source', params.source)
+  if (params.keyword) q.set('keyword', params.keyword)
+  const qs = q.toString()
+  return request<{ total: number; page: number; size: number; items: AdminRecipeRow[] }>(
+    `/admin/recipes${qs ? '?' + qs : ''}`
+  )
+}
+
+export function deleteAdminRecipe(id: number) {
+  return request<{ deletedId: number }>(`/admin/recipes/${id}`, 'DELETE')
+}

@@ -18,6 +18,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - 扩大环形图与趋势柱状图外层容器高度（环形图 500rpx，收支趋势柱状图 560rpx），彻底解决底部图例与 X 轴日期文字被截断隐藏的问题；
   - 优化 `FHChart` 的 uCharts 配置，增加底部内边距，按当月天数动态计算柱宽并均匀分布横坐标刻度，避免柱体与日期重叠。
 
+- **H5 移动端登录页原型模拟状态栏清理与安全区优化 (`mobile/src/pages/login/index.vue`)**:
+  - 彻底移除硬编码的伪 9:41 原型模拟状态栏（Status Bar Prototype Simulation），避免在手机真机与浏览器中出现双层状态栏；
+  - 增加 `padding-top: env(safe-area-inset-top)` 安全区顶部边距，自适应各类刘海屏与打孔屏。
+- **App 原生打包规范化配置与端口优化**:
+  - **端口映射调整 (`docker-compose.yml`)**: 管理后台对外暴露端口由 `7002` 调整为 `89:80`，便于配合反代与子域映射；
+  - **Manifest 配置完整化 (`mobile/src/manifest.json`)**: 补充完整的 App-plus 权限表（网络、相机、相册、震动等）、64位架构过滤（`arm64-v8a`）及 iOS 隐私权限描述。
+
 - **容器化构建与单入口网关架构升级 (Docker Compose & Nginx Auth Proxy)**:
   - 调整根目录 `docker-compose.yml` 架构为**单端口对外暴露**：后端服务仅在内部桥接网络 `familyhub-network` 声明 `expose: ["8001"]`，彻底移除宿主机 7001 端口映射；仅向宿主机开放管理后台端口 `7002:80`，所有外部访问统一通过管理后台 Nginx 网关接入；
   - **数据库专用存储目录隔离 (`server/data/`)**：将 SQLite 数据库文件从服务端根目录迁移至独立专属子目录 `server/data/familyhub.db`，Docker Compose 卷挂载升级为目录级映射 `./server/data:/app/data`，彻底避免单文件挂载锁冲突并便于备份与 WAL 日志生成；同步更新 `.env`、`config/index.ts`、`Dockerfile` 中的 `DATABASE_URL` 为 `file:../data/familyhub.db`；

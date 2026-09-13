@@ -22,6 +22,8 @@ const VALID_MODULE_KEYS = new Set([
   'messages',
   'rewards',
   'ai',
+  'price_saver',
+  'recipes',
 ]);
 
 async function requireFamilyId(userId: number, currentFamilyId: number | null): Promise<number> {
