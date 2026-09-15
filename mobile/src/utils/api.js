@@ -1,18 +1,21 @@
 import config from '../config/index.js';
 
 function request(url, method = "GET", data) {
-  const token = uni.getStorageSync(config.tokenKey);
+  const token = uni.getStorageSync(config.tokenKey) || uni.getStorageSync('familyhub_token');
   const BASE_URL = config.baseUrl;
   return new Promise((resolve, reject) => {
     uni.request({
       url: `${BASE_URL}${url}`,
       method,
       data,
+      timeout: 120000,
       header: token ? { Authorization: `Bearer ${token}` } : {},
       success: (res) => {
         if (res.statusCode === 401) {
           uni.removeStorageSync(config.tokenKey);
+          uni.removeStorageSync('familyhub_token');
           uni.removeStorageSync(config.userKey);
+          uni.removeStorageSync('familyhub_user');
           uni.reLaunch({ url: "/pages/login/index" });
           reject(new Error("Unauthorized"));
           return;
@@ -24,7 +27,7 @@ function request(url, method = "GET", data) {
   });
 }
 function uploadFile(filePath) {
-  const token = uni.getStorageSync(config.tokenKey);
+  const token = uni.getStorageSync(config.tokenKey) || uni.getStorageSync('familyhub_token');
   const BASE_URL = config.baseUrl;
   return new Promise((resolve, reject) => {
     uni.uploadFile({
@@ -494,8 +497,8 @@ export const api = {
   },
 
   // AI Assistant
-  aiChat(message) {
-    return request("/ai/chat", "POST", { message });
+  aiChat(message, history = []) {
+    return request("/ai/chat", "POST", { message, history });
   },
   getAiStatus() {
     return request("/ai/status");
@@ -654,4 +657,90 @@ export const api = {
   deleteMessage(id) {
     return request(`/messages/${id}`, "DELETE");
   },
+
+  // ── 智惠采买 (Receipts & Price Comparison) ──────────────────
+  getReceipts(params = {}) {
+    const q = Object.entries(params)
+      .filter(([, v]) => v !== undefined && v !== '')
+      .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+      .join('&');
+    return request(`/receipts${q ? '?' + q : ''}`);
+  },
+  getReceipt(id) {
+    return request(`/receipts/${id}`);
+  },
+  saveReceipt(data) {
+    return request("/receipts", "POST", data);
+  },
+  updateReceipt(id, data) {
+    return request(`/receipts/${id}`, "PUT", data);
+  },
+  deleteReceipt(id) {
+    return request(`/receipts/${id}`, "DELETE");
+  },
+  comparePrices(keyword) {
+    const q = keyword ? `?keyword=${encodeURIComponent(keyword)}` : '';
+    return request(`/receipts/compare/search${q}`);
+  },
+  syncItemsToPantry(items) {
+    return request("/receipts/sync-to-pantry", "POST", { items });
+  },
+
+  // ── 灵感厨房与食材库 (Pantry & Recipes) ──────────────────────
+  getPantry(params = {}) {
+    const q = Object.entries(params)
+      .filter(([, v]) => v !== undefined && v !== '')
+      .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+      .join('&');
+    return request(`/pantry${q ? '?' + q : ''}`);
+  },
+  getPantryStats() {
+    return request("/pantry/stats");
+  },
+  addPantryItem(data) {
+    return request("/pantry", "POST", data);
+  },
+  updatePantryItem(id, data) {
+    return request(`/pantry/${id}`, "PUT", data);
+  },
+  consumePantryItem(id, consumeQuantity) {
+    return request("/pantry/consume", "POST", { id, consumeQuantity });
+  },
+  consumePantryBatch(deductions) {
+    return request("/pantry/consume-batch", "POST", { deductions });
+  },
+  deletePantryItem(id) {
+    return request(`/pantry/${id}`, "DELETE");
+  },
+  getRecipes(params = {}) {
+    const q = Object.entries(params)
+      .filter(([, v]) => v !== undefined && v !== '')
+      .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+      .join('&');
+    return request(`/recipes${q ? '?' + q : ''}`);
+  },
+  getRecipe(id) {
+    return request(`/recipes/${id}`);
+  },
+  saveRecipe(data) {
+    return request("/recipes", "POST", data);
+  },
+  saveRecipeBatch(recipes) {
+    return request("/recipes/batch", "POST", { recipes });
+  },
+  deleteRecipe(id) {
+    return request(`/recipes/${id}`, "DELETE");
+  },
+
+  // ── AI 扩展功能 ─────────────────────────────────────────────
+  aiOcrReceipt(data) {
+    return request("/ai/ocr-receipt", "POST", data);
+  },
+  aiVisionIntake(data) {
+    return request("/ai/vision-intake", "POST", data);
+  },
+  aiGenerateRecipe(data) {
+    return request("/ai/generate-recipe", "POST", data);
+  },
 };
+

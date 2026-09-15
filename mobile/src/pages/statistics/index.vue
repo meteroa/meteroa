@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <view class="page-wrap">
     <FHHeader fallback-url="/pages/tabbar/home/index" />
 
@@ -56,8 +56,8 @@
           <view class="toggle-item" :class="{ activeIncome: analysisTab === 'income' }" @click="analysisTab = 'income'">收入分析</view>
         </view>
         <text class="chart-title">{{ analysisTab === 'expense' ? '支出分类占比' : '收入分类占比' }}</text>
-        <view class="chart-area" v-if="analysisData.length > 0">
-          <FHChart type="ring" :categories="analysisNames" :series="analysisSeries" :height="220" />
+        <view class="chart-area ring-area" v-if="analysisData.length > 0">
+          <FHChart type="ring" :categories="analysisNames" :series="analysisSeries" :height="250" />
         </view>
         <view v-else class="chart-empty">暂无{{ analysisTab === 'expense' ? '支出' : '收入' }}数据</view>
         <view class="analysis-legend">
@@ -69,20 +69,11 @@
         </view>
       </view>
 
-      <!-- Pie Chart -->
-      <view class="chart-section">
-        <text class="chart-title">支出分类占比</text>
-        <view class="chart-area" v-if="categories.length > 0">
-          <FHChart type="ring" :categories="categoryNames" :series="categorySeries" :height="220" />
-        </view>
-        <view v-else class="chart-empty">暂无数据</view>
-      </view>
-
       <!-- Bar Chart (Dual-Series for Expense and Income) -->
       <view class="chart-section">
         <text class="chart-title">{{ statMode === 'range' ? '每月收支趋势' : '每日收支趋势' }}</text>
-        <view class="chart-area" v-if="trendHasData">
-          <FHChart type="column" :categories="trendCategories" :series="trendSeries" :height="220" :colors="['#ea5b5b', '#1fbe6b']" />
+        <view class="chart-area trend-area" v-if="trendHasData">
+          <FHChart type="column" :categories="trendCategories" :series="trendSeries" :height="270" :colors="['#ea5b5b', '#1fbe6b']" />
         </view>
         <view v-else class="chart-empty">暂无数据</view>
       </view>
@@ -149,18 +140,6 @@ const summary = computed(() => {
     { value: String(statsData.value.balance || 0) },
     { value: statsData.value.expense ? String(Math.round(Number(statsData.value.expense) / daysBase)) : "0" },
   ];
-});
-
-const categoryNames = computed(() => categories.value.map((c: any) => c.categoryName));
-const categorySeries = computed(() => {
-  const data = categories.value.map((c: any) => Number(c.amount) || 0);
-  if (data.length === 0) return [];
-  // For ring/pie charts, uCharts expects series items with { name, data: [value] } format
-  // where each item is a separate slice, not a single series with all values
-  return categories.value.map((c: any) => ({
-    name: c.categoryName,
-    data: [Number(c.amount) || 0],
-  }));
 });
 
 const trendCategories = computed(() =>
@@ -246,8 +225,9 @@ onMounted(() => { loadStats(); });
 .metric-value { font-size: 32rpx; font-weight: 700; color: #1f2937; display: block; }
 
 .chart-section { background: #fff; border-radius: 24rpx; padding: 28rpx; margin-top: 24rpx; box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.04); }
-.chart-title { font-size: 26rpx; font-weight: 700; color: #1f2937; display: block; margin-bottom: 16rpx; }
-.chart-area { height: 320rpx; }
+.chart-area { width: 100%; }
+.ring-area { height: 500rpx; }
+.trend-area { height: 560rpx; }
 .chart-empty { text-align: center; padding: 80rpx 0; font-size: 24rpx; color: #9ca3af; }
 
 .analysis-toggle { display: flex; background: #e5e7eb; border-radius: 16rpx; padding: 4rpx; margin-top: 24rpx; }

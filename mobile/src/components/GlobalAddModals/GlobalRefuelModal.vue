@@ -179,10 +179,14 @@ async function submitForm() {
     fuelDate: form.value.fuelDate,
     mileage: form.value.mileage ? Number(form.value.mileage) : undefined,
     liters: form.value.liters ? Number(form.value.liters) : undefined,
+    volume: form.value.liters ? Number(form.value.liters) : undefined,
     pricePerUnit: form.value.pricePerUnit ? Number(form.value.pricePerUnit) : undefined,
+    unitPrice: form.value.pricePerUnit ? Number(form.value.pricePerUnit) : undefined,
     actualAmount: Number(form.value.actualAmount),
     station: form.value.station || undefined,
     note: form.value.note || undefined,
+    remark: form.value.note || undefined,
+    entityIds: form.value.entityIds,
   };
 
   uni.showLoading({ title: '保存中' });

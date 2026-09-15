@@ -266,7 +266,7 @@ router.post(
         amount: String(amount),
         remark,
         recordDate,
-        pics: pics?.length ? pics.join(',') : null,
+        pics: Array.isArray(pics) ? (pics.length ? pics.join(',') : null) : (typeof pics === 'string' ? (pics.trim() || null) : null),
         entityId: resolvedEntityId ?? null,
       },
     });
@@ -331,7 +331,7 @@ router.put(
   authMiddleware,
   asyncHandler(async (req: AuthRequest, res) => {
     const recordId = parseInt(req.params.id);
-    const { type, categoryId, amount, remark, recordDate, entityId } = req.body;
+    const { type, categoryId, amount, remark, recordDate, entityId, pics } = req.body;
     const user = req.user!;
     const familyId = await requireFamilyId(user.id, user.currentFamilyId);
 
@@ -357,7 +357,8 @@ router.put(
     if (amount !== undefined) updateData.amount = String(amount);
     if (remark !== undefined) updateData.remark = remark;
     if (recordDate !== undefined) updateData.recordDate = recordDate;
-    if (entityId !== undefined) updateData.entityId = entityId;
+    if (entityId !== undefined) updateData.entityId = entityId ? Number(entityId) : null;
+    if (pics !== undefined) updateData.pics = Array.isArray(pics) ? (pics.length ? pics.join(',') : null) : (typeof pics === 'string' ? (pics.trim() || null) : null);
 
     if (Object.keys(updateData).length > 0) {
       await prisma.accountingRecord.update({

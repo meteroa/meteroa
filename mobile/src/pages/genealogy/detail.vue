@@ -34,6 +34,9 @@
       <view class="form-group"><text class="form-label">内容</text><FHMentionTextarea v-model="form.content" placeholder="记录这段经历的故事，输入 @ 关联实体" height="220rpx" /></view>
       <view class="sheet-btn-delete-wrap" v-if="editId" @click="handleDelete">删除该章节</view>
     </FHInputModal>
+
+    <!-- Bottom Tabbar -->
+    <FHTabbar :current="-1" />
   </view>
 </template>
 
@@ -41,6 +44,7 @@
 import { ref, onMounted } from "vue";
 import { onLoad } from "@dcloudio/uni-app";
 import FHHeader from "../../components/FHHeader.vue";
+import FHTabbar from "../../components/FHTabbar.vue";
 import FHInputModal from "../../components/FHInputModal.vue";
 import FHMentionTextarea from "../../components/FHMentionTextarea.vue";
 import FHMentionText from "../../components/FHMentionText.vue";

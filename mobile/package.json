@@ -1,7 +1,7 @@
 {
-  "name": "familyhub-mobile",
+  "name": "meteroa-mobile",
   "version": "1.2.0",
-  "description": "FamilyHub 家庭综合管理系统 - Uni-app 客户端",
+  "description": "觅途家 (meteroa) 家庭综合管理系统 - Uni-app 客户端",
   "scripts": {
     "dev:h5": "uni",
     "build:h5": "uni build",
@@ -19,7 +19,7 @@
     "@dcloudio/uni-mp-weixin": "3.0.0-4020420240722001",
     "@qiun/ucharts": "^2.5.0-20230101",
     "pinia": "^2.1.7",
-    "vue": "^3.4.21"
+    "vue": "^3.4.30"
   },
   "devDependencies": {
     "@dcloudio/types": "^3.4.8",

@@ -96,10 +96,14 @@ router.post(
       amount,
       mileage,
       title,
-      description,
+      description: rawDescription,
+      note,
+      remark,
       parts,
       pics,
     } = req.body;
+
+    const description = rawDescription !== undefined ? rawDescription : (note !== undefined ? note : (remark !== undefined ? remark : null));
 
     const user = req.user!;
     const familyId = await requireFamilyId(user.currentFamilyId);
@@ -234,6 +238,8 @@ router.get(
           mileage: e.mileage,
           title: e.title,
           description: e.description,
+          note: e.description,
+          remark: e.description,
           parts: e.parts ? JSON.parse(e.parts) : null,
           pics: e.pics ? e.pics.split(',') : [],
           createdBy: e.user.nickname,
@@ -288,6 +294,8 @@ router.get(
         mileage: expense.mileage,
         title: expense.title,
         description: expense.description,
+        note: expense.description,
+        remark: expense.description,
         parts: expense.parts ? JSON.parse(expense.parts) : null,
         pics: expense.pics ? expense.pics.split(',') : [],
         createdBy: expense.user.nickname,
@@ -313,7 +321,8 @@ router.put(
   asyncHandler(async (req: AuthRequest, res) => {
     const entityId = parseInt(req.params.id);
     const expenseId = parseInt(req.params.expenseId);
-    const { expenseDate, amount, mileage, title, description, parts, pics } = req.body;
+    const { expenseDate, amount, mileage, title, description: rawDescription, note, remark, parts, pics } = req.body;
+    const effectiveDescription = rawDescription !== undefined ? rawDescription : (note !== undefined ? note : remark);
     const user = req.user!;
     const familyId = await requireFamilyId(user.currentFamilyId);
     const { entity, detail } = await requireVehicleEntity(entityId, familyId);
@@ -330,7 +339,7 @@ router.put(
       if (amount !== undefined) expenseUpdate.amount = String(amount);
       if (mileage !== undefined) expenseUpdate.mileage = mileage;
       if (title !== undefined) expenseUpdate.title = title;
-      if (description !== undefined) expenseUpdate.description = description;
+      if (effectiveDescription !== undefined) expenseUpdate.description = effectiveDescription;
       if (parts !== undefined)
         expenseUpdate.parts = parts ? (typeof parts === 'string' ? parts : JSON.stringify(parts)) : null;
       if (pics !== undefined)

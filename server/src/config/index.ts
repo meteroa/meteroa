@@ -4,11 +4,11 @@ import path from 'path';
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 export const config = {
-  appName: process.env.APP_NAME || 'FamilyHub API',
+  appName: process.env.APP_NAME || 'Meteroa API',
   appVersion: process.env.APP_VERSION || '0.1.0',
   debug: process.env.DEBUG === 'true',
   apiPrefix: process.env.API_PREFIX || '/api',
-  databaseUrl: process.env.DATABASE_URL || 'file:../familyhub.db',
+  databaseUrl: process.env.DATABASE_URL || 'file:../data/meteroa.db',
   jwt: {
     secret: process.env.JWT_SECRET_KEY || 'change-this-secret-in-production',
     algorithm: 'HS256',

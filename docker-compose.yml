@@ -1,38 +1,41 @@
-version: '3.8'
-
 services:
-  backend:
-    build: ./backend-node
-    container_name: familyhub-backend
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: meteroa-server
+    restart: unless-stopped
+    expose:
+      - "8001"
     environment:
-      - PORT=3000
-      - DATABASE_URL=file:./data/familyhub.db
-      - JWT_SECRET=${JWT_SECRET:-your-secret-key-here-please-change-it}
+      - PORT=8001
+      - NODE_ENV=production
+      - DATABASE_URL=file:../data/meteroa.db
+      - JWT_SECRET_KEY=meteroa-secret-key-production
+      - JWT_ALGORITHM=HS256
       - JWT_EXPIRE_DAYS=7
+      - API_PREFIX=/api
     volumes:
-      - familyhub-data:/app/data
-    restart: unless-stopped
+      - ./server/data:/app/data
+      - ./server/uploads:/app/uploads
     networks:
-      - familyhub-network
+      - meteroa-network
 
-  nginx:
-    image: nginx:alpine
-    container_name: familyhub-nginx
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    container_name: meteroa-web
+    restart: unless-stopped
     ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./nginx/conf.d:/etc/nginx/conf.d
-      - ./nginx/certs:/etc/nginx/certs
+      - "89:80"
     depends_on:
-      - backend
-    restart: unless-stopped
+      - server
     networks:
-      - familyhub-network
-
-volumes:
-  familyhub-data:
+      - meteroa-network
 
 networks:
-  familyhub-network:
+  meteroa-network:
+    name: meteroa-network
     driver: bridge
+

@@ -11,9 +11,11 @@ export const MODULES = [
   { key: 'genealogy',  label: '家谱',    icon: '🌳', bg: '#6366f1', url: '/pages/genealogy/index', category: 'shared' },
   { key: 'vault',      label: '保险箱',  icon: '🔐', bg: '#64748b', url: '/pages/vault/index', category: 'private' },
   { key: 'files',      label: '证件库',  icon: '📁', bg: '#0ea5e9', url: '/pages/files/index', category: 'private' },
-  { key: 'messages',   label: '留言板',  icon: '💬', bg: '#ec4899', url: '/pages/messages/index', category: 'shared' },
-  { key: 'rewards',    label: '积分',    icon: '⭐', bg: '#f59e0b', url: '/pages/rewards/index', category: 'shared' },
-  { key: 'ai',         label: 'AI助手',  icon: '🧠', logo: 'ai', bg: 'transparent', url: '/pages/ai/index', category: 'switchable' },
+  { key: 'messages',    label: '留言板',    icon: '💬', bg: '#ec4899', url: '/pages/messages/index', category: 'shared' },
+  { key: 'rewards',     label: '积分',      icon: '⭐', bg: '#f59e0b', url: '/pages/rewards/index', category: 'shared' },
+  { key: 'price_saver', label: '智惠采买',  icon: '🧾', bg: '#e11d48', url: '/pages/price-saver/index', category: 'shared' },
+  { key: 'recipes',     label: '灵感厨房',  icon: '🍳', bg: '#d97706', url: '/pages/recipes/index', category: 'shared' },
+  { key: 'ai',          label: 'AI助手',    icon: '🧠', logo: 'ai', bg: 'transparent', url: '/pages/ai/index', category: 'switchable' },
 ];
 
 // 模块分类元信息：可切换(个人/家庭视图) / 家庭共享 / 个人隐私

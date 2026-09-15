@@ -8,7 +8,7 @@ const router = createRouter({
       path: '/login',
       name: 'login',
       component: () => import('@/views/admin/AdminLogin.vue'),
-      meta: { requiresAuth: false },
+      meta: { requiresAuth: false, title: '管理员登录' },
     },
     {
       path: '/',
@@ -34,6 +34,9 @@ const router = createRouter({
         { path: 'todos', name: 'todos', component: () => import('@/views/admin/TodosView.vue'), meta: { title: '待办管理' } },
         { path: 'families', name: 'families', component: () => import('@/views/admin/FamiliesView.vue'), meta: { title: '家庭管理' } },
         { path: 'llm', name: 'llm', component: () => import('@/views/admin/LLMConfigView.vue'), meta: { title: '大模型配置' } },
+        { path: 'receipts', name: 'receipts', component: () => import('@/views/admin/ReceiptsView.vue'), meta: { title: '智惠采买' } },
+        { path: 'kitchen', name: 'kitchen', component: () => import('@/views/admin/KitchenView.vue'), meta: { title: '灵感厨房' } },
+        { path: 'logs', name: 'logs', component: () => import('@/views/admin/LogsView.vue'), meta: { title: '操作日志' } },
         { path: 'data-transfer', name: 'data-transfer', component: () => import('@/views/admin/DataTransferView.vue'), meta: { title: '数据导入导出' } },
         { path: 'push', name: 'push', component: () => import('@/views/admin/PushView.vue'), meta: { title: '消息推送' } },
       ],
@@ -55,6 +58,11 @@ router.beforeEach((to) => {
   if (to.name === 'login' && token) {
     return { name: 'dashboard' }
   }
+})
+
+router.afterEach((to) => {
+  const pageTitle = to.meta.title as string | undefined
+  document.title = pageTitle ? `${pageTitle} - 觅途家 · 管理后台` : '觅途家 · 管理后台'
 })
 
 export default router

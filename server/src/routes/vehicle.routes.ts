@@ -352,8 +352,10 @@ router.post(
       fuelDate,
       fuelTime = '00:00',
       mileage,
-      unitPrice = '0',
-      volume = '0',
+      unitPrice: rawUnitPrice,
+      pricePerUnit,
+      volume: rawVolume,
+      liters,
       displayAmount = '0',
       actualUnitPrice = '0',
       discountAmount = '0',
@@ -362,8 +364,14 @@ router.post(
       fuelWarning = false,
       station,
       fuelLabel,
-      remark,
+      remark: rawRemark,
+      note,
     } = req.body;
+
+    const unitPrice = rawUnitPrice !== undefined ? String(rawUnitPrice) : (pricePerUnit !== undefined ? String(pricePerUnit) : '0');
+    const volume = rawVolume !== undefined ? String(rawVolume) : (liters !== undefined ? String(liters) : '0');
+    const remark = rawRemark !== undefined ? rawRemark : (note !== undefined ? note : null);
+
     const user = req.user!;
     const familyId = await requireFamilyId(user.currentFamilyId);
     const { entity, detail } = await requireVehicleEntity(entityId, familyId);
@@ -504,7 +512,9 @@ router.get(
           fuelTime: r.fuelTime,
           mileage: r.mileage,
           unitPrice: r.unitPrice,
+          pricePerUnit: r.unitPrice,
           volume: r.volume,
+          liters: r.volume,
           displayAmount: r.displayAmount,
           actualUnitPrice: r.actualUnitPrice,
           discountAmount: r.discountAmount,
@@ -514,6 +524,7 @@ router.get(
           station: r.station,
           fuelLabel: r.fuelLabel,
           remark: r.remark,
+          note: r.remark,
           consumption: r.consumption,
           accountingRecordId: r.accountingRecordId,
         })),
@@ -535,14 +546,17 @@ router.put(
       fuelDate,
       fuelTime,
       mileage,
-      unitPrice,
-      volume,
+      unitPrice: rawUnitPrice,
+      pricePerUnit,
+      volume: rawVolume,
+      liters,
       actualAmount,
       isFullTank,
       fuelWarning,
       station,
       fuelLabel,
-      remark,
+      remark: rawRemark,
+      note,
     } = req.body;
     const user = req.user!;
     const familyId = await requireFamilyId(user.currentFamilyId);
@@ -554,20 +568,24 @@ router.put(
     if (!existing) throw new AppError(404, 'Fuel record not found');
 
     const updateData: Record<string, unknown> = {};
+    const effectiveUnitPrice = rawUnitPrice !== undefined ? rawUnitPrice : pricePerUnit;
+    const effectiveVolume = rawVolume !== undefined ? rawVolume : liters;
+    const effectiveRemark = rawRemark !== undefined ? rawRemark : note;
+
     if (fuelDate !== undefined) updateData.fuelDate = fuelDate;
     if (fuelTime !== undefined) updateData.fuelTime = fuelTime;
     if (mileage !== undefined) updateData.mileage = mileage;
-    if (unitPrice !== undefined) updateData.unitPrice = String(unitPrice);
-    if (volume !== undefined) updateData.volume = String(volume);
+    if (effectiveUnitPrice !== undefined) updateData.unitPrice = String(effectiveUnitPrice);
+    if (effectiveVolume !== undefined) updateData.volume = String(effectiveVolume);
     if (actualAmount !== undefined) updateData.actualAmount = String(actualAmount);
     if (isFullTank !== undefined) updateData.isFullTank = isFullTank ? 1 : 0;
     if (fuelWarning !== undefined) updateData.fuelWarning = fuelWarning ? 1 : 0;
     if (station !== undefined) updateData.station = station;
     if (fuelLabel !== undefined) updateData.fuelLabel = fuelLabel;
-    if (remark !== undefined) updateData.remark = remark;
+    if (effectiveRemark !== undefined) updateData.remark = effectiveRemark;
 
     // Recalculate consumption if mileage or volume changed and isFullTank
-    if ((mileage !== undefined || volume !== undefined) && (isFullTank ?? existing.isFullTank === 1)) {
+    if ((mileage !== undefined || effectiveVolume !== undefined) && (isFullTank ?? existing.isFullTank === 1)) {
       const newMileage = mileage ?? existing.mileage;
       const prevRecord = await prisma.fuelRecord.findFirst({
         where: { entityId, isFullTank: 1, mileage: { lt: newMileage }, id: { not: fuelId } },
@@ -576,7 +594,7 @@ router.put(
       if (prevRecord) {
         const distance = newMileage - prevRecord.mileage;
         if (distance > 0) {
-          const newVolume = volume !== undefined ? volume : existing.volume;
+          const newVolume = effectiveVolume !== undefined ? String(effectiveVolume) : existing.volume;
           updateData.consumption = String(Math.round((parseFloat(newVolume) / distance) * 100 * 100) / 100);
         }
       }
@@ -757,7 +775,7 @@ router.get(
           title: `加油 - ${item.fuelLabel || ''}`,
           description: item.remark || '',
           mileage: item.mileage,
-          meta: { volume: item.volume, unitPrice: item.unitPrice, isFullTank: item.isFullTank === 1 }
+          meta: { volume: item.volume, liters: item.volume, unitPrice: item.unitPrice, pricePerUnit: item.unitPrice, isFullTank: item.isFullTank === 1 }
         })))
       );
     }
@@ -776,6 +794,8 @@ router.get(
           amount: parseFloat(item.amount) || 0,
           title: item.title,
           description: item.description || '',
+          note: item.description || '',
+          remark: item.description || '',
           mileage: item.mileage,
           meta: { expenseType: item.expenseType }
         })))
@@ -787,18 +807,25 @@ router.get(
         prisma.vehicleLog.findMany({
           where: { entityId },
           orderBy: { logDate: 'desc' },
-        }).then(items => items.map(item => ({
-          id: `log-${item.id}`,
-          recordId: item.id,
-          type: 'log',
-          date: item.logDate,
-          time: '00:00',
-          amount: 0,
-          title: item.title,
-          description: item.content || '',
-          mileage: item.mileage,
-          meta: { logType: item.logType }
-        })))
+        }).then(items => items.map(item => {
+          let parsedMeta: any = {};
+          if (item.meta) {
+            try { parsedMeta = typeof item.meta === 'string' ? JSON.parse(item.meta) : item.meta; } catch (e) {}
+          }
+          const fineAmount = parseFloat(parsedMeta.fineAmount) || 0;
+          return {
+            id: `log-${item.id}`,
+            recordId: item.id,
+            type: 'log',
+            date: item.logDate,
+            time: '00:00',
+            amount: fineAmount,
+            title: item.title,
+            description: item.content || '',
+            mileage: item.mileage,
+            meta: { logType: item.logType, ...parsedMeta }
+          };
+        }))
       );
     }
 

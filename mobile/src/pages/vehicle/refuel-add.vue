@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <view class="page-wrap">
     <FHHeader fallback-url="/pages/tabbar/vehicle/index" />
 
@@ -262,7 +262,9 @@ async function handleSave() {
     fuelTime: form.value.fuelTime,
     mileage: parseInt(form.value.mileage),
     unitPrice: form.value.unitPrice || "0",
+    pricePerUnit: form.value.unitPrice || "0",
     volume: form.value.volume || "0",
+    liters: form.value.volume || "0",
     displayAmount: form.value.displayAmount || "0",
     actualUnitPrice: form.value.actualUnitPrice || "0",
     discountAmount: form.value.discountAmount || "0",
@@ -272,6 +274,7 @@ async function handleSave() {
     station: form.value.station || null,
     fuelLabel: form.value.fuelLabel || null,
     remark: form.value.remark || null,
+    note: form.value.remark || null,
   };
 
   try {
@@ -303,8 +306,8 @@ function loadEditData(data: any) {
     fuelDate: d.fuelDate || form.value.fuelDate,
     fuelTime: d.fuelTime || form.value.fuelTime,
     mileage: String(d.mileage || ""),
-    unitPrice: d.unitPrice || form.value.unitPrice,
-    volume: d.volume || "",
+    unitPrice: d.unitPrice || d.pricePerUnit || form.value.unitPrice,
+    volume: d.volume || d.liters || "",
     displayAmount: d.displayAmount || "",
     actualUnitPrice: d.actualUnitPrice || form.value.actualUnitPrice,
     discountAmount: d.discountAmount || "0",
@@ -313,7 +316,7 @@ function loadEditData(data: any) {
     fuelWarning: d.fuelWarning || false,
     station: d.station || "",
     fuelLabel: d.fuelLabel || form.value.fuelLabel,
-    remark: d.remark || "",
+    remark: d.remark || d.note || "",
   };
 }
 

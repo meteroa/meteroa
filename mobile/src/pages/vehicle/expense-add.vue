@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <view class="page-wrap">
     <FHHeader fallback-url="/pages/tabbar/vehicle/index" />
 
@@ -130,6 +130,8 @@ async function handleSave() {
       amount: form.value.amount,
       title: form.value.title,
       description: form.value.description || null,
+      note: form.value.description || null,
+      remark: form.value.description || null,
       mileage: form.value.mileage ? parseInt(form.value.mileage) : null
     };
 
@@ -159,7 +161,7 @@ function loadEditData(d: any) {
     expenseDate: d.expenseDate || form.value.expenseDate,
     amount: String(d.amount || ''),
     title: d.title || '',
-    description: d.description || '',
+    description: d.description || d.note || d.remark || '',
     mileage: String(d.mileage || '')
   };
 }

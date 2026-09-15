@@ -6,13 +6,105 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- **H5 移动端首页顶部滑动卡片体验增强与指标扩充 (`mobile/src/pages/tabbar/home/index.vue`)**:
+  - **轮播指示器点标**: 顶部滑动卡下方新增响应式指示器，随滑动在两卡间平滑展开与切换（财务卡对应翡翠绿，待办卡对应科技蓝紫）；
+  - **财务收支卡内容充实**: 顶部增加公历日期、农历日期（如“农历七月25日”）及实时天气；中间展示净结余与储蓄率/蓄水充盈健康度胶囊；加入支出使用进度条与当期记账笔数；底部集成收入、支出及主要开销/日均三列毛玻璃洞察卡；
+  - **待办提醒卡内容充实**: 顶部整合总待办数与紧急、今日到期、已办结三色状态徽章；列表升级为包含优先级标识与逾期/到期预警标签的富文本列表，待办清空时显示温馨空状态；底部展示整体完成率并支持快捷进入待办中心。
+
+### Fixed
+- **H5 移动端统计分析页面图表重复与高度显示截断修复 (`mobile/src/pages/statistics/index.vue`, `FHChart.vue`)**:
+  - 移除支出/收入分析模块下方冗余残留的静态支出分类占比饼图；
+  - 扩大环形图与趋势柱状图外层容器高度（环形图 500rpx，收支趋势柱状图 560rpx），彻底解决底部图例与 X 轴日期文字被截断隐藏的问题；
+  - 优化 `FHChart` 的 uCharts 配置，增加底部内边距，按当月天数动态计算柱宽并均匀分布横坐标刻度，避免柱体与日期重叠。
+
+- **H5 移动端登录页原型模拟状态栏清理与安全区优化 (`mobile/src/pages/login/index.vue`)**:
+  - 彻底移除硬编码的伪 9:41 原型模拟状态栏（Status Bar Prototype Simulation），避免在手机真机与浏览器中出现双层状态栏；
+  - 增加 `padding-top: env(safe-area-inset-top)` 安全区顶部边距，自适应各类刘海屏与打孔屏。
+- **App 原生打包规范化配置与端口优化**:
+  - **端口映射调整 (`docker-compose.yml`)**: 管理后台对外暴露端口由 `7002` 调整为 `89:80`，便于配合反代与子域映射；
+  - **Manifest 配置完整化 (`mobile/src/manifest.json`)**: 补充完整的 App-plus 权限表（网络、相机、相册、震动等）、64位架构过滤（`arm64-v8a`）及 iOS 隐私权限描述。
+
+- **容器化构建与单入口网关架构升级 (Docker Compose & Nginx Auth Proxy)**:
+  - 调整根目录 `docker-compose.yml` 架构为**单端口对外暴露**：后端服务仅在内部桥接网络 `familyhub-network` 声明 `expose: ["8001"]`，彻底移除宿主机 7001 端口映射；仅向宿主机开放管理后台端口 `7002:80`，所有外部访问统一通过管理后台 Nginx 网关接入；
+  - **数据库专用存储目录隔离 (`server/data/`)**：将 SQLite 数据库文件从服务端根目录迁移至独立专属子目录 `server/data/familyhub.db`，Docker Compose 卷挂载升级为目录级映射 `./server/data:/app/data`，彻底避免单文件挂载锁冲突并便于备份与 WAL 日志生成；同步更新 `.env`、`config/index.ts`、`Dockerfile` 中的 `DATABASE_URL` 为 `file:../data/familyhub.db`；
+  - **登录请求免鉴权直转**：在 `web/nginx.conf` 中为 APP 端登录（`/api/auth/login`）、注册（`/api/auth/register`）及管理员登录（`/api/admin/login`）配置直通反向代理，免除前置 Token 限制；
+  - **业务请求鉴权门禁转发 (`auth_request`)**：在服务端扩展 `ALL /api/auth/validate` 轻量级 Token 验证接口；Nginx 在转发 `/api/` 业务请求前通过内部子请求 `/_auth_validate` 进行 Bearer Token 合法性与有效期检查，鉴权通过方予转发至后端容器，未携带或无效 Token 则直接在 Nginx 层拦截并返回标准 401 JSON 响应；
+  - Nginx 内置 SPA 路由保活（`try_files`）、CORS 预检放行、50M 大文件上传配额、Gzip 压缩优化以及 `/uploads/` 资源代理。
+- **统一单删与批量删除 API 端点 (`DELETE /api/admin/<resource>/:id?`)**:
+  - 将人生传记、积分规则、积分流水、加油记录、保险箱、车辆费用、车辆日志的单条删除与批量删除无缝整合至单一 DELETE 接口（支持 `DELETE /:id` 路径参数与 `DELETE /` Body `{ ids: [...] }` 两种形态共用后端处理逻辑）；
+  - 为上述端点全部扩展 `keyword` 模糊查询支持。
+- **全模块表格批量处理与查询功能彻底补齐**:
+  - **车辆子模块**: 为车辆管理中的「加油充能记录」、「车辆费用」、「车辆日志」三大子 Tab 增加车辆筛选、类型过滤、关键词模糊检索、重置按钮以及全选多选批量删除能力；
+  - **保险箱/积分管理/人生传记**: 表格全部接入 `type="selection"` 多选操作，新增批量删除确认弹窗与级联安全操作；
+  - **分页器定制化**: 各模块统一配置 `:page-sizes="[10, 20, 50, 100]"` 支持自主调节每页展示条数。
+- **管理后台查询工具栏宽度自适应与单行规范**:
+  - 针对保险箱、积分管理、人生传记、用户、待办、记账、证件库、健康指标等全模块的查询工具栏，重构为统一的单行横向排布；
+  - 调宽下拉选择框（`w-36` ~ `w-48`）与关键词搜索框（`w-56` ~ `w-64`），彻底解决各字段 placeholder 提示文案与默认选项文字被局部截断的问题。
+- **服务端文件引用检测与安全物理清理服务 (`file-reference.service.ts`)**:
+  - 新增跨数据模型（`FamilyFile`, `FamilyAsset`, `AccountingRecord`, `User`, `Entity`, `FamilyLog`）物理文件引用检测机制；
+  - 在删除证件文件、资产附件、车辆照片、记账凭证或用户头像时，自动检测目标物理文件是否被其他业务引用；仅当独占引用时才物理删除磁盘文件（`uploads/`），若被多处共享引用则安全保留磁盘文件并向管理员返回引用明细与保留原因。
+- **服务端批量处理与管理端点升级**:
+  - 新增批量删除接口：`POST /api/admin/files/batch-delete`、`POST /api/admin/entities/batch-delete`、`POST /api/admin/assets/batch-delete`、`POST /api/admin/vehicles/batch-delete`、`POST /api/admin/accounting/records/batch-delete`、`POST /api/admin/todos/batch-delete`、`POST /api/admin/dates/batch-delete`、`POST /api/admin/notes/batch-delete`、`POST /api/admin/health/metrics/batch-delete`、`POST /api/admin/users/batch-delete`；
+  - 实体、资产、车辆端点增强：支持 `?hard=1`（事务内物理彻底删除并级联清理关联外键）与 `?action=restore`（将已归档数据恢复为正常在用）。
+- **Web 管理后台全量表格工具栏单行化与批处理体验升级**:
+  - 查询工具栏重构：将原本换行散落的输入框、下拉框、查询与重置按钮整合成紧凑单行工具栏，右侧常驻批处理动作与新增按钮；
+  - 全选多选批处理：在证件库、实体管理、资产管理、车辆管理、记账管理、待办事项、用户管理、重要日期、笔记管理、健康指标等全模块表格中加入 `type="selection"` 多选复选框，选中后动态显示「批量彻底删除 (N)」或「批量删除 (N)」操作按钮；
+  - 自定义分页数据量：统一升级各模块分页器为 `:page-sizes="[10, 20, 50, 100]"`，支持 `sizes` 自由切换每页条数与 `jumper` 快速跳转。
+- **实体/资产/车辆“归档”与“彻底删除”双轨制**:
+  - 明确“归档”（软删除隐藏）与“彻底删除”（物理抹除并级联解除外键与安全清理专属文件）的区别；
+  - 针对正常数据提供「归档」，针对已归档数据提供「恢复」，并常驻提供带有外键解绑与物理文件安全清理提示的「彻底删除」危险确认机制。
+
+### Fixed
+- **H5 移动端未登录时通知轮询报错修复**:
+  - 修复 `mobile/src/pages/tabbar/home/index.vue` 在未登录状态下盲目轮询 `/api/notifications` 产生 `net::ERR_CONNECTION_REFUSED` 报错的问题，增加登录凭证校验与断网静默兜底。
+
+- **Web 管理后台（品牌与 UI 视觉全方位对齐 H5）**:
+  - 新增独立 SVG 几何品牌徽标组件 `BrandLogo.vue`，对齐移动端“觅途家 · Meteroa FamilyHub”品牌标识与“寻路归家 · 温暖每一程”品牌标语；
+  - 管理端配色全面同步移动端翡翠绿（品牌主色 `#07c160`，深色 `#059050`，侧边栏深青色 `#1a1d2e`，底色 `#f6f7f8`）；
+  - 升级登录页与顶部导航栏，展示品牌徽标与 ADMIN 专属翡翠徽标。
+- **Web 管理后台（车辆管理对齐 H5 与深度拓展）**:
+  - 车辆编辑对齐 H5 完整字段：基础信息（车牌/名称/品牌型号/车系/年份/归属人/家庭）、能源与运行（能源类型[汽油/柴油/纯电/插混/增程]/排量电池容量/续航/当前里程/状态）、资产与合规（购置价/估值/购车日期/保险到期/年检到期/商业险保单号/车架号 VIN/发动机号/备注）、多图附件（支持多张车辆照片上传、删除与主图设置）；
+  - 车辆表格优化：增加车辆照片缩略图与大图预览、能源类型彩色徽章；支持加油记录编辑与完整联动；
+  - 后端管理端点升级：支持车辆与 `FamilyAsset(实物资产)` 双向事务同步，提供完整的车辆详情增删改查。
+- **Web 管理后台（各核心业务模块能力对齐与拓展）**:
+  - **资产管理 (`AssetsView.vue`)**: 新增资产总估值、总成本、浮动盈亏、各类别资产数量 4 维统计看板；支持资产图片上传、缩略图大图预览、资产归属人选择与跨家庭过滤。
+  - **证件库 (`FilesView.vue`)**: 新增「+ 上传证件/文件」功能与弹窗，支持文件直接上传并记录文件大小与类型；表格增加证件图片缩略预览与文件外部打开链接，新增到期状态智能计算（已逾期/即将到期/有效/永久有效）与私密状态徽章。
+  - **记账管理 (`AccountingView.vue`)**: 新增跨家庭筛选，顶部新增当页总收入、当页总支出、当页净结余、检索总笔数 4 维动态统计指标卡。
+  - **待办任务 (`TodosView.vue`)**: 新增跨家庭筛选，增加截止日期预警标签（已逾期/今日截止/X天后截止）与优先级彩色标签。
+  - **用户管理 (`UsersView.vue`)**: 表格新增头像展示列，编辑对话框新增管理员上传/更换/移除用户头像能力。
+  - **实体管理 (`EntitiesView.vue`)**: 新增跨家庭筛选与上级归属实体选择（支持层级管理）。
+  - **健康管理 (`HealthView.vue`)**: 跨家庭筛选指标/档案/用药；扩展指标类型至体温、睡眠、尿酸等并提供默认单位自动推荐。
+  - **重要日期 (`DatesView.vue`)**: 新增跨家庭筛选与智能倒计时预警计算（“还有X天”/“今天”/“已过X天”）。
+- **Web 管理后台（积分管理功能补齐）**: 积分管理新增「新增积分流水 / 奖扣积分」功能弹窗，支持按家庭联动加载成员，支持选择规则或自定义加分/扣分并直接生效或提交待审；对接 `POST /api/admin/rewards/records`，补齐积分流水的完整 CRUD 闭环。
+- **Web 管理后台（跨家庭筛选能力扩展）**: 证件库、保险箱、笔记、积分规则与流水等模块新增「全部家庭」下拉筛选框，支持跨家庭数据的快速定位与过滤。
+- **Web 管理后台（视觉与全局交互重构）**:
+  - 侧边栏重构：将 21 个扁平菜单划分为 5 大业务板块（数据概览、家庭与成员、日常协同、资产与车辆、健康与成长、系统与工具），支持侧边栏一键展开/收起；
+  - 顶栏 Header 现代化：新增动态面包屑导航、一键刷新按钮、服务运行状态指示灯与管理员专属头像名片；
+  - 仪表盘全景视觉重构：升级为多维渐变微质感卡片、现代化渐变圆角条形图（ECharts）、精致双环形占比图与高频功能快捷入口导航；
+  - 全局 UI 风格精细化：统一卡片圆角、表头样式、弹窗阴影与交互过渡，全面提升管理后台现代简洁美观度。
+
+### Changed
+- **浏览器标签页 Favicon 与标题全面品牌化**:
+  - 重新设计并绘制高清晰几何矢量 Favicon（`web/public/favicon.svg` 与 `mobile/src/static/favicon.svg`），采用深色底盘（`#1a1d2e`）与发光翡翠绿（`#07c160`）北极星及山径专属几何图形，彻底替换原有绿色字母“F”简陋旧图标；
+  - 同步更新 Web 端与移动端 `index.html` 网页标题为「觅途家 · 管理后台 — FamilyHub」与「觅途家 · FamilyHub」，更新 PWA `manifest.json` 品牌配置；
+  - 在管理端路由添加 `router.afterEach` 动态页面标题同步，在不同管理功能间跳转时标签页动态显示具体模块名称（如「车辆管理 - 觅途家 · 管理后台」）。
+- **Web 管理后台侧边栏明快浅色视觉重构**:
+  - 将管理后台侧边栏由沉重昏暗的深色调（`#1a1d2e`）重构为现代明快、通透自然的浅色设计（`bg-white` 纯白底色搭配 `border-slate-200/80` 微质感分割线），大幅降低视觉对比与压抑感，与浅灰主体面板融为一体；
+  - 导航菜单项重构：未选中项采用低对比度岩板灰（`text-slate-600`）并在悬浮时触发柔和翡翠浅绿动效（`hover:bg-emerald-50/70 text-[#07c160]`）；激活项采用翡翠渐变高光胶囊风格（`from-[#07c160] to-[#059669]`）配合发光脉冲白点，清晰直观；
+  - 侧栏 Logo 顶栏、分类标题与底部收起栏同步换新，提升整体系统的现代 SaaS 质感与品牌一体感。
+- **更新 .gitignore 规则**: 修正根目录与各子工程忽略配置，将过时的 `backend-node/dist/` 更新为 `server/dist/`，并补齐了 `uploads/`、`scratch/`、`.omo/`、`.claude/` 忽略规则，防止再次发生索引污染。
+- **Web 管理后台文案与交互体验修正**: 修正用户管理删除成功时的通知提示文案（由“已禁用”改为“已彻底删除该用户”）；保险箱页面增加端到端加密保护安全说明 Banner；更新全局 Element Plus 主题配置。
+
+### Fixed
+- **Web 管理后台启动异常修复**: 修复 [style.css](file:///d:/sync/project/familyhub/web/src/style.css) 头部误输入的字符导致的 Vite 预编译与样式解析失败错误（`Invalid declaration: cdd@import`）。
+- **服务端 TypeScript 编译检查修复**: 修复 [ai.routes.ts](file:///d:/sync/project/familyhub/server/src/routes/ai.routes.ts) 中 `req.user` 的可选链处理，保证服务端与 Web 端 `build` 均 100% 通过无报错。
+
 ### Removed
+- **清理废弃占位组件**: 移除未被路由引用的旧占位视图 `DashboardView.vue` 与 `PlaceholderView.vue`，保持工程代码整洁。
 - **移除根目录 package.json**: 移除顶层已过时的聚合脚本配置，简化项目根目录结构。
 - **清理工程临时与缓存文件**: 彻底清除了 `mobile/scratch/`（历史代码提取与恢复临时调试文件）、`.pytest_cache/`、`.omo/`、`.claude/` 等非源码中间产物。
 - **修复 Git 索引污染**: 从 Git 索引中解除了 2.1 万个 `mobile/node_modules` 文件的错误跟踪（本地依赖正常保留），解除了 `mobile/dist/`、`server/uploads/` 文件的误跟踪，大幅缩小 Git 索引体积并恢复 `git status` 毫秒级响应。
-
-### Changed
-- **更新 .gitignore 规则**: 修正根目录与各子工程忽略配置，将过时的 `backend-node/dist/` 更新为 `server/dist/`，并补齐了 `uploads/`、`scratch/`、`.omo/`、`.claude/` 忽略规则，防止再次发生索引污染。
 
 ### Added
 - **Web 管理后台（车辆费用/日志 + 健康编辑入口）**: 车辆管理补充「车辆费用」「车辆日志」两 Tab（列表/分页/增删改）与「加油记录」新增入口；健康管理补充编辑入口——健康指标（新增/编辑，按家庭加载成员）、健康档案（编辑血型/过敏/慢病/用药）、用药提醒（新增/编辑）；后端对应新增 `GET/POST/PUT/DELETE /api/admin/vehicle-expenses|vehicle-logs`、`POST /api/admin/fuel`、`POST/PUT /api/admin/health/metrics|medications`、`PUT /api/admin/health/profiles/:entityId`（upsert）。

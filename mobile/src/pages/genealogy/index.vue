@@ -31,12 +31,16 @@
 
       <view style="height: calc(96px + env(safe-area-inset-bottom) + 40rpx);"></view>
     </scroll-view>
+
+    <!-- Bottom Tabbar -->
+    <FHTabbar :current="-1" />
   </view>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import FHHeader from "../../components/FHHeader.vue";
+import FHTabbar from "../../components/FHTabbar.vue";
 import { api } from "../../utils/api";
 
 const loading = ref(true);

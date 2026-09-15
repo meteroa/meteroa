@@ -106,8 +106,8 @@ loadSelectors()
   <div>
     <el-card>
       <div class="flex flex-wrap gap-3 mb-4 items-center">
-        <el-input v-model="query.keyword" placeholder="搜索事件标题" clearable class="w-52" @keyup.enter="onSearch" />
-        <el-select v-model="query.logType" placeholder="类型" clearable class="w-32" @change="onTypeChange">
+        <el-input v-model="query.keyword" placeholder="搜索事件标题" clearable class="w-60" @keyup.enter="onSearch" />
+        <el-select v-model="query.logType" placeholder="类型" clearable class="w-36" @change="onTypeChange">
           <el-option v-for="t in typeOptions" :key="t.value" :label="t.label" :value="t.value" />
         </el-select>
         <el-button type="primary" @click="onSearch">查询</el-button>

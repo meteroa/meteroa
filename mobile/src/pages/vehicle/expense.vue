@@ -121,7 +121,7 @@
             </view>
             <view class="record-info" @click="openEditForm(item)">
               <text class="record-name">{{ item.title || getExpenseTypeLabel(item.expenseType) }}</text>
-              <text class="record-detail">{{ item.expenseDate }}{{ item.mileage ? ` · ${item.mileage}km` : '' }}</text>
+              <text class="record-detail">{{ item.expenseDate }}{{ item.mileage ? ` · ${item.mileage}km` : '' }}{{ (item.note || item.description) ? ` · ${item.note || item.description}` : '' }}</text>
             </view>
             <view class="record-right" @click="openEditForm(item)">
               <text class="record-amount">¥{{ item.amount }}</text>
@@ -449,7 +449,7 @@ function openEditForm(item: any) {
     expenseDate: item.expenseDate || '',
     amount: item.amount || '',
     title: item.title || '',
-    note: item.note || '',
+    note: item.note ?? item.description ?? item.remark ?? '',
     entityIds: item.entityIds || [],
   };
   const idx = formTypeOptions.findIndex(o => o.value === item.expenseType);
@@ -481,7 +481,10 @@ async function submitForm() {
     expenseDate: form.value.expenseDate,
     amount: Number(form.value.amount),
     title: form.value.title || undefined,
+    description: form.value.note || undefined,
     note: form.value.note || undefined,
+    remark: form.value.note || undefined,
+    entityIds: form.value.entityIds,
   };
 
   try {

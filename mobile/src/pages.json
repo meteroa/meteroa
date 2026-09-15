@@ -32,6 +32,18 @@
     },
 
     {
+      "path": "pages/price-saver/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/recipes/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
       "path": "pages/purchase/index",
       "style": {
         "navigationStyle": "custom"

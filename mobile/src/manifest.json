@@ -1,11 +1,68 @@
 {
-  "name": "FamilyHub",
-  "appid": "__UNI__FAMILYHUB",
-  "description": "FamilyHub mobile client",
-  "versionName": "0.1.0",
+  "name": "觅途家",
+  "appid": "__UNI__METEROA",
+  "description": "觅途家 (meteroa) 家庭综合管理系统 - 寻路归家 · 温暖每一程",
+  "versionName": "1.0.0",
   "versionCode": "100",
   "transformPx": false,
   "app-plus": {
+    "usingComponents": true,
+    "nvueStyleCompiler": "uni-app",
+    "compilerVersion": 3,
+    "splashscreen": {
+      "alwaysShowBeforeRender": true,
+      "waiting": true,
+      "autoclose": true,
+      "delay": 0
+    },
+    "modules": {},
+    "distribute": {
+      "android": {
+        "permissions": [
+          "<uses-permission android:name=\"android.permission.INTERNET\"/>",
+          "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>",
+          "<uses-permission android:name=\"android.permission.ACCESS_WIFI_STATE\"/>",
+          "<uses-permission android:name=\"android.permission.CHANGE_NETWORK_STATE\"/>",
+          "<uses-permission android:name=\"android.permission.CAMERA\"/>",
+          "<uses-permission android:name=\"android.permission.READ_EXTERNAL_STORAGE\"/>",
+          "<uses-permission android:name=\"android.permission.WRITE_EXTERNAL_STORAGE\"/>",
+          "<uses-permission android:name=\"android.permission.READ_MEDIA_IMAGES\"/>",
+          "<uses-permission android:name=\"android.permission.VIBRATE\"/>",
+          "<uses-permission android:name=\"android.permission.FLASHLIGHT\"/>"
+        ],
+        "abiFilters": ["armeabi-v7a", "arm64-v8a", "x86"],
+        "schemes": ["meteroa"],
+        "autoSdkPermissions": true
+      },
+      "ios": {
+        "privacyDescription": {
+          "NSPhotoLibraryUsageDescription": "觅途家 需要访问您的相册，以便上传家庭记账凭据、小票照片、证件附件和个人头像",
+          "NSCameraUsageDescription": "觅途家 需要使用您的相机，以便拍摄小票凭据、证件附件与车辆照片",
+          "NSPhotoLibraryAddUsageDescription": "觅途家 需要保存导出的家庭报告与账单凭据至您的相册"
+        }
+      },
+      "sdkConfigs": {}
+    }
+  },
+  "quickapp": {},
+  "mp-weixin": {
+    "appid": "",
+    "setting": {
+      "urlCheck": false
+    },
     "usingComponents": true
-  }
+  },
+  "mp-alipay": {
+    "usingComponents": true
+  },
+  "mp-baidu": {
+    "usingComponents": true
+  },
+  "mp-toutiao": {
+    "usingComponents": true
+  },
+  "uniStatistics": {
+    "enable": false
+  },
+  "vueVersion": "3"
 }

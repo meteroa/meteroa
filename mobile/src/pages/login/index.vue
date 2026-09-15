@@ -1,22 +1,5 @@
 <template>
   <view class="login-page">
-    <!-- Status Bar (Prototype Simulation) -->
-    <view class="status-bar">
-      <text class="time">9:41</text>
-      <view class="status-icons">
-        <svg width="17" height="12" viewBox="0 0 17 12" style="display: block; color: currentColor;">
-          <rect x="0.5" y="1.5" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.2"/>
-          <rect x="15" y="4" width="1.5" height="4" rx="0.75" fill="currentColor"/>
-          <rect x="2.5" y="3.5" width="10" height="5" rx="1" fill="currentColor" opacity=".5"/>
-        </svg>
-        <svg width="24" height="12" viewBox="0 0 24 12" style="display: block; color: currentColor;">
-          <rect x="0" y="0.5" width="22" height="11" rx="5.5" fill="none" stroke="currentColor" stroke-width="1"/>
-          <rect x="2" y="3" width="14" height="6" rx="3" fill="var(--accent)"/>
-          <rect x="17.5" y="2.5" width="3.5" height="7" rx="1.75" fill="#888"/>
-        </svg>
-      </view>
-    </view>
-
     <!-- Main Content -->
     <view class="login-content">
       <!-- Brand Hero -->
@@ -262,27 +245,7 @@ async function handleLogin() {
   color: var(--fg);
   -webkit-font-smoothing: antialiased;
   box-sizing: border-box;
-}
-
-.status-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 20px 8px;
-  background: var(--surface);
-  font-size: 12px;
-  font-weight: 600;
-  box-sizing: border-box;
-}
-.status-bar .time {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: .02em;
-}
-.status-bar .status-icons {
-  display: flex;
-  gap: 6px;
-  align-items: center;
+  padding-top: env(safe-area-inset-top);
 }
 
 .login-content {

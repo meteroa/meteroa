@@ -110,7 +110,7 @@
             </view>
             <view class="record-info" @click="openEditForm(item)">
               <text class="record-name">{{ item.station || (isEV ? '未知充电站' : '未知加油站') }}</text>
-              <text class="record-detail">{{ item.fuelDate }} · {{ item.fuelLabel || (isEV ? '充电' : '汽油') }} · {{ item.liters || 0 }}{{ isRecordEV(item) ? 'kWh' : 'L' }}</text>
+              <text class="record-detail">{{ item.fuelDate }} · {{ item.fuelLabel || (isEV ? '充电' : '汽油') }} · {{ item.liters ?? item.volume ?? 0 }}{{ isRecordEV(item) ? 'kWh' : 'L' }}</text>
             </view>
             <view class="record-right" @click="openEditForm(item)">
               <text class="record-amount">¥{{ item.actualAmount }}</text>
@@ -165,16 +165,16 @@
       <view class="form-row">
         <view class="form-group">
           <text class="form-label">升数 / kWh</text>
-          <input class="form-input" type="digit" v-model="form.liters" placeholder="加油量/充电量" />
+          <input class="form-input" type="digit" v-model="form.liters" @input="onCalcFieldInput('liters')" placeholder="加油量/充电量" />
         </view>
         <view class="form-group">
           <text class="form-label">单价 (元)</text>
-          <input class="form-input" type="digit" v-model="form.pricePerUnit" placeholder="每升/每度" />
+          <input class="form-input" type="digit" v-model="form.pricePerUnit" @input="onCalcFieldInput('pricePerUnit')" placeholder="每升/每度" />
         </view>
       </view>
       <view class="form-group">
         <text class="form-label">金额 (元)</text>
-        <input class="form-input" type="digit" v-model="form.actualAmount" placeholder="总金额" />
+        <input class="form-input" type="digit" v-model="form.actualAmount" @input="onCalcFieldInput('actualAmount')" placeholder="总金额" />
       </view>
       <view class="form-group">
         <text class="form-label">加油站 / 充电站</text>
@@ -447,16 +447,44 @@ function openEditForm(item: any) {
   form.value = {
     fuelLabel: item.fuelLabel || (isRecordEV(item) ? '充电' : '汽油'),
     fuelDate: item.fuelDate || '',
-    mileage: item.mileage || '',
-    liters: item.liters || '',
-    pricePerUnit: item.pricePerUnit || '',
-    actualAmount: item.actualAmount || '',
+    mileage: item.mileage ?? '',
+    liters: item.liters ?? item.volume ?? '',
+    pricePerUnit: item.pricePerUnit ?? item.unitPrice ?? '',
+    actualAmount: item.actualAmount ?? '',
     station: item.station || '',
-    note: item.note || '',
+    note: item.note ?? item.remark ?? '',
     entityIds: item.entityIds || [],
   };
   formTypeIndex.value = isRecordEV(item) ? 1 : 0;
   showForm.value = true;
+}
+
+function onCalcFieldInput(field: string) {
+  setTimeout(() => {
+    const L = parseFloat(form.value.liters);
+    const P = parseFloat(form.value.pricePerUnit);
+    const A = parseFloat(form.value.actualAmount);
+
+    if (field === 'liters') {
+      if (!isNaN(L) && !isNaN(P)) {
+        form.value.actualAmount = (L * P).toFixed(2);
+      } else if (!isNaN(L) && !isNaN(A) && L > 0) {
+        form.value.pricePerUnit = (A / L).toFixed(2);
+      }
+    } else if (field === 'pricePerUnit') {
+      if (!isNaN(L) && !isNaN(P)) {
+        form.value.actualAmount = (L * P).toFixed(2);
+      } else if (!isNaN(P) && !isNaN(A) && P > 0) {
+        form.value.liters = (A / P).toFixed(2);
+      }
+    } else if (field === 'actualAmount') {
+      if (!isNaN(A) && !isNaN(P) && P > 0) {
+        form.value.liters = (A / P).toFixed(2);
+      } else if (!isNaN(A) && !isNaN(L) && L > 0) {
+        form.value.pricePerUnit = (A / L).toFixed(2);
+      }
+    }
+  }, 0);
 }
 
 function onFormTypeChange(e: any) {
@@ -483,10 +511,14 @@ async function submitForm() {
     fuelDate: form.value.fuelDate,
     mileage: form.value.mileage ? Number(form.value.mileage) : undefined,
     liters: form.value.liters ? Number(form.value.liters) : undefined,
+    volume: form.value.liters ? Number(form.value.liters) : undefined,
     pricePerUnit: form.value.pricePerUnit ? Number(form.value.pricePerUnit) : undefined,
+    unitPrice: form.value.pricePerUnit ? Number(form.value.pricePerUnit) : undefined,
     actualAmount: Number(form.value.actualAmount),
     station: form.value.station || undefined,
     note: form.value.note || undefined,
+    remark: form.value.note || undefined,
+    entityIds: form.value.entityIds,
   };
 
   try {

@@ -127,6 +127,7 @@ async function handleSave() {
     };
     if (form.value.logType === 'violation' && form.value.fineAmount) {
       data.meta = { fineAmount: form.value.fineAmount };
+      data.amount = Number(form.value.fineAmount);
     }
 
     const res = editId.value
@@ -160,7 +161,7 @@ function loadEditData(d: any) {
     title: d.title || '',
     content: d.content || '',
     mileage: String(d.mileage || ''),
-    fineAmount: parsedMeta && parsedMeta.fineAmount ? String(parsedMeta.fineAmount) : ''
+    fineAmount: (parsedMeta && parsedMeta.fineAmount ? String(parsedMeta.fineAmount) : '') || (d.amount ? String(d.amount) : '')
   };
 }
 

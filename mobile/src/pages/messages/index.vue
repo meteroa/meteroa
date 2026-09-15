@@ -52,12 +52,16 @@
         </view>
       </view>
     </view>
+
+    <!-- Bottom Tabbar -->
+    <FHTabbar :current="-1" />
   </view>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
 import FHHeader from "../../components/FHHeader.vue";
+import FHTabbar from "../../components/FHTabbar.vue";
 import FHMentionTextarea from "../../components/FHMentionTextarea.vue";
 import FHMentionText from "../../components/FHMentionText.vue";
 import { api } from "../../utils/api";
@@ -198,7 +202,7 @@ onMounted(() => { loadMessages(); });
 .msg-pics { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 12rpx; }
 .msg-pic { width: 200rpx; height: 200rpx; border-radius: 16rpx; }
 
-.composer { flex-shrink: 0; background: #ffffff; border-top: 1rpx solid #e5e5e5; padding: 12rpx 24rpx calc(12rpx + env(safe-area-inset-bottom)); }
+.composer { flex-shrink: 0; background: #ffffff; border-top: 1rpx solid #e5e5e5; padding: 12rpx 24rpx; }
 .composer-type-row { display: flex; align-items: center; gap: 12rpx; margin-bottom: 12rpx; }
 .compose-type { padding: 8rpx 24rpx; border-radius: 24rpx; font-size: 24rpx; color: #5f6368; background: #f3f4f6; }
 .compose-type.active { background: #ec4899; color: #fff; }

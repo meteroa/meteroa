@@ -71,7 +71,7 @@
               </view>
             </view>
             <view class="record-bottom-row" @click="openEditForm(item)">
-              <text class="record-meta">{{ item.logDate }}{{ item.amount ? ` · ¥${item.amount}` : '' }}</text>
+              <text class="record-meta">{{ item.logDate }}{{ (item.amount || item.meta?.fineAmount) ? ` · ¥${item.amount || item.meta?.fineAmount}` : '' }}</text>
             </view>
           </view>
           <view class="swipe-actions" v-if="item.userId === currentUserId">
@@ -314,11 +314,12 @@ function openAddForm() {
 
 function openEditForm(item: any) {
   editingId.value = item.id;
+  const rawMeta = typeof item.meta === 'string' ? JSON.parse(item.meta || '{}') : (item.meta || {});
   form.value = {
     logType: item.logType || 'custom',
     logDate: item.logDate || '',
     content: item.content || item.title || '',
-    amount: item.amount || '',
+    amount: item.amount ?? rawMeta.fineAmount ?? '',
     entityIds: item.entityIds || [],
   };
   const idx = formTypeOptions.findIndex(o => o.value === item.logType);
@@ -350,9 +351,12 @@ async function submitForm() {
     logDate: form.value.logDate,
     content: form.value.content,
     title: form.value.content,
+    entityIds: form.value.entityIds,
   };
   if (form.value.amount) {
-    data.amount = Number(form.value.amount);
+    const numAmount = Number(form.value.amount);
+    data.amount = numAmount;
+    data.meta = { fineAmount: numAmount };
   }
 
   try {

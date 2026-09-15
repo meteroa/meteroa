@@ -41,7 +41,11 @@ router.post(
   authMiddleware,
   asyncHandler(async (req: AuthRequest, res) => {
     const entityId = parseInt(req.params.id);
-    const { logType, logDate, title, content, mileage, pics, meta } = req.body;
+    const { logType, logDate, title, content, mileage, pics, meta: rawMeta, amount } = req.body;
+    let meta = rawMeta;
+    if (logType === 'violation' && amount !== undefined && (!meta || (typeof meta === 'object' && !meta.fineAmount))) {
+      meta = { ...(typeof meta === 'object' ? meta : {}), fineAmount: amount };
+    }
     const user = req.user!;
     const familyId = await requireFamilyId(user.currentFamilyId);
     const { entity, detail } = await requireVehicleEntity(entityId, familyId);
@@ -167,19 +171,23 @@ router.get(
         total,
         page,
         size,
-        items: logs.map((l) => ({
-          id: l.id,
-          userId: l.user.id,
-          logType: l.logType,
-          logDate: l.logDate,
-          title: l.title,
-          content: l.content,
-          mileage: l.mileage,
-          pics: l.pics ? l.pics.split(',') : [],
-          meta: l.meta ? JSON.parse(l.meta) : null,
-          createdBy: l.user.nickname,
-          createdAt: l.createdAt,
-        })),
+        items: logs.map((l) => {
+          const parsedMeta = l.meta ? JSON.parse(l.meta) : null;
+          return {
+            id: l.id,
+            userId: l.user.id,
+            logType: l.logType,
+            logDate: l.logDate,
+            title: l.title,
+            content: l.content,
+            mileage: l.mileage,
+            pics: l.pics ? l.pics.split(',') : [],
+            meta: parsedMeta,
+            amount: parsedMeta?.fineAmount || null,
+            createdBy: l.user.nickname,
+            createdAt: l.createdAt,
+          };
+        }),
       })
     );
   })
@@ -194,7 +202,11 @@ router.put(
   asyncHandler(async (req: AuthRequest, res) => {
     const entityId = parseInt(req.params.id);
     const logId = parseInt(req.params.logId);
-    const { logDate, title, content, mileage, pics, meta } = req.body;
+    const { logDate, title, content, mileage, pics, meta: rawMeta, amount } = req.body;
+    let meta = rawMeta;
+    if (amount !== undefined && (!meta || (typeof meta === 'object' && !meta.fineAmount))) {
+      meta = { ...(typeof meta === 'object' ? meta : {}), fineAmount: amount };
+    }
     const user = req.user!;
     const familyId = await requireFamilyId(user.currentFamilyId);
     const { entity, detail } = await requireVehicleEntity(entityId, familyId);

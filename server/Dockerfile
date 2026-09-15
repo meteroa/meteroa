@@ -1,20 +1,36 @@
 FROM node:20-alpine
 
+# Install openssl and libc compatibility required by Prisma engines on Alpine
+RUN apk add --no-cache openssl libc6-compat
+
 WORKDIR /app
 
-RUN npm install -g pnpm
+# Copy dependency manifests
+COPY package*.json ./
 
-COPY package.json pnpm-lock.yaml* ./
-RUN pnpm install --frozen-lockfile || pnpm install
+# Install dependencies
+RUN npm install
 
+# Copy prisma schema
 COPY prisma ./prisma/
-RUN pnpm prisma generate
 
+# Generate Prisma Client
+RUN npx prisma generate
+
+# Copy source code and config
 COPY tsconfig.json ./
-COPY src ./src
+COPY src ./src/
 
-RUN pnpm build
+# Compile TypeScript
+RUN npm run build
 
+# Ensure data and uploads directories exist
+RUN mkdir -p data uploads
+
+# Expose backend port
 EXPOSE 8001
 
-CMD ["node", "dist/index.js"]
+ENV NODE_ENV=production
+ENV PORT=8001
+
+CMD ["sh", "-c", "npx prisma generate && node dist/index.js"]

@@ -143,7 +143,7 @@ cp .env.example .env
 # 编辑 .env，设置测试环境配置
 
 # 生成自签名证书（仅测试环境）
-cd nginx/certs
+cd web/certs
 bash generate-certs.sh
 cd ../..
 
@@ -160,7 +160,7 @@ docker-compose down
 ### 2.2 测试环境配置建议
 
 ```env
-DATABASE_URL="file:./data/familyhub-test.db"
+DATABASE_URL="file:./data/meteroa-test.db"
 JWT_SECRET_KEY=test-environment-secret-key
 JWT_ALGORITHM=HS256
 JWT_EXPIRE_DAYS=1
@@ -175,12 +175,12 @@ PORT=8001
 
 1. **SSL 证书**
    - 从 Let's Encrypt 或其他证书颁发机构获取证书
-   - 将 `fullchain.pem` 和 `privkey.pem` 放入 `nginx/certs/` 目录
+   - 将 `fullchain.pem` 和 `privkey.pem` 放入 `web/certs/` 目录
 
 2. **环境变量配置**
    ```env
    PORT=8001
-   DATABASE_URL="file:./data/familyhub.db"
+   DATABASE_URL="file:./data/meteroa.db"
    JWT_SECRET_KEY=your-production-secret-key-must-be-very-long-and-secure
    JWT_ALGORITHM=HS256
    JWT_EXPIRE_DAYS=7

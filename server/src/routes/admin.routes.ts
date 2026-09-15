@@ -1,4 +1,7 @@
 import { Router } from 'express';
+import multer from 'multer';
+import path from 'path';
+import fs from 'fs';
 import { prisma } from '../lib/prisma';
 import { config } from '../config';
 import { AdminAuthRequest, adminAuthMiddleware } from '../middleware/adminAuth';
@@ -8,8 +11,47 @@ import { createAccessToken } from '../utils/jwt';
 import { hashPassword, verifyPassword } from '../utils/password';
 import { getAiConfig } from '../services/ai.service';
 import { exportFamilyData, importFamilyData } from '../services/data-transfer.service';
+import { findFileReferences, safeDeleteDiskFile } from '../services/file-reference.service';
+import { recordOperationLog, queryOperationLogs, clearOldOperationLogs } from '../services/operation-log.service';
 
 const router = Router();
+
+const adminStorage = multer.diskStorage({
+  destination: (_req, file, cb) => {
+    const isPdf = file.mimetype === 'application/pdf' || /\.pdf$/i.test(file.originalname);
+    const dir = isPdf ? 'uploads/files' : 'uploads/images';
+    const fullDir = path.join(process.cwd(), dir);
+    if (!fs.existsSync(fullDir)) fs.mkdirSync(fullDir, { recursive: true });
+    cb(null, dir);
+  },
+  filename: (_req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
+    cb(null, uniqueSuffix + path.extname(file.originalname).toLowerCase());
+  },
+});
+const adminUpload = multer({
+  storage: adminStorage,
+  limits: { fileSize: 20 * 1024 * 1024 },
+});
+
+// POST /api/admin/upload - 管理员通用上传接口（支持图片与文件）
+router.post(
+  '/upload',
+  adminAuthMiddleware,
+  adminUpload.single('file'),
+  (req: AdminAuthRequest, res) => {
+    if (!req.file) throw new AppError(400, 'No file uploaded');
+    const isPdf = req.file.mimetype === 'application/pdf' || /\.pdf$/i.test(req.file.originalname);
+    const fileUrl = `/uploads/${isPdf ? 'files' : 'images'}/${req.file.filename}`;
+    res.json(success({
+      url: fileUrl,
+      filename: req.file.filename,
+      originalName: req.file.originalname,
+      size: req.file.size,
+      mimeType: req.file.mimetype,
+    }));
+  }
+);
 
 // POST /api/admin/login - 管理员登录
 router.post(
@@ -19,9 +61,31 @@ router.post(
     if (!username || !password) throw new AppError(422, 'username and password are required');
     const admin = await prisma.adminUser.findUnique({ where: { username: String(username).trim() } });
     if (!admin || !verifyPassword(String(password), admin.passwordHash)) {
+      await recordOperationLog({
+        operatorType: 'admin',
+        operatorName: String(username).trim(),
+        module: 'auth',
+        action: 'login',
+        description: `管理员登录失败：用户名或密码错误（尝试用户: ${username}）`,
+        ip: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+        userAgent: (req.headers['user-agent'] as string) || null,
+        status: 0,
+        errorMsg: '用户名或密码错误',
+      });
       throw new AppError(401, '用户名或密码错误');
     }
     const token = createAccessToken(admin.id, 'admin');
+    await recordOperationLog({
+      operatorType: 'admin',
+      operatorId: admin.id,
+      operatorName: admin.username,
+      module: 'auth',
+      action: 'login',
+      description: `管理员【${admin.username}】成功登录系统后台`,
+      ip: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+      userAgent: (req.headers['user-agent'] as string) || null,
+      status: 1,
+    });
     res.json(success({ token, admin: { id: admin.id, username: admin.username, nickname: admin.nickname } }));
   })
 );
@@ -90,12 +154,13 @@ router.put(
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
     const id = parseInt(req.params.id);
-    const { nickname, phone, gender, birthday, status, password } = req.body;
+    const { nickname, phone, gender, birthday, status, password, avatar } = req.body;
     const existing = await prisma.user.findUnique({ where: { id } });
     if (!existing) throw new AppError(404, 'User not found');
 
     const data: Record<string, unknown> = {};
     if (nickname !== undefined) data.nickname = String(nickname).trim();
+    if (avatar !== undefined) data.avatar = avatar || null;
     if (phone !== undefined) {
       const p = String(phone).trim();
       if (!/^\d{6,15}$/.test(p)) throw new AppError(422, '请输入有效手机号');
@@ -113,81 +178,108 @@ router.put(
   })
 );
 
-// DELETE /api/admin/users/:id - 删除用户（转移其创建的数据给家庭创建人、转移家庭所有权，清理关联后删除）
+async function deleteUserSafely(id: number): Promise<boolean> {
+  const user = await prisma.user.findUnique({ where: { id } });
+  if (!user) return false;
+
+  await prisma.$transaction(async (tx) => {
+    // 1) 用户拥有的家庭：转给最早加入的其他成员，无则 ownerId 置 0（管理员托管）
+    const ownedFamilies = await tx.familyGroup.findMany({ where: { ownerId: id }, select: { id: true } });
+    for (const fam of ownedFamilies) {
+      const other = await tx.familyMember.findFirst({
+        where: { familyId: fam.id, userId: { not: id } },
+        orderBy: { joinedAt: 'asc' },
+      });
+      await tx.familyGroup.update({ where: { id: fam.id }, data: { ownerId: other ? other.userId : 0 } });
+    }
+
+    // 2) 该用户创建的数据：改派给对应家庭 owner，owner 无效则删除
+    const memberships = await tx.familyMember.findMany({ where: { userId: id }, select: { familyId: true } });
+    const famIds = [...new Set(memberships.map((m) => m.familyId))];
+    const familyOwners = await tx.familyGroup.findMany({
+      where: { id: { in: famIds } },
+      select: { id: true, ownerId: true },
+    });
+    const ownerByFamily = new Map(familyOwners.map((f) => [f.id, f.ownerId]));
+
+    for (const fid of famIds) {
+      const owner = ownerByFamily.get(fid) ?? 0;
+      const target = owner && owner !== id ? owner : null;
+      if (target) {
+        await tx.accountingRecord.updateMany({ where: { familyId: fid, userId: id }, data: { userId: target } });
+        await tx.familyTodo.updateMany({ where: { familyId: fid, creatorId: id }, data: { creatorId: target } });
+        await tx.fuelRecord.updateMany({ where: { familyId: fid, userId: id }, data: { userId: target } });
+        await tx.vehicleExpense.updateMany({ where: { familyId: fid, userId: id }, data: { userId: target } });
+        await tx.vehicleLog.updateMany({ where: { familyId: fid, userId: id }, data: { userId: target } });
+        await tx.familyLog.updateMany({ where: { familyId: fid, userId: id }, data: { userId: target } });
+        await tx.familyAsset.updateMany({ where: { familyId: fid, userId: id }, data: { userId: target } });
+        await tx.purchasePlan.updateMany({ where: { familyId: fid, userId: id }, data: { userId: target } });
+        await tx.familyNote.updateMany({ where: { familyId: fid, userId: id }, data: { userId: target } });
+        await tx.familyMessage.updateMany({ where: { familyId: fid, userId: id }, data: { userId: target } });
+        await tx.secret.updateMany({ where: { familyId: fid, userId: id }, data: { userId: target } });
+        await tx.familyFile.updateMany({ where: { familyId: fid, userId: id }, data: { userId: target } });
+      } else {
+        await tx.accountingRecord.deleteMany({ where: { familyId: fid, userId: id } });
+        await tx.familyTodo.deleteMany({ where: { familyId: fid, creatorId: id } });
+        await tx.fuelRecord.deleteMany({ where: { familyId: fid, userId: id } });
+        await tx.vehicleExpense.deleteMany({ where: { familyId: fid, userId: id } });
+        await tx.vehicleLog.deleteMany({ where: { familyId: fid, userId: id } });
+        await tx.familyLog.deleteMany({ where: { familyId: fid, userId: id } });
+        await tx.familyAsset.deleteMany({ where: { familyId: fid, userId: id } });
+        await tx.purchasePlan.deleteMany({ where: { familyId: fid, userId: id } });
+        await tx.familyNote.deleteMany({ where: { familyId: fid, userId: id } });
+        await tx.familyMessage.deleteMany({ where: { familyId: fid, userId: id } });
+        await tx.secret.deleteMany({ where: { familyId: fid, userId: id } });
+        await tx.familyFile.deleteMany({ where: { familyId: fid, userId: id } });
+      }
+    }
+
+    // 3) 清理关联
+    await tx.familyMember.deleteMany({ where: { userId: id } });
+    await tx.notification.deleteMany({ where: { userId: id } });
+    await tx.dataExport.deleteMany({ where: { userId: id } });
+    await tx.assetChange.deleteMany({ where: { userId: id } });
+    await tx.rewardRecord.updateMany({ where: { approvedById: id }, data: { approvedById: null } });
+    await tx.familyAsset.updateMany({ where: { ownerId: id }, data: { ownerId: null } });
+    await tx.entity.updateMany({ where: { ownerId: id }, data: { ownerId: null } });
+
+    // 4) 删除用户
+    await tx.user.delete({ where: { id } });
+  });
+
+  if (user.avatar) {
+    await safeDeleteDiskFile(user.avatar, { table: 'User', id });
+  }
+
+  return true;
+}
+
+// DELETE /api/admin/users/:id - 删除用户
 router.delete(
   '/users/:id',
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
     const id = parseInt(req.params.id);
-    const user = await prisma.user.findUnique({ where: { id } });
-    if (!user) throw new AppError(404, 'User not found');
-
-    await prisma.$transaction(async (tx) => {
-      // 1) 用户拥有的家庭：转给最早加入的其他成员，无则 ownerId 置 0（管理员托管）
-      const ownedFamilies = await tx.familyGroup.findMany({ where: { ownerId: id }, select: { id: true } });
-      for (const fam of ownedFamilies) {
-        const other = await tx.familyMember.findFirst({
-          where: { familyId: fam.id, userId: { not: id } },
-          orderBy: { joinedAt: 'asc' },
-        });
-        await tx.familyGroup.update({ where: { id: fam.id }, data: { ownerId: other ? other.userId : 0 } });
-      }
-
-      // 2) 该用户创建的数据：改派给对应家庭 owner，owner 无效则删除
-      const memberships = await tx.familyMember.findMany({ where: { userId: id }, select: { familyId: true } });
-      const famIds = [...new Set(memberships.map(m => m.familyId))];
-      const familyOwners = await tx.familyGroup.findMany({
-        where: { id: { in: famIds } },
-        select: { id: true, ownerId: true },
-      });
-      const ownerByFamily = new Map(familyOwners.map(f => [f.id, f.ownerId]));
-
-      for (const fid of famIds) {
-        const owner = ownerByFamily.get(fid) ?? 0;
-        const target = owner && owner !== id ? owner : null;
-        if (target) {
-          await tx.accountingRecord.updateMany({ where: { familyId: fid, userId: id }, data: { userId: target } });
-          await tx.familyTodo.updateMany({ where: { familyId: fid, creatorId: id }, data: { creatorId: target } });
-          await tx.fuelRecord.updateMany({ where: { familyId: fid, userId: id }, data: { userId: target } });
-          await tx.vehicleExpense.updateMany({ where: { familyId: fid, userId: id }, data: { userId: target } });
-          await tx.vehicleLog.updateMany({ where: { familyId: fid, userId: id }, data: { userId: target } });
-          await tx.familyLog.updateMany({ where: { familyId: fid, userId: id }, data: { userId: target } });
-          await tx.familyAsset.updateMany({ where: { familyId: fid, userId: id }, data: { userId: target } });
-          await tx.purchasePlan.updateMany({ where: { familyId: fid, userId: id }, data: { userId: target } });
-          await tx.familyNote.updateMany({ where: { familyId: fid, userId: id }, data: { userId: target } });
-          await tx.familyMessage.updateMany({ where: { familyId: fid, userId: id }, data: { userId: target } });
-          await tx.secret.updateMany({ where: { familyId: fid, userId: id }, data: { userId: target } });
-          await tx.familyFile.updateMany({ where: { familyId: fid, userId: id }, data: { userId: target } });
-        } else {
-          await tx.accountingRecord.deleteMany({ where: { familyId: fid, userId: id } });
-          await tx.familyTodo.deleteMany({ where: { familyId: fid, creatorId: id } });
-          await tx.fuelRecord.deleteMany({ where: { familyId: fid, userId: id } });
-          await tx.vehicleExpense.deleteMany({ where: { familyId: fid, userId: id } });
-          await tx.vehicleLog.deleteMany({ where: { familyId: fid, userId: id } });
-          await tx.familyLog.deleteMany({ where: { familyId: fid, userId: id } });
-          await tx.familyAsset.deleteMany({ where: { familyId: fid, userId: id } });
-          await tx.purchasePlan.deleteMany({ where: { familyId: fid, userId: id } });
-          await tx.familyNote.deleteMany({ where: { familyId: fid, userId: id } });
-          await tx.familyMessage.deleteMany({ where: { familyId: fid, userId: id } });
-          await tx.secret.deleteMany({ where: { familyId: fid, userId: id } });
-          await tx.familyFile.deleteMany({ where: { familyId: fid, userId: id } });
-        }
-      }
-
-      // 3) 清理关联
-      await tx.familyMember.deleteMany({ where: { userId: id } });
-      await tx.notification.deleteMany({ where: { userId: id } });
-      await tx.dataExport.deleteMany({ where: { userId: id } });
-      await tx.assetChange.deleteMany({ where: { userId: id } });
-      await tx.rewardRecord.updateMany({ where: { approvedById: id }, data: { approvedById: null } });
-      await tx.familyAsset.updateMany({ where: { ownerId: id }, data: { ownerId: null } });
-      await tx.entity.updateMany({ where: { ownerId: id }, data: { ownerId: null } });
-
-      // 4) 删除用户
-      await tx.user.delete({ where: { id } });
-    });
-
+    const ok = await deleteUserSafely(id);
+    if (!ok) throw new AppError(404, 'User not found');
     res.json(success({ success: true }));
+  })
+);
+
+// POST /api/admin/users/batch-delete - 批量彻底删除用户
+router.post(
+  '/users/batch-delete',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const { ids } = req.body;
+    if (!Array.isArray(ids) || !ids.length) {
+      throw new AppError(400, 'ids must be a non-empty array');
+    }
+    const numIds = ids.map(Number);
+    for (const id of numIds) {
+      await deleteUserSafely(id);
+    }
+    res.json(success({ success: true, count: numIds.length }));
   })
 );
 
@@ -240,13 +332,13 @@ router.get(
       items: items.map(r => ({
         id: r.id, familyId: r.familyId, familyName: r.family.name, userId: r.userId, creatorName: r.user.nickname,
         type: r.type, categoryId: r.categoryId, categoryName: r.category.name, amount: r.amount,
-        remark: r.remark, recordDate: r.recordDate, createdAt: r.createdAt,
+        remark: r.remark, recordDate: r.recordDate, pics: r.pics, entityId: r.entityId, createdAt: r.createdAt,
       })),
     }));
   })
 );
 
-// DELETE /api/admin/accounting/records/:id - 删除记账记录（连带解除关联）
+// DELETE /api/admin/accounting/records/:id - 删除记账记录（连带解除关联与图片清理）
 router.delete(
   '/accounting/records/:id',
   adminAuthMiddleware,
@@ -254,6 +346,18 @@ router.delete(
     const id = parseInt(req.params.id);
     const record = await prisma.accountingRecord.findUnique({ where: { id } });
     if (!record) throw new AppError(404, 'Record not found');
+
+    if (record.pics) {
+      try {
+        const pics = JSON.parse(record.pics);
+        if (Array.isArray(pics)) {
+          for (const p of pics) await safeDeleteDiskFile(p, { table: 'AccountingRecord', id });
+        }
+      } catch {
+        await safeDeleteDiskFile(record.pics, { table: 'AccountingRecord', id });
+      }
+    }
+
     await prisma.$transaction(async (tx) => {
       await tx.recordLink.deleteMany({ where: { OR: [{ sourceType: 'accounting_record', sourceId: id }, { targetType: 'accounting_record', targetId: id }] } });
       await tx.vehicleExpense.deleteMany({ where: { accountingRecordId: id } });
@@ -261,6 +365,39 @@ router.delete(
       await tx.accountingRecord.delete({ where: { id } });
     });
     res.json(success({ success: true }));
+  })
+);
+
+// POST /api/admin/accounting/records/batch-delete - 批量删除记账记录
+router.post(
+  '/accounting/records/batch-delete',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const { ids } = req.body;
+    if (!Array.isArray(ids) || !ids.length) {
+      throw new AppError(400, 'ids must be a non-empty array');
+    }
+    const numIds = ids.map(Number);
+    const records = await prisma.accountingRecord.findMany({ where: { id: { in: numIds } } });
+    for (const record of records) {
+      if (record.pics) {
+        try {
+          const pics = JSON.parse(record.pics);
+          if (Array.isArray(pics)) {
+            for (const p of pics) await safeDeleteDiskFile(p, { table: 'AccountingRecord', id: record.id });
+          }
+        } catch {
+          await safeDeleteDiskFile(record.pics, { table: 'AccountingRecord', id: record.id });
+        }
+      }
+      await prisma.$transaction(async (tx) => {
+        await tx.recordLink.deleteMany({ where: { OR: [{ sourceType: 'accounting_record', sourceId: record.id }, { targetType: 'accounting_record', targetId: record.id }] } });
+        await tx.vehicleExpense.deleteMany({ where: { accountingRecordId: record.id } });
+        await tx.fuelRecord.updateMany({ where: { accountingRecordId: record.id }, data: { accountingRecordId: null } });
+        await tx.accountingRecord.delete({ where: { id: record.id } });
+      });
+    }
+    res.json(success({ success: true, count: numIds.length }));
   })
 );
 
@@ -301,16 +438,96 @@ router.get(
   })
 );
 
-// DELETE /api/admin/entities/:id - 删除实体（软删除：归档）
+// DELETE /api/admin/entities/:id - 删除/归档实体（支持 ?hard=1 彻底删除, ?action=restore 恢复）
 router.delete(
   '/entities/:id',
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
     const id = parseInt(req.params.id);
+    const action = req.query.action as string;
+    const isHard = req.query.hard === '1' || req.query.hard === 'true';
+
     const entity = await prisma.entity.findUnique({ where: { id } });
     if (!entity) throw new AppError(404, 'Entity not found');
+
+    if (action === 'restore') {
+      await prisma.entity.update({ where: { id }, data: { status: 1 } });
+      res.json(success({ restored: true }));
+      return;
+    }
+
+    if (isHard) {
+      // 事务级彻底物理清理
+      await prisma.$transaction(async (tx) => {
+        await tx.vehicleDetail.deleteMany({ where: { entityId: id } });
+        await tx.fuelRecord.deleteMany({ where: { entityId: id } });
+        await tx.vehicleExpense.deleteMany({ where: { entityId: id } });
+        await tx.vehicleLog.deleteMany({ where: { entityId: id } });
+        await tx.healthMetric.deleteMany({ where: { entityId: id } });
+        await tx.healthProfile.deleteMany({ where: { entityId: id } });
+        await tx.medicationReminder.deleteMany({ where: { entityId: id } });
+        await tx.importantDate.deleteMany({ where: { entityId: id } });
+        await tx.accountingRecord.updateMany({ where: { entityId: id }, data: { entityId: null } });
+        await tx.familyTodo.updateMany({ where: { entityId: id }, data: { entityId: null } });
+        await tx.notification.updateMany({ where: { entityId: id }, data: { entityId: null } });
+        await tx.familyLog.updateMany({ where: { entityId: id }, data: { entityId: null } });
+        await tx.entityRelation.deleteMany({ where: { OR: [{ sourceEntityId: id }, { targetEntityId: id }] } });
+        await tx.biography.deleteMany({ where: { entityId: id } });
+        await tx.rewardRecord.deleteMany({ where: { entityId: id } });
+        await tx.familyAsset.deleteMany({ where: { description: { contains: `(entityId: ${id})` } } });
+        await tx.entity.delete({ where: { id } });
+      });
+      res.json(success({ hardDeleted: true }));
+      return;
+    }
+
     await prisma.entity.update({ where: { id }, data: { status: 0 } });
-    res.json(success({ success: true }));
+    res.json(success({ archived: true }));
+  })
+);
+
+// POST /api/admin/entities/batch-delete - 批量归档或批量彻底删除
+router.post(
+  '/entities/batch-delete',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const { ids, hard } = req.body;
+    if (!Array.isArray(ids) || !ids.length) {
+      throw new AppError(400, 'ids must be a non-empty array');
+    }
+    const numIds = ids.map(Number);
+    if (hard) {
+      for (const id of numIds) {
+        await prisma.$transaction(async (tx) => {
+          await tx.vehicleDetail.deleteMany({ where: { entityId: id } });
+          await tx.fuelRecord.deleteMany({ where: { entityId: id } });
+          await tx.vehicleExpense.deleteMany({ where: { entityId: id } });
+          await tx.vehicleLog.deleteMany({ where: { entityId: id } });
+          await tx.healthMetric.deleteMany({ where: { entityId: id } });
+          await tx.healthProfile.deleteMany({ where: { entityId: id } });
+          await tx.medicationReminder.deleteMany({ where: { entityId: id } });
+          await tx.importantDate.deleteMany({ where: { entityId: id } });
+          await tx.accountingRecord.updateMany({ where: { entityId: id }, data: { entityId: null } });
+          await tx.familyTodo.updateMany({ where: { entityId: id }, data: { entityId: null } });
+          await tx.notification.updateMany({ where: { entityId: id }, data: { entityId: null } });
+          await tx.familyLog.updateMany({ where: { entityId: id }, data: { entityId: null } });
+          await tx.entityRelation.deleteMany({ where: { OR: [{ sourceEntityId: id }, { targetEntityId: id }] } });
+          await tx.biography.deleteMany({ where: { entityId: id } });
+          await tx.rewardRecord.deleteMany({ where: { entityId: id } });
+          await tx.familyAsset.deleteMany({ where: { description: { contains: `(entityId: ${id})` } } });
+          await tx.entity.delete({ where: { id } });
+        });
+      }
+      res.json(success({ hardDeleted: true, count: numIds.length }));
+      return;
+    } else {
+      await prisma.entity.updateMany({
+        where: { id: { in: numIds } },
+        data: { status: 0 },
+      });
+      res.json(success({ archived: true, count: numIds.length }));
+      return;
+    }
   })
 );
 
@@ -354,7 +571,9 @@ router.get(
       items: items.map(t => ({
         id: t.id, familyId: t.familyId, familyName: t.family.name,
         creatorName: t.creator?.nickname || '', assigneeName: t.assignee?.nickname || '',
-        title: t.title, status: t.status, priority: t.priority, dueDate: t.dueDate, createdAt: t.createdAt,
+        title: t.title, description: t.description, status: t.status, priority: t.priority,
+        dueDate: t.dueDate, assigneeId: t.assigneeId, entityId: t.entityId, reminderTime: t.reminderTime,
+        createdAt: t.createdAt,
       })),
     }));
   })
@@ -374,6 +593,27 @@ router.delete(
       await tx.familyTodo.delete({ where: { id } });
     });
     res.json(success({ success: true }));
+  })
+);
+
+// POST /api/admin/todos/batch-delete - 批量删除待办
+router.post(
+  '/todos/batch-delete',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const { ids } = req.body;
+    if (!Array.isArray(ids) || !ids.length) {
+      throw new AppError(400, 'ids must be a non-empty array');
+    }
+    const numIds = ids.map(Number);
+    for (const id of numIds) {
+      await prisma.$transaction(async (tx) => {
+        await tx.recordLink.deleteMany({ where: { OR: [{ sourceType: 'todo', sourceId: id }, { targetType: 'todo', targetId: id }] } });
+        await tx.dateReminder.deleteMany({ where: { todoId: id } });
+        await tx.familyTodo.delete({ where: { id } });
+      });
+    }
+    res.json(success({ success: true, count: numIds.length }));
   })
 );
 
@@ -709,7 +949,7 @@ router.post(
   '/accounting/records',
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
-    const { familyId, type, categoryId, amount, remark, recordDate, userId } = req.body;
+    const { familyId, type, categoryId, amount, remark, recordDate, userId, pics, entityId } = req.body;
     if (!familyId || !categoryId || amount === undefined) throw new AppError(422, 'familyId, categoryId, amount are required');
     const family = await prisma.familyGroup.findUnique({ where: { id: Number(familyId) } });
     if (!family) throw new AppError(404, 'Family not found');
@@ -726,6 +966,8 @@ router.post(
         amount: String(amount),
         remark: remark || null,
         recordDate: recordDate && /^\d{4}-\d{2}-\d{2}$/.test(String(recordDate)) ? String(recordDate) : new Date().toISOString().slice(0, 10),
+        pics: Array.isArray(pics) ? (pics.length ? pics.join(',') : null) : (typeof pics === 'string' ? (pics.trim() || null) : null),
+        entityId: entityId ? Number(entityId) : null,
         createdAt: new Date().toISOString(),
       },
     });
@@ -739,7 +981,7 @@ router.put(
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
     const id = parseInt(req.params.id);
-    const { type, categoryId, amount, remark, recordDate } = req.body;
+    const { type, categoryId, amount, remark, recordDate, pics, entityId } = req.body;
     const existing = await prisma.accountingRecord.findUnique({ where: { id } });
     if (!existing) throw new AppError(404, 'Record not found');
     const data: Record<string, unknown> = {};
@@ -748,6 +990,8 @@ router.put(
     if (amount !== undefined) data.amount = String(amount);
     if (remark !== undefined) data.remark = remark || null;
     if (recordDate !== undefined) data.recordDate = recordDate;
+    if (pics !== undefined) data.pics = Array.isArray(pics) ? (pics.length ? pics.join(',') : null) : (typeof pics === 'string' ? (pics.trim() || null) : null);
+    if (entityId !== undefined) data.entityId = entityId ? Number(entityId) : null;
     await prisma.accountingRecord.update({ where: { id }, data });
     res.json(success({ id }));
   })
@@ -1070,6 +1314,21 @@ router.delete(
   })
 );
 
+// POST /api/admin/notes/batch-delete - 批量删除笔记
+router.post(
+  '/notes/batch-delete',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const { ids } = req.body;
+    if (!Array.isArray(ids) || !ids.length) {
+      throw new AppError(400, 'ids must be a non-empty array');
+    }
+    const numIds = ids.map(Number);
+    await prisma.familyNote.deleteMany({ where: { id: { in: numIds } } });
+    res.json(success({ success: true, count: numIds.length }));
+  })
+);
+
 // GET /api/admin/purchases - 采购计划列表
 router.get(
   '/purchases',
@@ -1153,7 +1412,7 @@ router.get(
       prisma.importantDate.count({ where }),
       prisma.importantDate.findMany({ where, orderBy: { date: 'asc' }, skip: (page - 1) * size, take: size, include: { family: { select: { name: true } } } }),
     ]);
-    res.json(success({ total, page, size, items: items.map(d => ({ id: d.id, familyId: d.familyId, familyName: d.family.name, userId: d.userId, title: d.title, date: d.date, dateType: d.dateType, repeatYearly: d.repeatYearly, remindDays: d.remindDays, notes: d.notes })) }));
+    res.json(success({ total, page, size, items: items.map(d => ({ id: d.id, familyId: d.familyId, familyName: d.family.name, userId: d.userId, title: d.title, date: d.date, dateType: d.dateType, entityId: d.entityId, repeatYearly: d.repeatYearly, remindDays: d.remindDays, notes: d.notes })) }));
   })
 );
 // POST /api/admin/dates
@@ -1161,11 +1420,11 @@ router.post(
   '/dates',
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
-    const { familyId, title, date, dateType, repeatYearly, remindDays, notes } = req.body;
+    const { familyId, title, date, dateType, repeatYearly, remindDays, notes, entityId } = req.body;
     if (!familyId || !title || !title.trim() || !date) throw new AppError(422, 'familyId, title, date are required');
     const family = await prisma.familyGroup.findUnique({ where: { id: Number(familyId) } });
     if (!family) throw new AppError(404, 'Family not found');
-    const record = await prisma.importantDate.create({ data: { familyId: Number(familyId), title: String(title).trim(), date: String(date), dateType: dateType || 'custom', repeatYearly: repeatYearly === 0 ? 0 : 1, remindDays: Number.isInteger(remindDays) ? Number(remindDays) : 7, notes: notes || null, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() } });
+    const record = await prisma.importantDate.create({ data: { familyId: Number(familyId), title: String(title).trim(), date: String(date), dateType: dateType || 'custom', repeatYearly: repeatYearly === 0 ? 0 : 1, remindDays: Number.isInteger(remindDays) ? Number(remindDays) : 7, notes: notes || null, entityId: entityId ? Number(entityId) : null, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() } });
     res.json(success({ id: record.id }));
   })
 );
@@ -1175,7 +1434,7 @@ router.put(
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
     const id = parseInt(req.params.id);
-    const { title, date, dateType, repeatYearly, remindDays, notes } = req.body;
+    const { title, date, dateType, repeatYearly, remindDays, notes, entityId } = req.body;
     const existing = await prisma.importantDate.findUnique({ where: { id } });
     if (!existing) throw new AppError(404, 'Date not found');
     const data: Record<string, unknown> = { updatedAt: new Date().toISOString() };
@@ -1185,6 +1444,7 @@ router.put(
     if (repeatYearly !== undefined) data.repeatYearly = repeatYearly === 0 ? 0 : 1;
     if (remindDays !== undefined) data.remindDays = Number(remindDays);
     if (notes !== undefined) data.notes = notes || null;
+    if (entityId !== undefined) data.entityId = entityId ? Number(entityId) : null;
     await prisma.importantDate.update({ where: { id }, data });
     res.json(success({ id }));
   })
@@ -1202,6 +1462,26 @@ router.delete(
       await tx.importantDate.delete({ where: { id } });
     });
     res.json(success({ success: true }));
+  })
+);
+
+// POST /api/admin/dates/batch-delete - 批量删除重要日期
+router.post(
+  '/dates/batch-delete',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const { ids } = req.body;
+    if (!Array.isArray(ids) || !ids.length) {
+      throw new AppError(400, 'ids must be a non-empty array');
+    }
+    const numIds = ids.map(Number);
+    for (const id of numIds) {
+      await prisma.$transaction(async (tx) => {
+        await tx.dateReminder.deleteMany({ where: { dateId: id } });
+        await tx.importantDate.delete({ where: { id } });
+      });
+    }
+    res.json(success({ success: true, count: numIds.length }));
   })
 );
 
@@ -1287,7 +1567,7 @@ router.get(
       prisma.familyAsset.count({ where }),
       prisma.familyAsset.findMany({ where, orderBy: { id: 'desc' }, skip: (page - 1) * size, take: size, include: { user: { select: { nickname: true } }, family: { select: { name: true } } } }),
     ]);
-    res.json(success({ total, page, size, items: items.map(a => ({ id: a.id, familyId: a.familyId, familyName: a.family.name, userId: a.userId, creatorName: a.user?.nickname || '', name: a.name, assetType: a.assetType, value: a.value, cost: a.cost, purchaseDate: a.purchaseDate, location: a.location, description: a.description, status: a.status, createdAt: a.createdAt })) }));
+    res.json(success({ total, page, size, items: items.map(a => ({ id: a.id, familyId: a.familyId, familyName: a.family.name, userId: a.userId, creatorName: a.user?.nickname || '', name: a.name, assetType: a.assetType, value: a.value, cost: a.cost, purchaseDate: a.purchaseDate, location: a.location, description: a.description, pics: a.pics, ownerId: a.ownerId, status: a.status, createdAt: a.createdAt })) }));
   })
 );
 // POST /api/admin/assets
@@ -1295,13 +1575,30 @@ router.post(
   '/assets',
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
-    const { familyId, name, assetType, value, cost, purchaseDate, location, description, userId } = req.body;
+    const { familyId, name, assetType, value, cost, purchaseDate, location, description, userId, pics, ownerId } = req.body;
     if (!familyId || !name || !name.trim()) throw new AppError(422, 'familyId and name are required');
     const family = await prisma.familyGroup.findUnique({ where: { id: Number(familyId) } });
     if (!family) throw new AppError(404, 'Family not found');
     const creatorId = userId ? Number(userId) : family.ownerId;
     if (!creatorId) throw new AppError(422, '请指定添加人');
-    const asset = await prisma.familyAsset.create({ data: { familyId: Number(familyId), userId: creatorId, name: String(name).trim(), assetType: assetType || 'other', value: String(value ?? '0'), cost: cost != null ? String(cost) : null, purchaseDate: purchaseDate || null, location: location || null, description: description || null, status: 1, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() } });
+    const asset = await prisma.familyAsset.create({
+      data: {
+        familyId: Number(familyId),
+        userId: creatorId,
+        name: String(name).trim(),
+        assetType: assetType || 'other',
+        value: String(value ?? '0'),
+        cost: cost != null ? String(cost) : null,
+        purchaseDate: purchaseDate || null,
+        location: location || null,
+        description: description || null,
+        pics: pics || null,
+        ownerId: ownerId ? Number(ownerId) : null,
+        status: 1,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    });
     res.json(success({ id: asset.id }));
   })
 );
@@ -1311,7 +1608,7 @@ router.put(
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
     const id = parseInt(req.params.id);
-    const { name, assetType, value, cost, purchaseDate, location, description, status } = req.body;
+    const { name, assetType, value, cost, purchaseDate, location, description, status, pics, ownerId } = req.body;
     const existing = await prisma.familyAsset.findUnique({ where: { id } });
     if (!existing) throw new AppError(404, 'Asset not found');
     const data: Record<string, unknown> = { updatedAt: new Date().toISOString() };
@@ -1322,21 +1619,92 @@ router.put(
     if (purchaseDate !== undefined) data.purchaseDate = purchaseDate || null;
     if (location !== undefined) data.location = location || null;
     if (description !== undefined) data.description = description || null;
+    if (pics !== undefined) data.pics = pics || null;
+    if (ownerId !== undefined) data.ownerId = ownerId ? Number(ownerId) : null;
     if (status !== undefined) data.status = Number(status) === 1 ? 1 : 0;
     await prisma.familyAsset.update({ where: { id }, data });
     res.json(success({ id }));
   })
 );
-// DELETE /api/admin/assets/:id - 软删除（归档）
+// DELETE /api/admin/assets/:id - 资产归档/彻底删除/恢复（含关联图片安全清理）
 router.delete(
   '/assets/:id',
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
     const id = parseInt(req.params.id);
+    const action = req.query.action as string;
+    const isHard = req.query.hard === '1' || req.query.hard === 'true';
+
     const existing = await prisma.familyAsset.findUnique({ where: { id } });
     if (!existing) throw new AppError(404, 'Asset not found');
+
+    if (action === 'restore') {
+      await prisma.familyAsset.update({ where: { id }, data: { status: 1 } });
+      res.json(success({ restored: true }));
+      return;
+    }
+
+    if (isHard) {
+      await prisma.familyAsset.delete({ where: { id } });
+      let fileCleaned = false;
+      const retainedFiles: string[] = [];
+      if (existing.pics) {
+        try {
+          const pics = JSON.parse(existing.pics);
+          if (Array.isArray(pics)) {
+            for (const pic of pics) {
+              const r = await safeDeleteDiskFile(pic, { table: 'FamilyAsset', id });
+              if (r.deleted) fileCleaned = true;
+              else if (r.reason === 'referenced') retainedFiles.push(r.message);
+            }
+          }
+        } catch {
+          const r = await safeDeleteDiskFile(existing.pics, { table: 'FamilyAsset', id });
+          if (r.deleted) fileCleaned = true;
+          else if (r.reason === 'referenced') retainedFiles.push(r.message);
+        }
+      }
+      res.json(success({ hardDeleted: true, fileCleaned, retainedFiles }));
+      return;
+    }
+
     await prisma.familyAsset.update({ where: { id }, data: { status: 0 } });
-    res.json(success({ success: true }));
+    res.json(success({ archived: true }));
+  })
+);
+
+// POST /api/admin/assets/batch-delete - 批量资产归档或批量彻底删除
+router.post(
+  '/assets/batch-delete',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const { ids, hard } = req.body;
+    if (!Array.isArray(ids) || !ids.length) {
+      throw new AppError(400, 'ids must be a non-empty array');
+    }
+    const numIds = ids.map(Number);
+    if (hard) {
+      const assets = await prisma.familyAsset.findMany({ where: { id: { in: numIds } } });
+      for (const a of assets) {
+        await prisma.familyAsset.delete({ where: { id: a.id } });
+        if (a.pics) {
+          try {
+            const pics = JSON.parse(a.pics);
+            if (Array.isArray(pics)) {
+              for (const pic of pics) await safeDeleteDiskFile(pic, { table: 'FamilyAsset', id: a.id });
+            }
+          } catch {
+            await safeDeleteDiskFile(a.pics, { table: 'FamilyAsset', id: a.id });
+          }
+        }
+      }
+      res.json(success({ hardDeleted: true, count: numIds.length }));
+      return;
+    } else {
+      await prisma.familyAsset.updateMany({ where: { id: { in: numIds } }, data: { status: 0 } });
+      res.json(success({ archived: true, count: numIds.length }));
+      return;
+    }
   })
 );
 
@@ -1361,18 +1729,47 @@ router.get(
     res.json(success({ total, page, size, items: items.map(f => ({ id: f.id, familyId: f.familyId, familyName: f.family.name, userId: f.userId, creatorName: f.user?.nickname || '', name: f.name, category: f.category, tags: f.tags, fileUrl: f.fileUrl, size: f.size, expiryDate: f.expiryDate, remark: f.remark, isPrivate: f.isPrivate, createdAt: f.createdAt })) }));
   })
 );
+// POST /api/admin/files - 创建证件/文件
+router.post(
+  '/files',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const { familyId, name, category, fileUrl, tags, size, expiryDate, remark, isPrivate } = req.body;
+    if (!familyId || !name || !fileUrl) throw new AppError(422, 'familyId, name and fileUrl are required');
+    const family = await prisma.familyGroup.findUnique({ where: { id: Number(familyId) } });
+    if (!family) throw new AppError(404, 'Family not found');
+    const file = await prisma.familyFile.create({
+      data: {
+        familyId: Number(familyId),
+        userId: family.ownerId || 0,
+        name: String(name).trim(),
+        category: category || 'other',
+        fileUrl: String(fileUrl).trim(),
+        tags: tags || null,
+        size: size ? Number(size) : null,
+        expiryDate: expiryDate || null,
+        remark: remark || null,
+        isPrivate: Number(isPrivate) === 1 ? 1 : 0,
+        createdAt: new Date().toISOString(),
+      },
+    });
+    res.json(success({ id: file.id }));
+  })
+);
 // PUT /api/admin/files/:id
 router.put(
   '/files/:id',
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
     const id = parseInt(req.params.id);
-    const { name, category, remark, expiryDate, isPrivate } = req.body;
+    const { name, category, remark, expiryDate, isPrivate, tags, fileUrl } = req.body;
     const existing = await prisma.familyFile.findUnique({ where: { id } });
     if (!existing) throw new AppError(404, 'File not found');
     const data: Record<string, unknown> = {};
     if (name !== undefined) data.name = String(name).trim();
     if (category !== undefined) data.category = category;
+    if (fileUrl !== undefined) data.fileUrl = String(fileUrl).trim();
+    if (tags !== undefined) data.tags = tags || null;
     if (remark !== undefined) data.remark = remark || null;
     if (expiryDate !== undefined) data.expiryDate = expiryDate || null;
     if (isPrivate !== undefined) data.isPrivate = Number(isPrivate) === 1 ? 1 : 0;
@@ -1380,7 +1777,25 @@ router.put(
     res.json(success({ id }));
   })
 );
-// DELETE /api/admin/files/:id
+// POST /api/admin/files/check-refs - 检查物理文件引用情况
+router.post(
+  '/files/check-refs',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const { url, excludeTable, excludeId } = req.body;
+    if (!url) {
+      res.json(success({ references: [] }));
+      return;
+    }
+    const references = await findFileReferences(
+      url,
+      excludeTable && excludeId ? { table: excludeTable, id: Number(excludeId) } : undefined
+    );
+    res.json(success({ references }));
+  })
+);
+
+// DELETE /api/admin/files/:id - 删除证件文件（含磁盘文件引用安全检测与清理）
 router.delete(
   '/files/:id',
   adminAuthMiddleware,
@@ -1389,7 +1804,51 @@ router.delete(
     const existing = await prisma.familyFile.findUnique({ where: { id } });
     if (!existing) throw new AppError(404, 'File not found');
     await prisma.familyFile.delete({ where: { id } });
-    res.json(success({ success: true }));
+
+    // 智能清理磁盘物理文件
+    const fileResult = await safeDeleteDiskFile(existing.fileUrl, { table: 'FamilyFile', id });
+    res.json(
+      success({
+        success: true,
+        fileCleaned: fileResult.deleted,
+        fileMessage: fileResult.message,
+        references: fileResult.references,
+      })
+    );
+  })
+);
+
+// POST /api/admin/files/batch-delete - 批量删除证件文件
+router.post(
+  '/files/batch-delete',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const { ids } = req.body;
+    if (!Array.isArray(ids) || !ids.length) {
+      throw new AppError(400, 'ids must be a non-empty array');
+    }
+    const files = await prisma.familyFile.findMany({ where: { id: { in: ids.map(Number) } } });
+    let cleanedFilesCount = 0;
+    const retainedFiles: { name: string; message: string; references: any[] }[] = [];
+
+    for (const f of files) {
+      await prisma.familyFile.delete({ where: { id: f.id } });
+      const cleanup = await safeDeleteDiskFile(f.fileUrl, { table: 'FamilyFile', id: f.id });
+      if (cleanup.deleted) {
+        cleanedFilesCount++;
+      } else if (cleanup.reason === 'referenced') {
+        retainedFiles.push({ name: f.name, message: cleanup.message, references: cleanup.references });
+      }
+    }
+
+    res.json(
+      success({
+        success: true,
+        deletedCount: files.length,
+        cleanedFilesCount,
+        retainedFiles,
+      })
+    );
   })
 );
 
@@ -1446,16 +1905,32 @@ router.put(
     res.json(success({ id }));
   })
 );
-// DELETE /api/admin/biographies/:id
+// DELETE /api/admin/biographies/:id? - 单条或批量删除章节
 router.delete(
-  '/biographies/:id',
+  ['/biographies', '/biographies/:id'],
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
-    const id = parseInt(req.params.id);
-    const existing = await prisma.biography.findUnique({ where: { id } });
-    if (!existing) throw new AppError(404, 'Biography not found');
-    await prisma.biography.delete({ where: { id } });
-    res.json(success({ success: true }));
+    let ids: number[] = [];
+    if (req.params.id) {
+      ids = req.params.id.split(',').map(Number).filter(Boolean);
+    } else if (Array.isArray(req.body?.ids)) {
+      ids = req.body.ids.map(Number).filter(Boolean);
+    } else if (req.query.ids) {
+      ids = String(req.query.ids).split(',').map(Number).filter(Boolean);
+    }
+    if (!ids.length) throw new AppError(422, '请提供要删除的 ID');
+    const result = await prisma.biography.deleteMany({ where: { id: { in: ids } } });
+    res.json(success({ success: true, count: result.count }));
+  })
+);
+router.post(
+  '/biographies/batch-delete',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter(Boolean) : [];
+    if (!ids.length) throw new AppError(422, '请提供要删除的 ID 数组');
+    const result = await prisma.biography.deleteMany({ where: { id: { in: ids } } });
+    res.json(success({ success: true, count: result.count }));
   })
 );
 
@@ -1510,19 +1985,38 @@ router.put(
     res.json(success({ id }));
   })
 );
-// DELETE /api/admin/rewards/rules/:id
+// DELETE /api/admin/rewards/rules/:id? - 单条或批量删除积分规则
 router.delete(
-  '/rewards/rules/:id',
+  ['/rewards/rules', '/rewards/rules/:id'],
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
-    const id = parseInt(req.params.id);
-    const existing = await prisma.rewardRule.findUnique({ where: { id } });
-    if (!existing) throw new AppError(404, 'Rule not found');
+    let ids: number[] = [];
+    if (req.params.id) {
+      ids = req.params.id.split(',').map(Number).filter(Boolean);
+    } else if (Array.isArray(req.body?.ids)) {
+      ids = req.body.ids.map(Number).filter(Boolean);
+    } else if (req.query.ids) {
+      ids = String(req.query.ids).split(',').map(Number).filter(Boolean);
+    }
+    if (!ids.length) throw new AppError(422, '请提供要删除的 ID');
     await prisma.$transaction(async (tx) => {
-      await tx.rewardRecord.updateMany({ where: { ruleId: id }, data: { ruleId: null } });
-      await tx.rewardRule.delete({ where: { id } });
+      await tx.rewardRecord.updateMany({ where: { ruleId: { in: ids } }, data: { ruleId: null } });
+      await tx.rewardRule.deleteMany({ where: { id: { in: ids } } });
     });
-    res.json(success({ success: true }));
+    res.json(success({ success: true, count: ids.length }));
+  })
+);
+router.post(
+  '/rewards/rules/batch-delete',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter(Boolean) : [];
+    if (!ids.length) throw new AppError(422, '请提供要删除的 ID 数组');
+    await prisma.$transaction(async (tx) => {
+      await tx.rewardRecord.updateMany({ where: { ruleId: { in: ids } }, data: { ruleId: null } });
+      await tx.rewardRule.deleteMany({ where: { id: { in: ids } } });
+    });
+    res.json(success({ success: true, count: ids.length }));
   })
 );
 
@@ -1535,9 +2029,16 @@ router.get(
     const size = Math.min(parseInt(req.query.size as string) || 20, 100);
     const status = req.query.status !== undefined ? parseInt(req.query.status as string) : undefined;
     const familyId = req.query.familyId ? parseInt(req.query.familyId as string) : undefined;
+    const keyword = (req.query.keyword as string) || '';
     const where: Record<string, unknown> = {};
     if (familyId) where.familyId = familyId;
     if (status !== undefined && !isNaN(status)) where.status = status;
+    if (keyword) {
+      where.OR = [
+        { title: { contains: keyword } },
+        { remark: { contains: keyword } },
+      ];
+    }
     const [total, items] = await Promise.all([
       prisma.rewardRecord.count({ where }),
       prisma.rewardRecord.findMany({ where, orderBy: { id: 'desc' }, skip: (page - 1) * size, take: size, include: { entity: { select: { name: true } }, family: { select: { name: true } } } }),
@@ -1571,21 +2072,37 @@ router.put(
     res.json(success({ id }));
   })
 );
-// DELETE /api/admin/rewards/records/:id
+// DELETE /api/admin/rewards/records/:id? - 单条或批量删除积分流水
 router.delete(
-  '/rewards/records/:id',
+  ['/rewards/records', '/rewards/records/:id'],
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
-    const id = parseInt(req.params.id);
-    const existing = await prisma.rewardRecord.findUnique({ where: { id } });
-    if (!existing) throw new AppError(404, 'Record not found');
-    await prisma.rewardRecord.delete({ where: { id } });
-    res.json(success({ success: true }));
+    let ids: number[] = [];
+    if (req.params.id) {
+      ids = req.params.id.split(',').map(Number).filter(Boolean);
+    } else if (Array.isArray(req.body?.ids)) {
+      ids = req.body.ids.map(Number).filter(Boolean);
+    } else if (req.query.ids) {
+      ids = String(req.query.ids).split(',').map(Number).filter(Boolean);
+    }
+    if (!ids.length) throw new AppError(422, '请提供要删除的 ID');
+    const result = await prisma.rewardRecord.deleteMany({ where: { id: { in: ids } } });
+    res.json(success({ success: true, count: result.count }));
+  })
+);
+router.post(
+  '/rewards/records/batch-delete',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter(Boolean) : [];
+    if (!ids.length) throw new AppError(422, '请提供要删除的 ID 数组');
+    const result = await prisma.rewardRecord.deleteMany({ where: { id: { in: ids } } });
+    res.json(success({ success: true, count: result.count }));
   })
 );
 
 // ═══ 车辆 / 健康 / 保险箱 ═══
-// GET /api/admin/vehicles - 车辆实体列表（含车牌与加油/费用数量）
+// GET /api/admin/vehicles - 车辆实体列表（含全量车辆与资产详情）
 router.get(
   '/vehicles',
   adminAuthMiddleware,
@@ -1602,61 +2119,354 @@ router.get(
       prisma.entity.findMany({ where, orderBy: { id: 'desc' }, skip: (page - 1) * size, take: size, include: { family: { select: { name: true } }, vehicleDetail: true } }),
     ]);
     const ids = items.map(v => v.id);
-    const [fuelG, expG] = await Promise.all([
+    const [fuelG, expG, assets] = await Promise.all([
       prisma.fuelRecord.groupBy({ by: ['entityId'], _count: { entityId: true }, where: { entityId: { in: ids } } }),
       prisma.vehicleExpense.groupBy({ by: ['entityId'], _count: { entityId: true }, where: { entityId: { in: ids } } }),
+      prisma.familyAsset.findMany({ where: { assetType: 'physical', description: { contains: '(entityId:' } } }),
     ]);
     const fuelMap = new Map(fuelG.map(f => [f.entityId, f._count.entityId]));
     const expMap = new Map(expG.map(e => [e.entityId, e._count.entityId]));
-    res.json(success({ total, page, size, items: items.map(v => ({ id: v.id, familyId: v.familyId, familyName: v.family.name, name: v.name, status: v.status, plate: v.vehicleDetail?.plate || '', fuelCount: fuelMap.get(v.id) || 0, expenseCount: expMap.get(v.id) || 0 })) }));
+    res.json(
+      success({
+        total,
+        page,
+        size,
+        items: items.map(v => {
+          const asset = assets.find(a => a.description?.includes(`(entityId: ${v.id})`));
+          const d = v.vehicleDetail;
+          return {
+            id: v.id,
+            familyId: v.familyId,
+            familyName: v.family.name,
+            name: v.name,
+            status: v.status,
+            icon: v.icon,
+            ownerId: v.ownerId,
+            brand: d?.brand || '',
+            series: d?.series || '',
+            modelYear: d?.modelYear || '',
+            model: d?.model || '',
+            plate: d?.plate || '',
+            currentMileage: d?.currentMileage ?? 0,
+            fuelType: d?.fuelType || '92#',
+            defaultPrice: d?.defaultPrice || '0',
+            purchaseDate: d?.purchaseDate || null,
+            purchaseAmount: d?.purchaseAmount || null,
+            vin: d?.vin || null,
+            insuranceExpiry: d?.insuranceExpiry || null,
+            inspectionExpiry: d?.inspectionExpiry || null,
+            assetId: asset?.id ?? null,
+            value: asset?.value ?? '0',
+            cost: asset?.cost ?? null,
+            pics: asset?.pics ?? null,
+            fuelCount: fuelMap.get(v.id) || 0,
+            expenseCount: expMap.get(v.id) || 0,
+          };
+        }),
+      })
+    );
   })
 );
-// POST /api/admin/vehicles
+// POST /api/admin/vehicles - 创建车辆（同时关联创建 VehicleDetail 与 FamilyAsset）
 router.post(
   '/vehicles',
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
-    const { familyId, name, plate } = req.body;
-    if (!familyId || !name || !name.trim()) throw new AppError(422, 'familyId and name are required');
+    const {
+      familyId,
+      name,
+      plate = '',
+      brand = '',
+      series = '',
+      modelYear = '',
+      model = '',
+      purchaseDate,
+      purchaseAmount,
+      currentMileage = 0,
+      fuelType = '92#',
+      defaultPrice = '0',
+      vin,
+      insuranceExpiry,
+      inspectionExpiry,
+      value,
+      cost,
+      pics,
+      ownerId,
+    } = req.body;
+    if (!familyId) throw new AppError(422, 'familyId is required');
     const family = await prisma.familyGroup.findUnique({ where: { id: Number(familyId) } });
     if (!family) throw new AppError(404, 'Family not found');
+    const vehicleName = (name && String(name).trim()) || (plate && String(plate).trim()) || `${brand} ${series}`.trim() || '新车辆';
     const nowIso = new Date().toISOString();
-    const entity = await prisma.entity.create({ data: { familyId: Number(familyId), type: 'vehicle', name: String(name).trim(), icon: 'car', status: 1, createdAt: nowIso, updatedAt: nowIso } });
-    if (plate) await prisma.vehicleDetail.create({ data: { entityId: entity.id, plate: String(plate).trim() } });
-    res.json(success({ id: entity.id }));
+    const finalIcon = pics ? pics.split(',')[0] : 'car';
+    const creatorId = ownerId ? Number(ownerId) : family.ownerId || 0;
+
+    const result = await prisma.$transaction(async (tx) => {
+      const entity = await tx.entity.create({
+        data: {
+          familyId: Number(familyId),
+          type: 'vehicle',
+          name: vehicleName,
+          icon: finalIcon,
+          ownerId: creatorId || null,
+          status: 1,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        },
+      });
+
+      await tx.vehicleDetail.create({
+        data: {
+          entityId: entity.id,
+          brand: String(brand || ''),
+          series: String(series || ''),
+          modelYear: String(modelYear || ''),
+          model: String(model || ''),
+          plate: String(plate || '').trim(),
+          purchaseDate: purchaseDate || null,
+          purchaseAmount: purchaseAmount ? String(purchaseAmount) : null,
+          currentMileage: Number(currentMileage) || 0,
+          fuelType: String(fuelType || '92#'),
+          defaultPrice: String(defaultPrice || '0'),
+          vin: vin ? String(vin) : null,
+          insuranceExpiry: insuranceExpiry || null,
+          inspectionExpiry: inspectionExpiry || null,
+        },
+      });
+
+      await tx.familyAsset.create({
+        data: {
+          familyId: Number(familyId),
+          userId: creatorId,
+          name: vehicleName,
+          assetType: 'physical',
+          value: value !== undefined ? String(value) : (purchaseAmount ? String(purchaseAmount) : '0'),
+          cost: cost !== undefined ? (cost ? String(cost) : null) : (purchaseAmount ? String(purchaseAmount) : null),
+          purchaseDate: purchaseDate || null,
+          ownerId: creatorId || null,
+          pics: pics || null,
+          description: `添加车辆自动生成 (entityId: ${entity.id})`,
+          status: 1,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        },
+      });
+
+      return entity.id;
+    });
+    res.json(success({ id: result }));
   })
 );
-// PUT /api/admin/vehicles/:id
+// PUT /api/admin/vehicles/:id - 更新车辆（同步更新 VehicleDetail 与 FamilyAsset）
 router.put(
   '/vehicles/:id',
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
     const id = parseInt(req.params.id);
-    const { name, plate, status } = req.body;
-    const existing = await prisma.entity.findUnique({ where: { id } });
+    const {
+      name,
+      plate,
+      brand,
+      series,
+      modelYear,
+      model,
+      purchaseDate,
+      purchaseAmount,
+      currentMileage,
+      fuelType,
+      defaultPrice,
+      vin,
+      insuranceExpiry,
+      inspectionExpiry,
+      value,
+      cost,
+      pics,
+      ownerId,
+      status,
+    } = req.body;
+    const existing = await prisma.entity.findUnique({ where: { id }, include: { vehicleDetail: true } });
     if (!existing) throw new AppError(404, 'Vehicle not found');
-    const data: Record<string, unknown> = { updatedAt: new Date().toISOString() };
-    if (name !== undefined) data.name = String(name).trim();
-    if (status !== undefined) data.status = Number(status) === 1 ? 1 : 0;
-    await prisma.entity.update({ where: { id }, data });
-    if (plate !== undefined) {
-      const detail = await prisma.vehicleDetail.findUnique({ where: { entityId: id } });
-      if (detail) await prisma.vehicleDetail.update({ where: { entityId: id }, data: { plate: String(plate).trim() } });
-      else if (plate) await prisma.vehicleDetail.create({ data: { entityId: id, plate: String(plate).trim() } });
+
+    const detailUpdate: Record<string, unknown> = {};
+    if (brand !== undefined) detailUpdate.brand = String(brand);
+    if (series !== undefined) detailUpdate.series = String(series);
+    if (modelYear !== undefined) detailUpdate.modelYear = String(modelYear);
+    if (model !== undefined) detailUpdate.model = String(model);
+    if (plate !== undefined) detailUpdate.plate = String(plate).trim();
+    if (purchaseDate !== undefined) detailUpdate.purchaseDate = purchaseDate || null;
+    if (purchaseAmount !== undefined) detailUpdate.purchaseAmount = purchaseAmount ? String(purchaseAmount) : null;
+    if (currentMileage !== undefined) detailUpdate.currentMileage = Number(currentMileage) || 0;
+    if (fuelType !== undefined) detailUpdate.fuelType = String(fuelType);
+    if (defaultPrice !== undefined) detailUpdate.defaultPrice = String(defaultPrice);
+    if (vin !== undefined) detailUpdate.vin = vin ? String(vin) : null;
+    if (insuranceExpiry !== undefined) detailUpdate.insuranceExpiry = insuranceExpiry || null;
+    if (inspectionExpiry !== undefined) detailUpdate.inspectionExpiry = inspectionExpiry || null;
+
+    const entityUpdate: Record<string, unknown> = { updatedAt: new Date().toISOString() };
+    if (name !== undefined && String(name).trim()) entityUpdate.name = String(name).trim();
+    else if (plate !== undefined || brand !== undefined || series !== undefined) {
+      const p = plate ?? existing.vehicleDetail?.plate;
+      const b = brand ?? existing.vehicleDetail?.brand;
+      const s = series ?? existing.vehicleDetail?.series;
+      entityUpdate.name = p || `${b} ${s}`.trim() || '车辆';
     }
+    if (status !== undefined) entityUpdate.status = Number(status) === 1 ? 1 : 0;
+    if (ownerId !== undefined) entityUpdate.ownerId = ownerId ? Number(ownerId) : null;
+    if (pics !== undefined && pics !== null) {
+      entityUpdate.icon = pics ? pics.split(',')[0] : 'car';
+    }
+
+    await prisma.$transaction(async (tx) => {
+      if (existing.vehicleDetail) {
+        if (Object.keys(detailUpdate).length > 0) {
+          await tx.vehicleDetail.update({ where: { entityId: id }, data: detailUpdate });
+        }
+      } else {
+        await tx.vehicleDetail.create({ data: { entityId: id, plate: String(plate || '').trim(), ...detailUpdate } });
+      }
+      await tx.entity.update({ where: { id }, data: entityUpdate });
+
+      // 同步更新实物资产
+      const assetDescPattern = `(entityId: ${id})`;
+      const matchedAsset = await tx.familyAsset.findFirst({
+        where: { familyId: existing.familyId, assetType: 'physical', description: { contains: assetDescPattern } },
+      });
+      const finalName = entityUpdate.name ? String(entityUpdate.name) : existing.name;
+      if (matchedAsset) {
+        await tx.familyAsset.update({
+          where: { id: matchedAsset.id },
+          data: {
+            name: finalName,
+            value: value !== undefined ? String(value) : undefined,
+            cost: cost !== undefined ? (cost ? String(cost) : null) : undefined,
+            pics: pics !== undefined ? pics : undefined,
+            purchaseDate: purchaseDate !== undefined ? (purchaseDate || null) : undefined,
+            ownerId: ownerId !== undefined ? (ownerId ? Number(ownerId) : null) : undefined,
+            updatedAt: new Date().toISOString(),
+          },
+        });
+      }
+    });
     res.json(success({ id }));
   })
 );
-// DELETE /api/admin/vehicles/:id - 软删除（归档）
+// DELETE /api/admin/vehicles/:id - 删除/归档车辆（支持 ?hard=1 彻底删除, ?action=restore 恢复）
 router.delete(
   '/vehicles/:id',
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
     const id = parseInt(req.params.id);
+    const action = req.query.action as string;
+    const isHard = req.query.hard === '1' || req.query.hard === 'true';
+
     const existing = await prisma.entity.findUnique({ where: { id } });
     if (!existing) throw new AppError(404, 'Vehicle not found');
+
+    if (action === 'restore') {
+      await prisma.entity.update({ where: { id }, data: { status: 1 } });
+      await prisma.familyAsset.updateMany({
+        where: { description: { contains: `(entityId: ${id})` } },
+        data: { status: 1 },
+      });
+      res.json(success({ restored: true }));
+      return;
+    }
+
+    if (isHard) {
+      // 查找关联的资产记录以提取图片
+      const asset = await prisma.familyAsset.findFirst({
+        where: { description: { contains: `(entityId: ${id})` } },
+      });
+      if (asset?.pics) {
+        try {
+          const pics = JSON.parse(asset.pics);
+          if (Array.isArray(pics)) {
+            for (const pic of pics) {
+              await safeDeleteDiskFile(pic, { table: 'FamilyAsset', id: asset.id });
+            }
+          }
+        } catch {
+          await safeDeleteDiskFile(asset.pics, { table: 'FamilyAsset', id: asset.id });
+        }
+      }
+
+      await prisma.$transaction(async (tx) => {
+        await tx.vehicleDetail.deleteMany({ where: { entityId: id } });
+        await tx.fuelRecord.deleteMany({ where: { entityId: id } });
+        await tx.vehicleExpense.deleteMany({ where: { entityId: id } });
+        await tx.vehicleLog.deleteMany({ where: { entityId: id } });
+        await tx.accountingRecord.updateMany({ where: { entityId: id }, data: { entityId: null } });
+        await tx.familyTodo.updateMany({ where: { entityId: id }, data: { entityId: null } });
+        await tx.notification.updateMany({ where: { entityId: id }, data: { entityId: null } });
+        await tx.familyLog.updateMany({ where: { entityId: id }, data: { entityId: null } });
+        await tx.entityRelation.deleteMany({ where: { OR: [{ sourceEntityId: id }, { targetEntityId: id }] } });
+        await tx.familyAsset.deleteMany({ where: { description: { contains: `(entityId: ${id})` } } });
+        await tx.entity.delete({ where: { id } });
+      });
+
+      res.json(success({ hardDeleted: true }));
+      return;
+    }
+
     await prisma.entity.update({ where: { id }, data: { status: 0 } });
-    res.json(success({ success: true }));
+    await prisma.familyAsset.updateMany({
+      where: { description: { contains: `(entityId: ${id})` } },
+      data: { status: 0 },
+    });
+    res.json(success({ archived: true }));
+  })
+);
+
+// POST /api/admin/vehicles/batch-delete - 批量归档或批量彻底删除车辆
+router.post(
+  '/vehicles/batch-delete',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const { ids, hard } = req.body;
+    if (!Array.isArray(ids) || !ids.length) {
+      throw new AppError(400, 'ids must be a non-empty array');
+    }
+    const numIds = ids.map(Number);
+    if (hard) {
+      for (const id of numIds) {
+        const asset = await prisma.familyAsset.findFirst({
+          where: { description: { contains: `(entityId: ${id})` } },
+        });
+        if (asset?.pics) {
+          try {
+            const pics = JSON.parse(asset.pics);
+            if (Array.isArray(pics)) {
+              for (const pic of pics) await safeDeleteDiskFile(pic, { table: 'FamilyAsset', id: asset.id });
+            }
+          } catch {
+            await safeDeleteDiskFile(asset.pics, { table: 'FamilyAsset', id: asset.id });
+          }
+        }
+        await prisma.$transaction(async (tx) => {
+          await tx.vehicleDetail.deleteMany({ where: { entityId: id } });
+          await tx.fuelRecord.deleteMany({ where: { entityId: id } });
+          await tx.vehicleExpense.deleteMany({ where: { entityId: id } });
+          await tx.vehicleLog.deleteMany({ where: { entityId: id } });
+          await tx.accountingRecord.updateMany({ where: { entityId: id }, data: { entityId: null } });
+          await tx.familyTodo.updateMany({ where: { entityId: id }, data: { entityId: null } });
+          await tx.notification.updateMany({ where: { entityId: id }, data: { entityId: null } });
+          await tx.familyLog.updateMany({ where: { entityId: id }, data: { entityId: null } });
+          await tx.entityRelation.deleteMany({ where: { OR: [{ sourceEntityId: id }, { targetEntityId: id }] } });
+          await tx.familyAsset.deleteMany({ where: { description: { contains: `(entityId: ${id})` } } });
+          await tx.entity.delete({ where: { id } });
+        });
+      }
+      res.json(success({ hardDeleted: true, count: numIds.length }));
+      return;
+    } else {
+      await prisma.entity.updateMany({ where: { id: { in: numIds } }, data: { status: 0 } });
+      await prisma.familyAsset.updateMany({
+        where: { OR: numIds.map(id => ({ description: { contains: `(entityId: ${id})` } })) },
+        data: { status: 0 },
+      });
+      res.json(success({ archived: true, count: numIds.length }));
+      return;
+    }
   })
 );
 // GET /api/admin/fuel - 加油记录列表
@@ -1668,26 +2478,89 @@ router.get(
     const size = Math.min(parseInt(req.query.size as string) || 20, 100);
     const vehicleId = req.query.vehicleId ? parseInt(req.query.vehicleId as string) : undefined;
     const familyId = req.query.familyId ? parseInt(req.query.familyId as string) : undefined;
+    const keyword = (req.query.keyword as string) || '';
     const where: Record<string, unknown> = {};
     if (vehicleId) where.entityId = vehicleId;
     if (familyId) where.familyId = familyId;
+    if (keyword) {
+      where.OR = [
+        { station: { contains: keyword } },
+        { remark: { contains: keyword } },
+      ];
+    }
     const [total, items] = await Promise.all([
       prisma.fuelRecord.count({ where }),
       prisma.fuelRecord.findMany({ where, orderBy: { fuelDate: 'desc' }, skip: (page - 1) * size, take: size, include: { entity: { select: { name: true } }, family: { select: { name: true } } } }),
     ]);
-    res.json(success({ total, page, size, items: items.map(f => ({ id: f.id, entityId: f.entityId, vehicleName: f.entity?.name || '', familyId: f.familyId, familyName: f.family.name, fuelDate: f.fuelDate, mileage: f.mileage, unitPrice: f.unitPrice, volume: f.volume, actualAmount: f.actualAmount, station: f.station, remark: f.remark })) }));
+    res.json(success({ total, page, size, items: items.map(f => ({
+      id: f.id,
+      entityId: f.entityId,
+      vehicleName: f.entity?.name || '',
+      familyId: f.familyId,
+      familyName: f.family.name,
+      fuelDate: f.fuelDate,
+      mileage: f.mileage,
+      unitPrice: f.unitPrice,
+      pricePerUnit: f.unitPrice,
+      volume: f.volume,
+      liters: f.volume,
+      actualAmount: f.actualAmount,
+      station: f.station,
+      remark: f.remark,
+      note: f.remark,
+    })) }));
   })
 );
-// DELETE /api/admin/fuel/:id
-router.delete(
+// PUT /api/admin/fuel/:id - 编辑加油记录
+router.put(
   '/fuel/:id',
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
     const id = parseInt(req.params.id);
+    const { fuelDate, mileage, unitPrice, volume, actualAmount, station, remark, liters, pricePerUnit, note } = req.body;
     const existing = await prisma.fuelRecord.findUnique({ where: { id } });
     if (!existing) throw new AppError(404, 'Fuel record not found');
-    await prisma.fuelRecord.delete({ where: { id } });
-    res.json(success({ success: true }));
+    const data: Record<string, unknown> = {};
+    if (fuelDate !== undefined) data.fuelDate = fuelDate;
+    if (mileage !== undefined) data.mileage = Number(mileage);
+    const effectiveUnitPrice = unitPrice !== undefined ? unitPrice : pricePerUnit;
+    const effectiveVolume = volume !== undefined ? volume : liters;
+    const effectiveRemark = remark !== undefined ? remark : note;
+    if (effectiveUnitPrice !== undefined) data.unitPrice = String(effectiveUnitPrice);
+    if (effectiveVolume !== undefined) data.volume = String(effectiveVolume);
+    if (actualAmount !== undefined) data.actualAmount = String(actualAmount);
+    if (station !== undefined) data.station = station ? String(station) : null;
+    if (effectiveRemark !== undefined) data.remark = effectiveRemark ? String(effectiveRemark) : null;
+    await prisma.fuelRecord.update({ where: { id }, data });
+    res.json(success({ id }));
+  })
+);
+// DELETE /api/admin/fuel/:id? - 单条或批量删除加油记录
+router.delete(
+  ['/fuel', '/fuel/:id'],
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    let ids: number[] = [];
+    if (req.params.id) {
+      ids = req.params.id.split(',').map(Number).filter(Boolean);
+    } else if (Array.isArray(req.body?.ids)) {
+      ids = req.body.ids.map(Number).filter(Boolean);
+    } else if (req.query.ids) {
+      ids = String(req.query.ids).split(',').map(Number).filter(Boolean);
+    }
+    if (!ids.length) throw new AppError(422, '请提供要删除的 ID');
+    const result = await prisma.fuelRecord.deleteMany({ where: { id: { in: ids } } });
+    res.json(success({ success: true, count: result.count }));
+  })
+);
+router.post(
+  '/fuel/batch-delete',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter(Boolean) : [];
+    if (!ids.length) throw new AppError(422, '请提供要删除的 ID 数组');
+    const result = await prisma.fuelRecord.deleteMany({ where: { id: { in: ids } } });
+    res.json(success({ success: true, count: result.count }));
   })
 );
 
@@ -1722,6 +2595,20 @@ router.delete(
     res.json(success({ success: true }));
   })
 );
+// POST /api/admin/health/metrics/batch-delete - 批量删除健康指标
+router.post(
+  '/health/metrics/batch-delete',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const { ids } = req.body;
+    if (!Array.isArray(ids) || !ids.length) {
+      throw new AppError(400, 'ids must be a non-empty array');
+    }
+    const numIds = ids.map(Number);
+    await prisma.healthMetric.deleteMany({ where: { id: { in: numIds } } });
+    res.json(success({ success: true, count: numIds.length }));
+  })
+);
 // GET /api/admin/health/profiles - 健康档案列表
 router.get(
   '/health/profiles',
@@ -1731,7 +2618,7 @@ router.get(
     const where: Record<string, unknown> = {};
     if (familyId) where.familyId = familyId;
     const items = await prisma.healthProfile.findMany({ where, orderBy: { entityId: 'asc' }, include: { entity: { select: { name: true } }, family: { select: { name: true } } } });
-    res.json(success(items.map(p => ({ id: p.id, entityId: p.entityId, entityName: p.entity?.name || '', familyId: p.familyId, familyName: p.family.name, bloodType: p.bloodType, allergies: p.allergies, chronicConditions: p.chronicConditions, medicationInfo: p.medicationInfo }))));
+    res.json(success(items.map(p => ({ id: p.id, entityId: p.entityId, entityName: p.entity?.name || '', familyId: p.familyId, familyName: p.family.name, bloodType: p.bloodType, allergies: p.allergies, chronicConditions: p.chronicConditions, medicationInfo: p.medicationInfo, notes: p.notes }))));
   })
 );
 // DELETE /api/admin/health/profiles/:id
@@ -1755,7 +2642,7 @@ router.get(
     const where: Record<string, unknown> = {};
     if (familyId) where.familyId = familyId;
     const items = await prisma.medicationReminder.findMany({ where, orderBy: { id: 'desc' }, include: { entity: { select: { name: true } }, family: { select: { name: true } } } });
-    res.json(success(items.map(m => ({ id: m.id, entityId: m.entityId, entityName: m.entity?.name || '', familyId: m.familyId, familyName: m.family.name, name: m.name, dosage: m.dosage, startDate: m.startDate, endDate: m.endDate, note: m.note }))));
+    res.json(success(items.map(m => ({ id: m.id, entityId: m.entityId, entityName: m.entity?.name || '', familyId: m.familyId, familyName: m.family.name, name: m.name, dosage: m.dosage, schedule: m.schedule, startDate: m.startDate, endDate: m.endDate, note: m.note }))));
   })
 );
 // DELETE /api/admin/health/medications/:id
@@ -1790,16 +2677,32 @@ router.get(
     res.json(success({ total, page, size, items: items.map(s => ({ id: s.id, familyId: s.familyId, familyName: s.family.name, userId: s.userId, creatorName: s.user?.nickname || '', title: s.title, category: s.category, username: s.username, notes: s.notes, createdAt: s.createdAt })) }));
   })
 );
-// DELETE /api/admin/secrets/:id
+// DELETE /api/admin/secrets/:id? - 单条或批量删除保险箱
 router.delete(
-  '/secrets/:id',
+  ['/secrets', '/secrets/:id'],
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
-    const id = parseInt(req.params.id);
-    const existing = await prisma.secret.findUnique({ where: { id } });
-    if (!existing) throw new AppError(404, 'Secret not found');
-    await prisma.secret.delete({ where: { id } });
-    res.json(success({ success: true }));
+    let ids: number[] = [];
+    if (req.params.id) {
+      ids = req.params.id.split(',').map(Number).filter(Boolean);
+    } else if (Array.isArray(req.body?.ids)) {
+      ids = req.body.ids.map(Number).filter(Boolean);
+    } else if (req.query.ids) {
+      ids = String(req.query.ids).split(',').map(Number).filter(Boolean);
+    }
+    if (!ids.length) throw new AppError(422, '请提供要删除的 ID');
+    const result = await prisma.secret.deleteMany({ where: { id: { in: ids } } });
+    res.json(success({ success: true, count: result.count }));
+  })
+);
+router.post(
+  '/secrets/batch-delete',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter(Boolean) : [];
+    if (!ids.length) throw new AppError(422, '请提供要删除的 ID 数组');
+    const result = await prisma.secret.deleteMany({ where: { id: { in: ids } } });
+    res.json(success({ success: true, count: result.count }));
   })
 );
 
@@ -1814,15 +2717,22 @@ router.get(
     const vehicleId = req.query.vehicleId ? parseInt(req.query.vehicleId as string) : undefined;
     const familyId = req.query.familyId ? parseInt(req.query.familyId as string) : undefined;
     const expenseType = (req.query.expenseType as string) || '';
+    const keyword = (req.query.keyword as string) || '';
     const where: Record<string, unknown> = {};
     if (vehicleId) where.entityId = vehicleId;
     if (familyId) where.familyId = familyId;
     if (expenseType) where.expenseType = expenseType;
+    if (keyword) {
+      where.OR = [
+        { title: { contains: keyword } },
+        { description: { contains: keyword } },
+      ];
+    }
     const [total, items] = await Promise.all([
       prisma.vehicleExpense.count({ where }),
       prisma.vehicleExpense.findMany({ where, orderBy: { expenseDate: 'desc' }, skip: (page - 1) * size, take: size, include: { entity: { select: { name: true } }, family: { select: { name: true } } } }),
     ]);
-    res.json(success({ total, page, size, items: items.map(e => ({ id: e.id, entityId: e.entityId, vehicleName: e.entity?.name || '', familyId: e.familyId, familyName: e.family.name, expenseType: e.expenseType, expenseDate: e.expenseDate, amount: e.amount, title: e.title, description: e.description, mileage: e.mileage })) }));
+    res.json(success({ total, page, size, items: items.map(e => ({ id: e.id, entityId: e.entityId, vehicleName: e.entity?.name || '', familyId: e.familyId, familyName: e.family.name, expenseType: e.expenseType, expenseDate: e.expenseDate, amount: e.amount, title: e.title, description: e.description, mileage: e.mileage, parts: e.parts, pics: e.pics, accountingRecordId: e.accountingRecordId })) }));
   })
 );
 // POST /api/admin/vehicle-expenses
@@ -1861,16 +2771,32 @@ router.put(
     res.json(success({ id }));
   })
 );
-// DELETE /api/admin/vehicle-expenses/:id
+// DELETE /api/admin/vehicle-expenses/:id? - 单条或批量删除车辆费用
 router.delete(
-  '/vehicle-expenses/:id',
+  ['/vehicle-expenses', '/vehicle-expenses/:id'],
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
-    const id = parseInt(req.params.id);
-    const existing = await prisma.vehicleExpense.findUnique({ where: { id } });
-    if (!existing) throw new AppError(404, 'Expense not found');
-    await prisma.vehicleExpense.delete({ where: { id } });
-    res.json(success({ success: true }));
+    let ids: number[] = [];
+    if (req.params.id) {
+      ids = req.params.id.split(',').map(Number).filter(Boolean);
+    } else if (Array.isArray(req.body?.ids)) {
+      ids = req.body.ids.map(Number).filter(Boolean);
+    } else if (req.query.ids) {
+      ids = String(req.query.ids).split(',').map(Number).filter(Boolean);
+    }
+    if (!ids.length) throw new AppError(422, '请提供要删除的 ID');
+    const result = await prisma.vehicleExpense.deleteMany({ where: { id: { in: ids } } });
+    res.json(success({ success: true, count: result.count }));
+  })
+);
+router.post(
+  '/vehicle-expenses/batch-delete',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter(Boolean) : [];
+    if (!ids.length) throw new AppError(422, '请提供要删除的 ID 数组');
+    const result = await prisma.vehicleExpense.deleteMany({ where: { id: { in: ids } } });
+    res.json(success({ success: true, count: result.count }));
   })
 );
 
@@ -1884,15 +2810,22 @@ router.get(
     const vehicleId = req.query.vehicleId ? parseInt(req.query.vehicleId as string) : undefined;
     const familyId = req.query.familyId ? parseInt(req.query.familyId as string) : undefined;
     const logType = (req.query.logType as string) || '';
+    const keyword = (req.query.keyword as string) || '';
     const where: Record<string, unknown> = {};
     if (vehicleId) where.entityId = vehicleId;
     if (familyId) where.familyId = familyId;
     if (logType) where.logType = logType;
+    if (keyword) {
+      where.OR = [
+        { title: { contains: keyword } },
+        { content: { contains: keyword } },
+      ];
+    }
     const [total, items] = await Promise.all([
       prisma.vehicleLog.count({ where }),
       prisma.vehicleLog.findMany({ where, orderBy: { logDate: 'desc' }, skip: (page - 1) * size, take: size, include: { entity: { select: { name: true } }, family: { select: { name: true } } } }),
     ]);
-    res.json(success({ total, page, size, items: items.map(l => ({ id: l.id, entityId: l.entityId, vehicleName: l.entity?.name || '', familyId: l.familyId, familyName: l.family.name, logType: l.logType, logDate: l.logDate, title: l.title, content: l.content, mileage: l.mileage })) }));
+    res.json(success({ total, page, size, items: items.map(l => ({ id: l.id, entityId: l.entityId, vehicleName: l.entity?.name || '', familyId: l.familyId, familyName: l.family.name, logType: l.logType, logDate: l.logDate, title: l.title, content: l.content, mileage: l.mileage, pics: l.pics, meta: l.meta })) }));
   })
 );
 // POST /api/admin/vehicle-logs
@@ -1900,14 +2833,23 @@ router.post(
   '/vehicle-logs',
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
-    const { vehicleId, logType, logDate, title, content, mileage } = req.body;
+    const { vehicleId, logType, logDate, title, content, mileage, pics, meta } = req.body;
     if (!vehicleId || !title || !title.trim()) throw new AppError(422, 'vehicleId and title are required');
     const entity = await prisma.entity.findFirst({ where: { id: Number(vehicleId), type: 'vehicle' } });
     if (!entity) throw new AppError(404, 'Vehicle not found');
     const family = await prisma.familyGroup.findUnique({ where: { id: entity.familyId } });
     const creatorId = family?.ownerId || 0;
     if (!creatorId) throw new AppError(422, '该家庭无有效创建人');
-    const log = await prisma.vehicleLog.create({ data: { entityId: Number(vehicleId), familyId: entity.familyId, userId: creatorId, logType: logType || 'custom', logDate: logDate || new Date().toISOString().slice(0, 10), title: String(title).trim(), content: content || null, mileage: mileage != null ? Number(mileage) : null, createdAt: new Date().toISOString() } });
+    const log = await prisma.vehicleLog.create({
+      data: {
+        entityId: Number(vehicleId), familyId: entity.familyId, userId: creatorId,
+        logType: logType || 'custom', logDate: logDate || new Date().toISOString().slice(0, 10),
+        title: String(title).trim(), content: content || null, mileage: mileage != null ? Number(mileage) : null,
+        pics: Array.isArray(pics) ? (pics.length ? pics.join(',') : null) : (typeof pics === 'string' ? (pics.trim() || null) : null),
+        meta: meta ? (typeof meta === 'string' ? meta : JSON.stringify(meta)) : null,
+        createdAt: new Date().toISOString()
+      }
+    });
     res.json(success({ id: log.id }));
   })
 );
@@ -1917,7 +2859,7 @@ router.put(
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
     const id = parseInt(req.params.id);
-    const { logType, logDate, title, content, mileage } = req.body;
+    const { logType, logDate, title, content, mileage, pics, meta } = req.body;
     const existing = await prisma.vehicleLog.findUnique({ where: { id } });
     if (!existing) throw new AppError(404, 'Log not found');
     const data: Record<string, unknown> = {};
@@ -1926,20 +2868,38 @@ router.put(
     if (title !== undefined) data.title = String(title).trim();
     if (content !== undefined) data.content = content || null;
     if (mileage !== undefined) data.mileage = mileage != null ? Number(mileage) : null;
+    if (pics !== undefined) data.pics = Array.isArray(pics) ? (pics.length ? pics.join(',') : null) : (typeof pics === 'string' ? (pics.trim() || null) : null);
+    if (meta !== undefined) data.meta = meta ? (typeof meta === 'string' ? meta : JSON.stringify(meta)) : null;
     await prisma.vehicleLog.update({ where: { id }, data });
     res.json(success({ id }));
   })
 );
-// DELETE /api/admin/vehicle-logs/:id
+// DELETE /api/admin/vehicle-logs/:id? - 单条或批量删除车辆日志
 router.delete(
-  '/vehicle-logs/:id',
+  ['/vehicle-logs', '/vehicle-logs/:id'],
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
-    const id = parseInt(req.params.id);
-    const existing = await prisma.vehicleLog.findUnique({ where: { id } });
-    if (!existing) throw new AppError(404, 'Log not found');
-    await prisma.vehicleLog.delete({ where: { id } });
-    res.json(success({ success: true }));
+    let ids: number[] = [];
+    if (req.params.id) {
+      ids = req.params.id.split(',').map(Number).filter(Boolean);
+    } else if (Array.isArray(req.body?.ids)) {
+      ids = req.body.ids.map(Number).filter(Boolean);
+    } else if (req.query.ids) {
+      ids = String(req.query.ids).split(',').map(Number).filter(Boolean);
+    }
+    if (!ids.length) throw new AppError(422, '请提供要删除的 ID');
+    const result = await prisma.vehicleLog.deleteMany({ where: { id: { in: ids } } });
+    res.json(success({ success: true, count: result.count }));
+  })
+);
+router.post(
+  '/vehicle-logs/batch-delete',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter(Boolean) : [];
+    if (!ids.length) throw new AppError(422, '请提供要删除的 ID 数组');
+    const result = await prisma.vehicleLog.deleteMany({ where: { id: { in: ids } } });
+    res.json(success({ success: true, count: result.count }));
   })
 );
 
@@ -1948,14 +2908,32 @@ router.post(
   '/fuel',
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
-    const { vehicleId, fuelDate, mileage, unitPrice, volume, actualAmount, station, remark } = req.body;
+    const { vehicleId, fuelDate, mileage, unitPrice, volume, actualAmount, station, remark, liters, pricePerUnit, note } = req.body;
     if (!vehicleId || !fuelDate) throw new AppError(422, 'vehicleId and fuelDate are required');
     const entity = await prisma.entity.findFirst({ where: { id: Number(vehicleId), type: 'vehicle' } });
     if (!entity) throw new AppError(404, 'Vehicle not found');
     const family = await prisma.familyGroup.findUnique({ where: { id: entity.familyId } });
     const creatorId = family?.ownerId || 0;
     if (!creatorId) throw new AppError(422, '该家庭无有效创建人');
-    const record = await prisma.fuelRecord.create({ data: { entityId: Number(vehicleId), familyId: entity.familyId, userId: creatorId, fuelDate: String(fuelDate), fuelTime: '00:00', mileage: Number(mileage) || 0, unitPrice: String(unitPrice ?? '0'), volume: String(volume ?? '0'), actualAmount: String(actualAmount ?? '0'), station: station || null, remark: remark || null, createdAt: new Date().toISOString() } });
+    const effectiveUnitPrice = unitPrice !== undefined ? unitPrice : (pricePerUnit ?? '0');
+    const effectiveVolume = volume !== undefined ? volume : (liters ?? '0');
+    const effectiveRemark = remark !== undefined ? remark : (note || null);
+    const record = await prisma.fuelRecord.create({
+      data: {
+        entityId: Number(vehicleId),
+        familyId: entity.familyId,
+        userId: creatorId,
+        fuelDate: String(fuelDate),
+        fuelTime: '00:00',
+        mileage: Number(mileage) || 0,
+        unitPrice: String(effectiveUnitPrice),
+        volume: String(effectiveVolume),
+        actualAmount: String(actualAmount ?? '0'),
+        station: station || null,
+        remark: effectiveRemark,
+        createdAt: new Date().toISOString()
+      }
+    });
     res.json(success({ id: record.id }));
   })
 );
@@ -1989,13 +2967,13 @@ router.put(
     res.json(success({ id }));
   })
 );
-// PUT /api/admin/health/profiles/:entityId - 新增/更新健康档案
+// PUT /api/admin/health/profiles/:entityId - 更新/新建健康档案
 router.put(
   '/health/profiles/:entityId',
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
     const entityId = parseInt(req.params.entityId);
-    const { familyId, bloodType, allergies, chronicConditions, medicationInfo } = req.body;
+    const { familyId, bloodType, allergies, chronicConditions, medicationInfo, notes } = req.body;
     const entity = await prisma.entity.findUnique({ where: { id: entityId } });
     if (!entity) throw new AppError(404, 'Entity not found');
     const data: Record<string, unknown> = { updatedAt: new Date().toISOString() };
@@ -2003,6 +2981,7 @@ router.put(
     if (allergies !== undefined) data.allergies = allergies || null;
     if (chronicConditions !== undefined) data.chronicConditions = chronicConditions || null;
     if (medicationInfo !== undefined) data.medicationInfo = medicationInfo || null;
+    if (notes !== undefined) data.notes = notes || null;
     const profile = await prisma.healthProfile.upsert({ where: { entityId }, update: data, create: { familyId: Number(familyId || entity.familyId), entityId, ...data } });
     res.json(success({ id: profile.id }));
   })
@@ -2012,9 +2991,15 @@ router.post(
   '/health/medications',
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
-    const { familyId, entityId, name, dosage, startDate, endDate, note } = req.body;
+    const { familyId, entityId, name, dosage, schedule, startDate, endDate, note } = req.body;
     if (!familyId || !entityId || !name || !name.trim()) throw new AppError(422, 'familyId, entityId, name are required');
-    const med = await prisma.medicationReminder.create({ data: { familyId: Number(familyId), entityId: Number(entityId), name: String(name).trim(), dosage: dosage || null, startDate: startDate || null, endDate: endDate || null, note: note || null, createdAt: new Date().toISOString() } });
+    const med = await prisma.medicationReminder.create({
+      data: {
+        familyId: Number(familyId), entityId: Number(entityId), name: String(name).trim(),
+        dosage: dosage || null, schedule: schedule ? (typeof schedule === 'string' ? schedule : JSON.stringify(schedule)) : null,
+        startDate: startDate || null, endDate: endDate || null, note: note || null, createdAt: new Date().toISOString()
+      }
+    });
     res.json(success({ id: med.id }));
   })
 );
@@ -2024,17 +3009,382 @@ router.put(
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
     const id = parseInt(req.params.id);
-    const { name, dosage, startDate, endDate, note } = req.body;
+    const { name, dosage, schedule, startDate, endDate, note } = req.body;
     const existing = await prisma.medicationReminder.findUnique({ where: { id } });
     if (!existing) throw new AppError(404, 'Medication not found');
     const data: Record<string, unknown> = {};
     if (name !== undefined) data.name = String(name).trim();
     if (dosage !== undefined) data.dosage = dosage || null;
+    if (schedule !== undefined) data.schedule = schedule ? (typeof schedule === 'string' ? schedule : JSON.stringify(schedule)) : null;
     if (startDate !== undefined) data.startDate = startDate || null;
     if (endDate !== undefined) data.endDate = endDate || null;
     if (note !== undefined) data.note = note || null;
     await prisma.medicationReminder.update({ where: { id }, data });
     res.json(success({ id }));
+  })
+);
+
+// ============================================================
+// 系统全局操作审计日志 (Operation Logs)
+// ============================================================
+
+// GET /api/admin/logs - 分页查询操作审计日志
+router.get(
+  '/logs',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const page = parseInt(req.query.page as string) || 1;
+    const size = Math.min(parseInt(req.query.size as string) || 20, 100);
+    const keyword = (req.query.keyword as string) || '';
+    const module = (req.query.module as string) || '';
+    const action = (req.query.action as string) || '';
+    const operatorType = (req.query.operatorType as string) || '';
+    const startDate = (req.query.startDate as string) || '';
+    const endDate = (req.query.endDate as string) || '';
+    const status = req.query.status !== undefined && req.query.status !== '' ? parseInt(req.query.status as string) : undefined;
+
+    const result = await queryOperationLogs({
+      page,
+      size,
+      keyword,
+      module,
+      action,
+      operatorType,
+      startDate,
+      endDate,
+      status,
+    });
+
+    res.json(success(result));
+  })
+);
+
+// POST /api/admin/logs/clear - 清理历史日志
+router.post(
+  '/logs/clear',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const days = parseInt(req.body.days) || 90;
+    const deletedCount = await clearOldOperationLogs(days);
+
+    await recordOperationLog({
+      operatorType: 'admin',
+      operatorId: req.admin?.id,
+      operatorName: req.admin?.username,
+      module: 'system',
+      action: 'clear',
+      description: `清理了 ${days} 天前的历史操作审计日志，共清理 ${deletedCount} 条记录`,
+      ip: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+      userAgent: (req.headers['user-agent'] as string) || null,
+      status: 1,
+    });
+
+    res.json(success({ deletedCount }));
+  })
+);
+
+// ============================================================
+// 智惠采买管理 (Receipts & Price Comparison)
+// ============================================================
+
+// GET /api/admin/receipts - 小票凭证列表
+router.get(
+  '/receipts',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const page = parseInt(req.query.page as string) || 1;
+    const size = Math.min(parseInt(req.query.size as string) || 20, 100);
+    const familyId = req.query.familyId ? parseInt(req.query.familyId as string) : undefined;
+    const keyword = (req.query.keyword as string) || '';
+    const startDate = (req.query.startDate as string) || '';
+    const endDate = (req.query.endDate as string) || '';
+
+    const where: any = {};
+    if (familyId) where.familyId = familyId;
+    if (keyword) where.storeName = { contains: keyword.trim() };
+    if (startDate || endDate) {
+      where.purchaseDate = {};
+      if (startDate) where.purchaseDate.gte = startDate;
+      if (endDate) where.purchaseDate.lte = endDate;
+    }
+
+    const [total, items] = await Promise.all([
+      prisma.receipt.count({ where }),
+      prisma.receipt.findMany({
+        where,
+        include: {
+          family: { select: { id: true, name: true } },
+          user: { select: { id: true, nickname: true, phone: true } },
+          items: { select: { id: true } },
+        },
+        orderBy: { purchaseDate: 'desc' },
+        skip: (page - 1) * size,
+        take: size,
+      }),
+    ]);
+
+    const formatted = items.map((r) => ({
+      id: r.id,
+      familyId: r.familyId,
+      familyName: r.family?.name || '家庭',
+      userId: r.userId,
+      userName: r.user?.nickname || r.user?.phone || '成员',
+      storeName: r.storeName,
+      purchaseDate: r.purchaseDate,
+      totalAmount: r.totalAmount,
+      imageUrl: r.imageUrl,
+      remark: r.remark,
+      itemCount: r.items.length,
+      createdAt: r.createdAt,
+    }));
+
+    res.json(success({ total, page, size, items: formatted }));
+  })
+);
+
+// GET /api/admin/receipts/:id - 查看小票及明细商品
+router.get(
+  '/receipts/:id',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const id = parseInt(req.params.id);
+    const receipt = await prisma.receipt.findUnique({
+      where: { id },
+      include: {
+        family: { select: { id: true, name: true } },
+        user: { select: { id: true, nickname: true, phone: true } },
+        items: true,
+      },
+    });
+    if (!receipt) throw new AppError(404, 'Receipt not found');
+    res.json(success(receipt));
+  })
+);
+
+// DELETE /api/admin/receipts/:id - 删除小票
+router.delete(
+  '/receipts/:id',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const id = parseInt(req.params.id);
+    const existing = await prisma.receipt.findUnique({ where: { id } });
+    if (!existing) throw new AppError(404, 'Receipt not found');
+
+    await prisma.receipt.delete({ where: { id } });
+
+    await recordOperationLog({
+      operatorType: 'admin',
+      operatorId: req.admin?.id,
+      operatorName: req.admin?.username,
+      module: 'receipts',
+      action: 'delete',
+      description: `管理员删除了采买小票【${existing.storeName} - ¥${existing.totalAmount}】`,
+      ip: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+      userAgent: (req.headers['user-agent'] as string) || null,
+      status: 1,
+    });
+
+    res.json(success({ deletedId: id }));
+  })
+);
+
+// GET /api/admin/receipt-items - 全局商品比价大盘数据
+router.get(
+  '/receipt-items',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const page = parseInt(req.query.page as string) || 1;
+    const size = Math.min(parseInt(req.query.size as string) || 20, 100);
+    const keyword = (req.query.keyword as string) || '';
+
+    const where: any = {};
+    if (keyword) {
+      const kw = keyword.trim();
+      where.OR = [
+        { name: { contains: kw } },
+        { standardName: { contains: kw } },
+        { storeName: { contains: kw } },
+      ];
+    }
+
+    const [total, items] = await Promise.all([
+      prisma.receiptItem.count({ where }),
+      prisma.receiptItem.findMany({
+        where,
+        orderBy: { purchaseDate: 'desc' },
+        skip: (page - 1) * size,
+        take: size,
+      }),
+    ]);
+
+    res.json(success({ total, page, size, items }));
+  })
+);
+
+// ============================================================
+// 灵感厨房管理 (Pantry Ingredients & Recipes)
+// ============================================================
+
+// GET /api/admin/pantry - 在库食材列表
+router.get(
+  '/pantry',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const page = parseInt(req.query.page as string) || 1;
+    const size = Math.min(parseInt(req.query.size as string) || 20, 100);
+    const familyId = req.query.familyId ? parseInt(req.query.familyId as string) : undefined;
+    const category = (req.query.category as string) || '';
+    const keyword = (req.query.keyword as string) || '';
+    const status = req.query.status !== undefined && req.query.status !== '' ? parseInt(req.query.status as string) : undefined;
+
+    const where: any = {};
+    if (familyId) where.familyId = familyId;
+    if (category && category !== 'all') where.category = category;
+    if (status !== undefined) where.status = status;
+    if (keyword) where.name = { contains: keyword.trim() };
+
+    const [total, items] = await Promise.all([
+      prisma.pantryIngredient.count({ where }),
+      prisma.pantryIngredient.findMany({
+        where,
+        include: {
+          family: { select: { id: true, name: true } },
+          user: { select: { id: true, nickname: true, phone: true } },
+        },
+        orderBy: [{ expireDate: 'asc' }, { id: 'desc' }],
+        skip: (page - 1) * size,
+        take: size,
+      }),
+    ]);
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const enriched = items.map((item) => {
+      const exp = new Date(item.expireDate);
+      exp.setHours(0, 0, 0, 0);
+      const daysLeft = Math.ceil((exp.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+      let urgency = 'fresh';
+      if (daysLeft < 0) urgency = 'expired';
+      else if (daysLeft <= 3) urgency = 'urgent';
+      else if (daysLeft <= 7) urgency = 'warning';
+
+      return {
+        ...item,
+        familyName: item.family?.name || '家庭',
+        userName: item.user?.nickname || item.user?.phone || '成员',
+        daysLeft,
+        urgency,
+      };
+    });
+
+    res.json(success({ total, page, size, items: enriched }));
+  })
+);
+
+// DELETE /api/admin/pantry/:id - 删除食材
+router.delete(
+  '/pantry/:id',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const id = parseInt(req.params.id);
+    const existing = await prisma.pantryIngredient.findUnique({ where: { id } });
+    if (!existing) throw new AppError(404, 'Ingredient not found');
+
+    await prisma.pantryIngredient.delete({ where: { id } });
+
+    await recordOperationLog({
+      operatorType: 'admin',
+      operatorId: req.admin?.id,
+      operatorName: req.admin?.username,
+      module: 'kitchen',
+      action: 'delete',
+      description: `管理员删除了在库食材【${existing.name}】`,
+      ip: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+      userAgent: (req.headers['user-agent'] as string) || null,
+      status: 1,
+    });
+
+    res.json(success({ deletedId: id }));
+  })
+);
+
+// GET /api/admin/recipes - 家庭食谱库列表
+router.get(
+  '/recipes',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const page = parseInt(req.query.page as string) || 1;
+    const size = Math.min(parseInt(req.query.size as string) || 20, 100);
+    const familyId = req.query.familyId ? parseInt(req.query.familyId as string) : undefined;
+    const source = (req.query.source as string) || '';
+    const keyword = (req.query.keyword as string) || '';
+
+    const where: any = {};
+    if (familyId) where.familyId = familyId;
+    if (source && source !== 'all') where.source = source;
+    if (keyword) where.title = { contains: keyword.trim() };
+
+    const [total, items] = await Promise.all([
+      prisma.familyRecipe.count({ where }),
+      prisma.familyRecipe.findMany({
+        where,
+        include: {
+          family: { select: { id: true, name: true } },
+          creator: { select: { id: true, nickname: true, phone: true } },
+        },
+        orderBy: { id: 'desc' },
+        skip: (page - 1) * size,
+        take: size,
+      }),
+    ]);
+
+    const formatted = items.map((r) => {
+      let parsedTags: string[] = [];
+      let parsedIngredients: any[] = [];
+      let parsedSteps: any[] = [];
+      try { parsedTags = r.tags ? JSON.parse(r.tags) : []; } catch {}
+      try { parsedIngredients = r.ingredients ? JSON.parse(r.ingredients) : []; } catch {}
+      try { parsedSteps = r.steps ? JSON.parse(r.steps) : []; } catch {}
+
+      return {
+        ...r,
+        tags: parsedTags,
+        ingredients: parsedIngredients,
+        steps: parsedSteps,
+        familyName: r.family?.name || '家庭',
+        creatorName: r.creator?.nickname || r.creator?.phone || '成员',
+      };
+    });
+
+    res.json(success({ total, page, size, items: formatted }));
+  })
+);
+
+// DELETE /api/admin/recipes/:id - 删除菜谱
+router.delete(
+  '/recipes/:id',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const id = parseInt(req.params.id);
+    const existing = await prisma.familyRecipe.findUnique({ where: { id } });
+    if (!existing) throw new AppError(404, 'Recipe not found');
+
+    await prisma.familyRecipe.delete({ where: { id } });
+
+    await recordOperationLog({
+      operatorType: 'admin',
+      operatorId: req.admin?.id,
+      operatorName: req.admin?.username,
+      module: 'kitchen',
+      action: 'delete',
+      description: `管理员删除了家庭菜谱【${existing.title}】`,
+      ip: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+      userAgent: (req.headers['user-agent'] as string) || null,
+      status: 1,
+    });
+
+    res.json(success({ deletedId: id }));
   })
 );
 
