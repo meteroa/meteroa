@@ -28,7 +28,11 @@ interface ChatOptions {
 interface VisionOptions {
   system?: string;
   userPrompt: string;
+<<<<<<< HEAD
   imageUrl: string;
+=======
+  imageUrl: string; // 支持 http(s) URL 或 data:image/...;base64,...
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
   temperature?: number;
 }
 
@@ -121,6 +125,7 @@ export async function callChatMessages(messages: ChatMessage[], temperature = 0.
 }
 
 /**
+<<<<<<< HEAD
  * 将传入的图片地址（相对本地上传路径、本地文件、或者原始 Base64/外部 URL）
  * 规范化并等比压缩为适宜多模态视觉处理的 Base64 Data URL
  */
@@ -203,6 +208,8 @@ export async function resolveImageToDataUrl(imageUrl: string): Promise<string> {
 }
 
 /**
+=======
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
  * 调用通用多模态视觉 Vision 接口（用于小票识别、拍照识物等）
  */
 export async function callVisionCompletion(opts: VisionOptions): Promise<string> {
@@ -213,8 +220,11 @@ export async function callVisionCompletion(opts: VisionOptions): Promise<string>
   const base = (ai.baseUrl || '').replace(/\/+$/, '');
   const url = `${base}/chat/completions`;
 
+<<<<<<< HEAD
   const finalImageUrl = await resolveImageToDataUrl(opts.imageUrl);
 
+=======
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
   const messages: any[] = [];
   if (opts.system) {
     messages.push({ role: 'system', content: opts.system });
@@ -226,7 +236,11 @@ export async function callVisionCompletion(opts: VisionOptions): Promise<string>
       {
         type: 'image_url',
         image_url: {
+<<<<<<< HEAD
           url: finalImageUrl,
+=======
+          url: opts.imageUrl,
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
         },
       },
     ],
@@ -251,9 +265,13 @@ export async function callVisionCompletion(opts: VisionOptions): Promise<string>
   }
 
   if (!res.ok) {
+<<<<<<< HEAD
     const errText = await res.text().catch(() => '');
     console.error('[SenseNova Vision Error]', res.status, errText);
     throw new AppError(502, `视觉 AI 服务响应异常 (HTTP ${res.status}): ${errText.slice(0, 150)}`);
+=======
+    throw new AppError(502, `视觉 AI 服务响应异常 (HTTP ${res.status})`);
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

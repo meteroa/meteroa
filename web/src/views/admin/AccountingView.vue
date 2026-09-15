@@ -132,8 +132,11 @@ const form = reactive({
   remark: '',
   recordDate: '',
   userId: undefined as number | undefined,
+<<<<<<< HEAD
   pics: '',
   entityId: undefined as number | undefined,
+=======
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
 })
 
 function openCreate() {
@@ -146,8 +149,11 @@ function openCreate() {
     remark: '',
     recordDate: new Date().toISOString().slice(0, 10),
     userId: undefined,
+<<<<<<< HEAD
     pics: '',
     entityId: undefined,
+=======
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
   })
   dialogVisible.value = true
 }
@@ -162,8 +168,11 @@ function openEdit(row: adminApi.AdminAccountingRow) {
     remark: row.remark || '',
     recordDate: row.recordDate,
     userId: row.userId,
+<<<<<<< HEAD
     pics: row.pics || '',
     entityId: row.entityId || undefined,
+=======
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
   })
   dialogVisible.value = true
 }
@@ -182,8 +191,11 @@ async function save() {
         amount: form.amount,
         remark: form.remark,
         recordDate: form.recordDate,
+<<<<<<< HEAD
         pics: form.pics || undefined,
         entityId: form.entityId || undefined,
+=======
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
       })
     } else {
       res = await adminApi.createAccountingRecord({
@@ -194,8 +206,11 @@ async function save() {
         remark: form.remark,
         recordDate: form.recordDate,
         userId: form.userId,
+<<<<<<< HEAD
         pics: form.pics || undefined,
         entityId: form.entityId || undefined,
+=======
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
       })
     }
     if (res.code === 200) {

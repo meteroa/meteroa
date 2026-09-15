@@ -157,11 +157,19 @@ function openEdit(row: adminApi.AdminTodoRow) {
   Object.assign(form, {
     familyId: row.familyId,
     title: row.title,
+<<<<<<< HEAD
     description: row.description || '',
     dueDate: row.dueDate || '',
     priority: row.priority,
     status: row.status,
     assigneeId: row.assigneeId ?? undefined,
+=======
+    description: '',
+    dueDate: row.dueDate || '',
+    priority: row.priority,
+    status: row.status,
+    assigneeId: undefined,
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
   })
   dialogVisible.value = true
 }

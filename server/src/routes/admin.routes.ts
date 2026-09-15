@@ -2517,12 +2517,17 @@ router.put(
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
     const id = parseInt(req.params.id);
+<<<<<<< HEAD
     const { fuelDate, mileage, unitPrice, volume, actualAmount, station, remark, liters, pricePerUnit, note } = req.body;
+=======
+    const { fuelDate, mileage, unitPrice, volume, actualAmount, station, remark } = req.body;
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
     const existing = await prisma.fuelRecord.findUnique({ where: { id } });
     if (!existing) throw new AppError(404, 'Fuel record not found');
     const data: Record<string, unknown> = {};
     if (fuelDate !== undefined) data.fuelDate = fuelDate;
     if (mileage !== undefined) data.mileage = Number(mileage);
+<<<<<<< HEAD
     const effectiveUnitPrice = unitPrice !== undefined ? unitPrice : pricePerUnit;
     const effectiveVolume = volume !== undefined ? volume : liters;
     const effectiveRemark = remark !== undefined ? remark : note;
@@ -2531,6 +2536,13 @@ router.put(
     if (actualAmount !== undefined) data.actualAmount = String(actualAmount);
     if (station !== undefined) data.station = station ? String(station) : null;
     if (effectiveRemark !== undefined) data.remark = effectiveRemark ? String(effectiveRemark) : null;
+=======
+    if (unitPrice !== undefined) data.unitPrice = String(unitPrice);
+    if (volume !== undefined) data.volume = String(volume);
+    if (actualAmount !== undefined) data.actualAmount = String(actualAmount);
+    if (station !== undefined) data.station = station ? String(station) : null;
+    if (remark !== undefined) data.remark = remark ? String(remark) : null;
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
     await prisma.fuelRecord.update({ where: { id }, data });
     res.json(success({ id }));
   })

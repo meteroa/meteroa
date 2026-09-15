@@ -266,6 +266,7 @@
           </view>
         </view>
 
+<<<<<<< HEAD
         <!-- Modal Footer / Generating Progress State -->
         <view class="generating-progress-box" v-if="generatingRecipe">
           <view class="gen-spinner">🍳</view>
@@ -279,11 +280,18 @@
           <button class="btn-cancel" @click="showAiDialog = false">取消</button>
           <button class="btn-confirm" @click="doGenerateRecipe">
             ✨ 开始生成今日食谱套餐
+=======
+        <view class="modal-footer">
+          <button class="btn-cancel" @click="showAiDialog = false">取消</button>
+          <button class="btn-confirm" :disabled="generatingRecipe" @click="doGenerateRecipe">
+            {{ generatingRecipe ? 'AI 正在组菜中...' : '生成今日食谱' }}
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
           </button>
         </view>
       </view>
     </view>
 
+<<<<<<< HEAD
     <!-- Recipe Detail Modal (Meal Plan or Single Recipe) -->
     <view class="modal-mask" v-if="activeRecipe">
       <view class="modal-box large">
@@ -296,6 +304,13 @@
               <text class="sub-badge taste">🥢 {{ activeRecipe.taste || '家常' }}</text>
             </view>
           </view>
+=======
+    <!-- Recipe Detail Modal (AI Generated or Saved) -->
+    <view class="modal-mask" v-if="activeRecipe">
+      <view class="modal-box large">
+        <view class="modal-header">
+          <text class="modal-title">{{ activeRecipe.title }}</text>
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
           <text class="modal-close" @click="activeRecipe = null">✕</text>
         </view>
 
@@ -304,11 +319,16 @@
           <view class="priority-used-banner" v-if="activeRecipe.expiringIngredientsUsed && activeRecipe.expiringIngredientsUsed.length > 0">
             <text class="priority-icon">🔥</text>
             <view class="priority-text">
+<<<<<<< HEAD
               <text class="priority-title">已优先消化在库临期食材：</text>
+=======
+              <text class="priority-title">已优先消化临期食材：</text>
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
               <text class="priority-items">{{ activeRecipe.expiringIngredientsUsed.join('、') }}</text>
             </view>
           </view>
 
+<<<<<<< HEAD
           <!-- Meal Summary -->
           <view class="meal-summary-box" v-if="activeRecipe.summary || activeRecipe.description">
             <text class="meal-summary-icon">💡</text>
@@ -404,10 +424,50 @@
                 >
                   {{ savedDishMap[dish.name] ? '✓ 已存至菜谱库' : '💾 单独收藏此菜' }}
                 </button>
+=======
+          <view class="recipe-meta-summary">
+            <text class="meta-item-box">⏱️ {{ activeRecipe.cookingTime || '25分钟' }}</text>
+            <text class="meta-item-box">🔥 难度：{{ activeRecipe.difficulty || '简单' }}</text>
+          </view>
+
+          <view class="recipe-desc-text" v-if="activeRecipe.description">
+            {{ activeRecipe.description }}
+          </view>
+
+          <!-- Ingredients List -->
+          <view class="detail-section-title">所需用料清单</view>
+          <view class="ingredients-check-list">
+            <view
+              class="check-ing-row"
+              v-for="(ing, idx) in activeRecipe.ingredients"
+              :key="idx"
+            >
+              <text class="ing-check-name">{{ ing.name }}</text>
+              <text class="ing-check-amount">{{ ing.amount }}</text>
+              <text class="expiring-pill" v-if="ing.isExpiring">临期必耗</text>
+            </view>
+          </view>
+
+          <!-- Missing Condiments -->
+          <view class="missing-condiments-box" v-if="activeRecipe.missingCondiments && activeRecipe.missingCondiments.length > 0">
+            <text class="condiment-label">调料自备提醒：</text>
+            <text class="condiment-list">{{ activeRecipe.missingCondiments.join('、') }}</text>
+          </view>
+
+          <!-- Steps -->
+          <view class="detail-section-title" style="margin-top: 32rpx;">烹饪步骤</view>
+          <view class="recipe-steps-list">
+            <view class="step-card" v-for="st in activeRecipe.steps" :key="st.step">
+              <view class="step-num">{{ st.step }}</view>
+              <view class="step-body">
+                <text class="step-title" v-if="st.title">{{ st.title }}</text>
+                <text class="step-desc">{{ st.desc }}</text>
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
               </view>
             </view>
           </view>
 
+<<<<<<< HEAD
           <!-- ═════ MODE B: Single Recipe Detail (普通单菜详情) ═════ -->
           <view v-else>
             <view class="recipe-meta-summary">
@@ -474,6 +534,17 @@
             v-else-if="isAiDraft"
             @click="saveGeneratedRecipe"
           >
+=======
+          <!-- Tips -->
+          <view class="tips-box" v-if="activeRecipe.tips">
+            <text class="tips-icon">👨‍🍳</text>
+            <text class="tips-text">{{ activeRecipe.tips }}</text>
+          </view>
+        </scroll-view>
+
+        <view class="modal-footer">
+          <button class="btn-save-recipe" v-if="isAiDraft" @click="saveGeneratedRecipe">
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
             💾 保存到菜谱库
           </button>
           <button class="btn-finish-cook" @click="finishCooking">
@@ -593,16 +664,22 @@
         </view>
       </view>
     </view>
+<<<<<<< HEAD
 
     <!-- Bottom Tabbar -->
     <FHTabbar :current="-1" />
+=======
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
   </view>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import FHHeader from "../../components/FHHeader.vue";
+<<<<<<< HEAD
 import FHTabbar from "../../components/FHTabbar.vue";
+=======
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
 import { api } from "../../utils/api";
 
 const currentTab = ref<"pantry" | "recipes">("pantry");
@@ -753,6 +830,7 @@ async function confirmAddPantry() {
   }
 }
 
+<<<<<<< HEAD
 // ── 智能菜谱与今日食谱套餐 ───────────────────────────────────────────
 const recipes = ref<any[]>([]);
 const showAiDialog = ref(false);
@@ -765,6 +843,14 @@ const isAiDraft = ref(false);
 const expandedSteps = ref<Record<number, boolean>>({ 0: true }); // 默认第1道菜展开步骤
 const savedDishMap = ref<Record<string, boolean>>({});
 const savingAllDishes = ref(false);
+=======
+// ── 智能菜谱 ─────────────────────────────────────────────────
+const recipes = ref<any[]>([]);
+const showAiDialog = ref(false);
+const generatingRecipe = ref(false);
+const activeRecipe = ref<any>(null);
+const isAiDraft = ref(false);
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
 
 const aiConfig = ref<any>({
   servings: 2,
@@ -777,6 +863,7 @@ function openAiGenerateDialog() {
   showAiDialog.value = true;
 }
 
+<<<<<<< HEAD
 function dishTypeClass(type: string) {
   if (!type) return 'meat';
   if (/素|菜|蔬|瓜|菇|豆腐/.test(type)) return 'veg';
@@ -789,6 +876,8 @@ function toggleDishSteps(index: number) {
   expandedSteps.value[index] = !expandedSteps.value[index];
 }
 
+=======
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
 async function loadRecipes() {
   loadingRecipes.value = true;
   try {
@@ -805,6 +894,7 @@ async function loadRecipes() {
 
 async function doGenerateRecipe() {
   generatingRecipe.value = true;
+<<<<<<< HEAD
   generatingStageText.value = "正在盘点食材库与临期食材...";
 
   const stages = [
@@ -852,6 +942,23 @@ async function doGenerateRecipe() {
     }, 100);
   } finally {
     if (generatingTimer) clearInterval(generatingTimer);
+=======
+  uni.showLoading({ title: "AI 大厨组菜中...", mask: true });
+  try {
+    const res = await api.aiGenerateRecipe(aiConfig.value);
+    uni.hideLoading();
+    if (res.code === 200 && res.data) {
+      activeRecipe.value = res.data;
+      isAiDraft.value = true;
+      showAiDialog.value = false;
+    } else {
+      uni.showToast({ title: res.msg || "生成失败", icon: "none" });
+    }
+  } catch (err: any) {
+    uni.hideLoading();
+    uni.showToast({ title: err.message || "网络异常", icon: "none" });
+  } finally {
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
     generatingRecipe.value = false;
   }
 }
@@ -861,6 +968,7 @@ function viewRecipeDetail(recipe: any) {
   isAiDraft.value = false;
 }
 
+<<<<<<< HEAD
 // 保存单道菜至家庭菜谱库
 async function saveSingleDish(dish: any) {
   const dishName = dish.name || dish.title;
@@ -923,6 +1031,8 @@ async function saveAllDishes() {
   }
 }
 
+=======
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
 async function saveGeneratedRecipe() {
   if (!activeRecipe.value) return;
   try {
@@ -959,6 +1069,7 @@ function extractNumber(val: string): string {
 
 function finishCooking() {
   if (!activeRecipe.value) return;
+<<<<<<< HEAD
 
   // 提取所有菜品的全部所需用料
   let recIngredients: any[] = [];
@@ -976,19 +1087,32 @@ function finishCooking() {
   }
 
   const matchedMap = new Map<number, DeductCandidate>();
+=======
+  const recIngredients = activeRecipe.value.ingredients || [];
+  const list: DeductCandidate[] = [];
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
 
   for (const recIng of recIngredients) {
     const ingName = (recIng.name || '').trim();
     if (!ingName) continue;
 
+<<<<<<< HEAD
     // 匹配在库在库食材
+=======
+    // match against in-stock ingredients
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
     const matched = ingredients.value.find((i) =>
       i.name.toLowerCase().includes(ingName.toLowerCase()) ||
       ingName.toLowerCase().includes(i.name.toLowerCase())
     );
 
+<<<<<<< HEAD
     if (matched && !matchedMap.has(matched.id)) {
       matchedMap.set(matched.id, {
+=======
+    if (matched) {
+      list.push({
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
         pantryId: matched.id,
         name: matched.name,
         unit: matched.unit || "份",
@@ -1001,7 +1125,11 @@ function finishCooking() {
     }
   }
 
+<<<<<<< HEAD
   deductItems.value = Array.from(matchedMap.values());
+=======
+  deductItems.value = list;
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
   showDeductModal.value = true;
 }
 
@@ -1902,6 +2030,7 @@ onMounted(() => {
   font-size: 22rpx;
   color: #64748b;
 }
+<<<<<<< HEAD
 
 /* ══════════ Generating Progress Animation & Stage Hint ══════════ */
 .generating-progress-box {
@@ -2280,4 +2409,6 @@ onMounted(() => {
 .meal-plan-footer {
   gap: 16rpx;
 }
+=======
+>>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
 </style>
