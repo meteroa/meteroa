@@ -175,11 +175,7 @@
       </view>
 
       <view v-else class="receipts-list">
-<<<<<<< HEAD
         <view class="receipt-card" v-for="r in receipts" :key="r.id" @click="openReceiptTicket(r)">
-=======
-        <view class="receipt-card" v-for="r in receipts" :key="r.id">
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
           <view class="rc-header">
             <view class="rc-store">
               <text class="rc-store-icon">🏬</text>
@@ -194,14 +190,9 @@
             <text class="rc-date">📅 {{ r.purchaseDate }}</text>
             <text class="rc-items-count">共 {{ r.items ? r.items.length : 0 }} 件商品</text>
             <view class="rc-actions">
-<<<<<<< HEAD
               <text class="rc-ticket-btn" @click.stop="openReceiptTicket(r)">🧾 电子小票</text>
               <text class="rc-edit-btn" @click.stop="editReceiptItem(r)">✏️ 编辑</text>
               <text class="rc-del-btn" @click.stop="deleteReceiptItem(r.id)">🗑️ 删除</text>
-=======
-              <text class="rc-edit-btn" @click="editReceiptItem(r)">✏️ 编辑</text>
-              <text class="rc-del-btn" @click="deleteReceiptItem(r.id)">🗑️ 删除</text>
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
             </view>
           </view>
           <!-- Item Chips Preview -->
@@ -217,7 +208,6 @@
       <view style="height: 120rpx;"></view>
     </scroll-view>
 
-<<<<<<< HEAD
     <!-- 商超电子小票风格弹窗 -->
     <view class="ticket-modal-mask" v-if="showTicketModal" @click.self="showTicketModal = false">
       <view class="ticket-modal-wrapper">
@@ -343,9 +333,6 @@
     </view>
 
     <!-- OCR Edit & Confirm Drawer Modal (紧凑卡片排布) -->
-=======
-    <!-- OCR Edit & Confirm Drawer Modal -->
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
     <view class="modal-mask" v-if="showOcrDrawer">
       <view class="modal-box">
         <view class="modal-header">
@@ -354,7 +341,6 @@
         </view>
 
         <scroll-view scroll-y class="modal-scroll">
-<<<<<<< HEAD
           <!-- Store Name -->
           <view class="form-group">
             <text class="field-label required">商超 / 店铺名称</text>
@@ -478,56 +464,6 @@
                       <text class="days-unit-text">天</text>
                     </view>
                   </view>
-=======
-          <view class="form-item">
-            <text class="form-label">商店名称</text>
-            <input class="form-input" v-model="ocrForm.storeName" placeholder="如：盒马鲜生、山姆会员店" />
-          </view>
-
-          <view class="form-row-2">
-            <view class="form-item flex-1">
-              <text class="form-label">购买日期</text>
-              <input class="form-input" v-model="ocrForm.purchaseDate" placeholder="YYYY-MM-DD" />
-            </view>
-            <view class="form-item flex-1">
-              <text class="form-label">实付总额</text>
-              <input class="form-input" v-model="ocrForm.totalAmount" type="digit" placeholder="¥ 0.00" />
-            </view>
-          </view>
-
-          <view class="section-divider">
-            <text class="divider-title">商品明细 ({{ ocrForm.items.length }})</text>
-            <text class="add-item-link" @click="addManualItem">+ 加一行</text>
-          </view>
-
-          <view class="item-edit-list">
-            <view class="item-edit-card" v-for="(it, idx) in ocrForm.items" :key="idx">
-              <view class="item-edit-row">
-                <input class="item-name-input" v-model="it.name" placeholder="商品原名称" />
-                <input class="item-price-input" v-model="it.actualPrice" type="digit" placeholder="实付¥" />
-                <text class="item-del-icon" @click="removeOcrItem(idx)">🗑️</text>
-              </view>
-              <view class="item-edit-row-sub">
-                <input class="item-sub-input" v-model="it.standardName" placeholder="标准品名(用于比价)" />
-                <input class="item-sub-input spec" v-model="it.spec" placeholder="规格如500g" />
-                <input class="item-sub-input qty" v-model="it.quantity" placeholder="数量" />
-              </view>
-              <!-- Sync to pantry toggle -->
-              <view class="item-sync-row">
-                <label class="checkbox-label">
-                  <checkbox :checked="it.syncToPantry" @click="it.syncToPantry = !it.syncToPantry" style="transform:scale(0.8)" />
-                  <text class="checkbox-text">同步至食材库</text>
-                </label>
-                <view class="pantry-options" v-if="it.syncToPantry">
-                  <picker
-                    :range="categoryOptions"
-                    range-key="label"
-                    @change="(e: any) => onCategoryChange(it, e.detail.value)"
-                  >
-                    <view class="cat-picker-tag">{{ getCategoryLabel(it.pantryCategory) }} ▾</view>
-                  </picker>
-                  <text class="shelf-hint">保质期 {{ it.shelfLifeDays || 3 }}天</text>
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
                 </view>
               </view>
             </view>
@@ -542,22 +478,16 @@
         </view>
       </view>
     </view>
-<<<<<<< HEAD
 
     <!-- Bottom Tabbar -->
     <FHTabbar :current="-1" />
-=======
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
   </view>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
 import FHHeader from "../../components/FHHeader.vue";
-<<<<<<< HEAD
 import FHTabbar from "../../components/FHTabbar.vue";
-=======
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
 import { api } from "../../utils/api";
 
 const currentTab = ref<"compare" | "receipts">("compare");
@@ -569,14 +499,11 @@ const popularKeywords = ref<string[]>(["纯牛奶", "鸡蛋", "五花肉", "西�
 const receipts = ref<any[]>([]);
 const receiptsLoading = ref(false);
 
-<<<<<<< HEAD
 // 模拟纸质小票弹窗
 const showTicketModal = ref(false);
 const activeTicket = ref<any>(null);
 
 // 录入/编辑抽屉
-=======
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
 const showOcrDrawer = ref(false);
 const saving = ref(false);
 const isEditing = ref(false);
@@ -584,7 +511,6 @@ const isManual = ref(false);
 const editingId = ref<number | null>(null);
 
 const categoryOptions = [
-<<<<<<< HEAD
   { key: "vegetable", label: "🥬 蔬菜类" },
   { key: "meat", label: "🥩 肉禽类" },
   { key: "seafood", label: "🐟 水产类" },
@@ -593,21 +519,10 @@ const categoryOptions = [
   { key: "seasoning", label: "🧂 调味类" },
   { key: "staple", label: "🍚 粮油主食" },
   { key: "other", label: "📦 其他" },
-=======
-  { key: "vegetable", label: "蔬菜类" },
-  { key: "meat", label: "肉禽类" },
-  { key: "seafood", label: "水产类" },
-  { key: "dairy", label: "蛋奶类" },
-  { key: "fruit", label: "水果类" },
-  { key: "seasoning", label: "调料类" },
-  { key: "staple", label: "粮油主食" },
-  { key: "other", label: "其他" },
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
 ];
 
 function getCategoryLabel(key: string) {
   const f = categoryOptions.find((c) => c.key === key);
-<<<<<<< HEAD
   return f ? f.label : "🥬 蔬菜类";
 }
 
@@ -700,13 +615,6 @@ function onItemNameBlur(it: any) {
     it.pantryCategory = inf.pantryCategory;
     it.shelfLifeDays = inf.shelfLifeDays;
   }
-=======
-  return f ? f.label : "蔬菜类";
-}
-
-function onCategoryChange(item: any, idx: number) {
-  item.pantryCategory = categoryOptions[idx].key;
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
 }
 
 const ocrForm = ref<any>({
@@ -716,7 +624,6 @@ const ocrForm = ref<any>({
   items: [],
 });
 
-<<<<<<< HEAD
 // 打开模拟纸质小票
 function openReceiptTicket(r: any) {
   activeTicket.value = r;
@@ -728,8 +635,6 @@ function handleDeleteFromTicket(id: number) {
   deleteReceiptItem(id);
 }
 
-=======
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
 async function doSearch() {
   const kw = searchKeyword.value.trim();
   if (!kw) return;
@@ -767,7 +672,6 @@ async function loadReceipts() {
     const res = await api.getReceipts({ page: 1, pageSize: 30 });
     if (res.code === 200) {
       receipts.value = res.data.list || [];
-<<<<<<< HEAD
       // 如果正在预览的小票被更新了，同步更新 activeTicket
       if (activeTicket.value) {
         const found = receipts.value.find((x) => x.id === activeTicket.value.id);
@@ -775,8 +679,6 @@ async function loadReceipts() {
           activeTicket.value = found;
         }
       }
-=======
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
     }
   } catch {
     // ignore
@@ -815,7 +717,6 @@ function triggerOcr() {
             purchaseDate: d.purchaseDate || new Date().toISOString().slice(0, 10),
             totalAmount: d.totalAmount || "0.00",
             imageUrl: imageUrl || null,
-<<<<<<< HEAD
             items: (d.items || []).map((it: any) => {
               const inf = inferPantryCategoryAndShelfLife(it.name || it.standardName || "");
               return {
@@ -834,22 +735,6 @@ function triggerOcr() {
             }),
           };
           showTicketModal.value = false;
-=======
-            items: (d.items || []).map((it: any) => ({
-              name: it.name || "",
-              standardName: it.standardName || it.name || "",
-              spec: it.spec || "",
-              quantity: it.quantity || "1",
-              unitPrice: it.unitPrice || it.actualPrice || "0",
-              actualPrice: it.actualPrice || "0",
-              discountType: it.discountType || "无",
-              unitCost: it.unitCost || "",
-              syncToPantry: !!it.isIngredient,
-              pantryCategory: it.pantryCategory || "vegetable",
-              shelfLifeDays: it.shelfLifeDays || 3,
-            })),
-          };
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
           showOcrDrawer.value = true;
         } else {
           uni.showToast({ title: ocrRes.msg || "小票识别异常", icon: "none" });
@@ -883,26 +768,16 @@ function triggerManualAdd() {
         unitCost: "",
         syncToPantry: true,
         pantryCategory: "vegetable",
-<<<<<<< HEAD
         shelfLifeDays: 5,
       },
     ],
   };
   showTicketModal.value = false;
-=======
-        shelfLifeDays: 3,
-      },
-    ],
-  };
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
   showOcrDrawer.value = true;
 }
 
 function editReceiptItem(r: any) {
-<<<<<<< HEAD
   if (!r) return;
-=======
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
   isEditing.value = true;
   isManual.value = false;
   editingId.value = r.id;
@@ -911,7 +786,6 @@ function editReceiptItem(r: any) {
     purchaseDate: r.purchaseDate || "",
     totalAmount: r.totalAmount || "",
     imageUrl: r.imageUrl || null,
-<<<<<<< HEAD
     items: (r.items || []).map((it: any) => {
       const pantry = it.pantryItems?.[0];
       const inf = inferPantryCategoryAndShelfLife(it.name || it.standardName || "");
@@ -930,30 +804,11 @@ function editReceiptItem(r: any) {
         shelfLifeDays: pantry?.shelfLifeDays || it.shelfLifeDays || inf.shelfLifeDays,
       };
     }),
-=======
-    items: (r.items || []).map((it: any) => ({
-      id: it.id,
-      name: it.name || "",
-      standardName: it.standardName || it.name || "",
-      spec: it.spec || "",
-      quantity: it.quantity || "1",
-      unitPrice: it.unitPrice || it.actualPrice || "",
-      actualPrice: it.actualPrice || "",
-      discountType: it.discountType || "无",
-      unitCost: it.unitCost || "",
-      syncToPantry: !!it.isSyncedToPantry,
-      pantryCategory: "vegetable",
-      shelfLifeDays: 3,
-    })),
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
   };
   if (ocrForm.value.items.length === 0) {
     addManualItem();
   }
-<<<<<<< HEAD
   showTicketModal.value = false;
-=======
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
   showOcrDrawer.value = true;
 }
 
@@ -969,11 +824,7 @@ function addManualItem() {
     unitCost: "",
     syncToPantry: true,
     pantryCategory: "vegetable",
-<<<<<<< HEAD
     shelfLifeDays: 5,
-=======
-    shelfLifeDays: 3,
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
   });
 }
 
@@ -1000,11 +851,7 @@ async function confirmSaveReceipt() {
     if (res.code === 200) {
       uni.showToast({ title: isEditing.value ? "修改成功！" : "保存成功！", icon: "success" });
       showOcrDrawer.value = false;
-<<<<<<< HEAD
       await loadReceipts();
-=======
-      loadReceipts();
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
       if (searchKeyword.value) {
         doSearch();
       }
@@ -1028,7 +875,6 @@ async function deleteReceiptItem(id: number) {
           const res = await api.deleteReceipt(id);
           if (res.code === 200) {
             uni.showToast({ title: "已删除", icon: "success" });
-<<<<<<< HEAD
             if (activeTicket.value && activeTicket.value.id === id) {
               showTicketModal.value = false;
               activeTicket.value = null;
@@ -1036,9 +882,6 @@ async function deleteReceiptItem(id: number) {
             loadReceipts();
           } else {
             uni.showToast({ title: res.msg || "删除失败", icon: "none" });
-=======
-            loadReceipts();
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
           }
         } catch {
           uni.showToast({ title: "删除失败", icon: "none" });
@@ -1449,7 +1292,6 @@ onMounted(() => {
   margin-left: auto;
 }
 
-<<<<<<< HEAD
 .rc-ticket-pill {
   font-size: 20rpx;
   color: #059669;
@@ -1488,12 +1330,6 @@ onMounted(() => {
   padding: 6rpx 16rpx;
   border-radius: 12rpx;
   border: 1px solid #fecaca;
-=======
-.rc-edit-btn {
-  color: #2563eb;
-  font-size: 22rpx;
-  font-weight: 600;
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
 }
 
 /* Receipts List */
@@ -1507,12 +1343,9 @@ onMounted(() => {
 .refresh-btn {
   font-size: 24rpx;
   color: #07c160;
-<<<<<<< HEAD
   padding: 6rpx 16rpx;
   border-radius: 12rpx;
   background: #e8f8f0;
-=======
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
 }
 
 .receipts-list {
@@ -1523,7 +1356,6 @@ onMounted(() => {
 
 .receipt-card {
   background: #ffffff;
-<<<<<<< HEAD
   border-radius: 24rpx;
   padding: 24rpx 28rpx;
   box-shadow: 0 4rpx 18rpx rgba(0, 0, 0, 0.05);
@@ -1533,11 +1365,6 @@ onMounted(() => {
 
 .receipt-card:active {
   transform: scale(0.99);
-=======
-  border-radius: 20rpx;
-  padding: 24rpx;
-  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.04);
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
 }
 
 .rc-header {
@@ -1571,11 +1398,7 @@ onMounted(() => {
 }
 
 .rc-amount {
-<<<<<<< HEAD
   font-size: 34rpx;
-=======
-  font-size: 32rpx;
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
   font-weight: 800;
   color: #e11d48;
 }
@@ -1585,23 +1408,10 @@ onMounted(() => {
   align-items: center;
   font-size: 24rpx;
   color: #94a3b8;
-<<<<<<< HEAD
   gap: 20rpx;
   margin-bottom: 16rpx;
 }
 
-=======
-  gap: 24rpx;
-  margin-bottom: 16rpx;
-}
-
-.rc-del-btn {
-  margin-left: auto;
-  color: #ef4444;
-  font-size: 22rpx;
-}
-
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
 .rc-preview {
   display: flex;
   flex-wrap: wrap;
@@ -1678,7 +1488,6 @@ onMounted(() => {
   color: #64748b;
 }
 
-<<<<<<< HEAD
 /* ═════════════════════════════════════════════════════════════
    模拟纸质小票风格弹窗 (Simulated Paper Receipt Modal)
 ══════════════════════════════════════════════════════════════ */
@@ -2067,9 +1876,6 @@ onMounted(() => {
 /* ═════════════════════════════════════════════════════════════
    录入与编辑抽屉 (OCR Edit Drawer & Card Forms)
 ══════════════════════════════════════════════════════════════ */
-=======
-/* Modal Drawer */
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
 .modal-mask {
   position: fixed;
   top: 0;
@@ -2084,11 +1890,7 @@ onMounted(() => {
 
 .modal-box {
   width: 100%;
-<<<<<<< HEAD
   max-height: 88vh;
-=======
-  max-height: 85vh;
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
   background: #ffffff;
   border-radius: 32rpx 32rpx 0 0;
   display: flex;
@@ -2117,27 +1919,17 @@ onMounted(() => {
 
 .modal-scroll {
   flex: 1;
-<<<<<<< HEAD
   max-height: 65vh;
-=======
-  max-height: 60vh;
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
   padding: 24rpx 32rpx;
   box-sizing: border-box;
 }
 
-<<<<<<< HEAD
 .form-group {
   margin-bottom: 14rpx;
-=======
-.form-item {
-  margin-bottom: 20rpx;
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
 }
 
 .form-row-2 {
   display: flex;
-<<<<<<< HEAD
   gap: 16rpx;
 }
 
@@ -2146,16 +1938,12 @@ onMounted(() => {
   grid-template-columns: repeat(2, 1fr);
   gap: 12rpx;
   margin-top: 10rpx;
-=======
-  gap: 20rpx;
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
 }
 
 .flex-1 {
   flex: 1;
 }
 
-<<<<<<< HEAD
 .flex-2 {
   flex: 2;
 }
@@ -2171,21 +1959,12 @@ onMounted(() => {
 .field-label.required::after {
   content: " *";
   color: #ef4444;
-=======
-.form-label {
-  display: block;
-  font-size: 24rpx;
-  font-weight: 600;
-  color: #475569;
-  margin-bottom: 8rpx;
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
 }
 
 .form-input {
   background: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 12rpx;
-<<<<<<< HEAD
   padding: 12rpx 16rpx;
   font-size: 25rpx;
   color: #1e293b;
@@ -2197,18 +1976,12 @@ onMounted(() => {
   color: #e11d48;
   font-weight: 700;
   font-size: 28rpx;
-=======
-  padding: 14rpx 20rpx;
-  font-size: 26rpx;
-  color: #1e293b;
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
 }
 
 .section-divider {
   display: flex;
   justify-content: space-between;
   align-items: center;
-<<<<<<< HEAD
   margin: 20rpx 0 14rpx;
   padding-bottom: 10rpx;
   border-bottom: 2rpx dashed #e2e8f0;
@@ -2218,14 +1991,10 @@ onMounted(() => {
   display: flex;
   align-items: baseline;
   gap: 8rpx;
-=======
-  margin: 24rpx 0 16rpx;
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
 }
 
 .divider-title {
   font-size: 28rpx;
-<<<<<<< HEAD
   font-weight: 800;
   color: #0f172a;
 }
@@ -2244,16 +2013,6 @@ onMounted(() => {
   border-radius: 30rpx;
   border: none;
   line-height: normal;
-=======
-  font-weight: 700;
-  color: #1e293b;
-}
-
-.add-item-link {
-  font-size: 24rpx;
-  color: #07c160;
-  font-weight: 600;
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
 }
 
 .item-edit-list {
@@ -2263,7 +2022,6 @@ onMounted(() => {
 }
 
 .item-edit-card {
-<<<<<<< HEAD
   background: #ffffff;
   border: 1px solid #cbd5e1;
   border-radius: 16rpx;
@@ -2396,107 +2154,6 @@ onMounted(() => {
   font-size: 22rpx;
   color: #64748b;
   margin-left: 4rpx;
-=======
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 16rpx;
-  padding: 16rpx;
-}
-
-.item-edit-row {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-  margin-bottom: 12rpx;
-}
-
-.item-name-input {
-  flex: 1;
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 8rpx;
-  padding: 8rpx 14rpx;
-  font-size: 26rpx;
-}
-
-.item-price-input {
-  width: 140rpx;
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 8rpx;
-  padding: 8rpx 14rpx;
-  font-size: 26rpx;
-  color: #e11d48;
-  font-weight: 600;
-}
-
-.item-del-icon {
-  font-size: 28rpx;
-  padding: 8rpx;
-}
-
-.item-edit-row-sub {
-  display: flex;
-  gap: 10rpx;
-  margin-bottom: 12rpx;
-}
-
-.item-sub-input {
-  flex: 1;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 8rpx;
-  padding: 6rpx 12rpx;
-  font-size: 22rpx;
-}
-
-.item-sub-input.spec {
-  width: 130rpx;
-  flex: none;
-}
-
-.item-sub-input.qty {
-  width: 80rpx;
-  flex: none;
-}
-
-.item-sync-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 10rpx;
-  border-top: 1px dashed #e2e8f0;
-}
-
-.checkbox-label {
-  display: flex;
-  align-items: center;
-}
-
-.checkbox-text {
-  font-size: 22rpx;
-  color: #10b981;
-  font-weight: 600;
-}
-
-.pantry-options {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-}
-
-.cat-picker-tag {
-  background: #d1fae5;
-  color: #065f46;
-  font-size: 20rpx;
-  padding: 4rpx 12rpx;
-  border-radius: 8rpx;
-}
-
-.shelf-hint {
-  font-size: 20rpx;
-  color: #64748b;
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
 }
 
 .modal-footer {

@@ -59,19 +59,6 @@
 
                 <!-- Fuel Record -->
                 <view v-else-if="m.visionResult.detectedType === 'fuel_record'" class="vr-info-block">
-<<<<<<< HEAD
-                  <view class="vr-main-title">{{ m.visionResult.data.station || '加油记录' }}</view>
-                  <view class="vr-metric">加油金额：<text class="vr-highlight">¥{{ m.visionResult.data.actualAmount }}</text></view>
-                  <view class="vr-sub-desc" v-if="m.visionResult.data.volume">加油升数：{{ m.visionResult.data.volume }} L</view>
-                </view>
-
-                <!-- Food Ingredients -->
-                <view v-else-if="m.visionResult.detectedType === 'food_ingredients'" class="vr-info-block">
-                  <view class="vr-main-title">识别到 {{ (m.visionResult.data.ingredients || []).length }} 种生鲜食材</view>
-                  <view class="vr-sub-desc">
-                    {{ (m.visionResult.data.ingredients || []).map((i: any) => i.name).join('、') }}
-                  </view>
-=======
                   <view class="vr-main-title">加油实付：¥{{ m.visionResult.data.actualAmount }}</view>
                   <view class="vr-sub-desc">加油量：{{ m.visionResult.data.volume }} L | 单价：¥{{ m.visionResult.data.unitPrice }}/L</view>
                   <view class="vr-sub-desc" v-if="m.visionResult.data.station">加油站：{{ m.visionResult.data.station }}</view>
@@ -81,38 +68,10 @@
                 <view v-else-if="m.visionResult.detectedType === 'family_moment'" class="vr-info-block">
                   <view class="vr-main-title">{{ m.visionResult.data.title || '家庭温馨瞬间' }}</view>
                   <view class="vr-sub-desc">{{ m.visionResult.data.content }}</view>
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
                 </view>
 
                 <!-- Todo Note -->
                 <view v-else-if="m.visionResult.detectedType === 'todo_note'" class="vr-info-block">
-<<<<<<< HEAD
-                  <view class="vr-main-title">{{ m.visionResult.data.title || '便签任务' }}</view>
-                  <view class="vr-sub-desc" v-if="m.visionResult.data.description">{{ m.visionResult.data.description }}</view>
-                </view>
-
-                <!-- Family Moment -->
-                <view v-else class="vr-info-block">
-                  <view class="vr-main-title">{{ m.visionResult.data.title || '家庭生活日常' }}</view>
-                  <view class="vr-sub-desc">{{ m.visionResult.data.content || m.visionResult.summary }}</view>
-                </view>
-              </view>
-
-              <!-- Footer Guide -->
-              <view class="vr-footer">
-                <text class="vr-cta-text">{{ getVisionCtaText(m.visionResult.detectedType) }}</text>
-                <text class="vr-arrow">→</text>
-              </view>
-            </view>
-
-            <!-- Backwards compatible Receipt Intake Card -->
-            <view v-if="m.receiptData" class="receipt-chat-card" @click="goToPriceSaver">
-              <view class="rc-chat-head">
-                <text class="rc-chat-store">🏪 {{ m.receiptData.storeName || '购物小票' }}</text>
-                <text class="rc-chat-amount">¥{{ m.receiptData.totalAmount }}</text>
-              </view>
-              <text class="rc-chat-sub">已提取 {{ (m.receiptData.items || []).length }} 项商品，点此前往核对与比价 →</text>
-=======
                   <view class="vr-main-title">待办任务：{{ m.visionResult.data.title }}</view>
                   <view class="vr-sub-desc" v-if="m.visionResult.data.dueDate">截止时间：{{ m.visionResult.data.dueDate }}</view>
                   <view class="vr-sub-desc" v-if="m.visionResult.data.description">{{ m.visionResult.data.description }}</view>
@@ -139,20 +98,15 @@
                 <text class="rc-chat-amount">¥{{ m.receiptData.totalAmount }}</text>
               </view>
               <text class="rc-chat-sub">已提取 {{ m.receiptData.items ? m.receiptData.items.length : 0 }} 件商品，点击前往「智惠采买」核对入库与比价 ➔</text>
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
             </view>
           </view>
         </view>
 
         <view v-if="loading" class="msg-row ai">
           <view class="msg-avatar ai"><FHAiLogo :size="38" /></view>
-<<<<<<< HEAD
-          <view class="msg-bubble ai"><text class="msg-text">正在分析处理中...</text></view>
-=======
           <view class="msg-bubble ai">
             <text class="msg-text">正在深度思考并查询系统数据...</text>
           </view>
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
         </view>
 
         <!-- Anchor for auto scroll -->

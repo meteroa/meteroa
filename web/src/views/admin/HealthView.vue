@@ -294,10 +294,7 @@ const profileForm = reactive({
   allergies: '',
   chronicConditions: '',
   medicationInfo: '',
-<<<<<<< HEAD
   notes: '',
-=======
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
 })
 
 function openProfileEdit(row: adminApi.AdminHealthProfileRow) {
@@ -308,10 +305,7 @@ function openProfileEdit(row: adminApi.AdminHealthProfileRow) {
     allergies: row.allergies || '',
     chronicConditions: row.chronicConditions || '',
     medicationInfo: row.medicationInfo || '',
-<<<<<<< HEAD
     notes: row.notes || '',
-=======
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
   })
   profileDialog.value = true
 }
@@ -323,10 +317,7 @@ async function saveProfile() {
       allergies: profileForm.allergies,
       chronicConditions: profileForm.chronicConditions,
       medicationInfo: profileForm.medicationInfo,
-<<<<<<< HEAD
       notes: profileForm.notes,
-=======
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
     })
     if (res.code === 200) {
       ElMessage.success('已保存')
@@ -635,12 +626,9 @@ adminApi.getFamilies({ page: 1, size: 200 }).then((f: any) => {
         <el-form-item label="长期用药">
           <el-input v-model="profileForm.medicationInfo" type="textarea" :rows="2" placeholder="正在长期服用的处方药物" />
         </el-form-item>
-<<<<<<< HEAD
         <el-form-item label="健康备忘">
           <el-input v-model="profileForm.notes" type="textarea" :rows="2" placeholder="补充健康备忘、生活习惯说明" />
         </el-form-item>
-=======
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
       </el-form>
       <template #footer>
         <el-button @click="profileDialog = false">取消</el-button>

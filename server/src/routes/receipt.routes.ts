@@ -251,15 +251,11 @@ router.get(
       prisma.receipt.findMany({
         where,
         include: {
-<<<<<<< HEAD
           items: {
             include: {
               pantryItems: true,
             },
           },
-=======
-          items: true,
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
           user: { select: { id: true, nickname: true, avatar: true } },
         },
         orderBy: [{ purchaseDate: 'desc' }, { id: 'desc' }],
@@ -293,15 +289,11 @@ router.get(
     const receipt = await prisma.receipt.findFirst({
       where: { id, familyId },
       include: {
-<<<<<<< HEAD
         items: {
           include: {
             pantryItems: true,
           },
         },
-=======
-        items: true,
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
         user: { select: { id: true, nickname: true } },
       },
     });

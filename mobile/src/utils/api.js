@@ -725,12 +725,9 @@ export const api = {
   saveRecipe(data) {
     return request("/recipes", "POST", data);
   },
-<<<<<<< HEAD
-  saveRecipeBatch(recipes) {
+saveRecipeBatch(recipes) {
     return request("/recipes/batch", "POST", { recipes });
   },
-=======
->>>>>>> 9c435d8c0f29cb7499f7e18b3ad03ddd50921465
   deleteRecipe(id) {
     return request(`/recipes/${id}`, "DELETE");
   },
