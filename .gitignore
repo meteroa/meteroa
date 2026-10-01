@@ -46,5 +46,11 @@ server/uploads/
 # Scratch & Tool caches
 scratch/
 mobile/scratch/
+server/scratch/
 .omo/
 .claude/
+.codegraph/
+.hbuilderx/
+*.tmp
+tmp_*
+test_scratch/

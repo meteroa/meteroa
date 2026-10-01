@@ -111,7 +111,7 @@ onMounted(() => {
           <el-button type="primary" :loading="sending" @click="send">推送</el-button>
         </el-form-item>
       </el-form>
-      <div class="text-xs text-slate-400">mobile 端首页每 30 秒轮询一次，收到新消息会弹提示；系统消息页可见详情</div>
+      <div class="text-xs text-slate-400">已关闭「消息推送」的用户不会被投递（响应中的 skipped 为其数量）。APP 首页每 30 秒轮询一次，收到新消息会更新「我的」角标并在系统消息页展示发送人、时间与全文。</div>
     </el-card>
 
     <el-card>

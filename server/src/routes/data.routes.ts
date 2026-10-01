@@ -20,6 +20,123 @@ async function requireFamilyId(userId: number, currentFamilyId: number | null): 
   return currentFamilyId;
 }
 
+// 统一的导出数据构建（供 JSON 响应与文件下载复用）
+async function buildExportData(familyId: number, scope: string, yearMonth?: string, year?: string): Promise<Record<string, unknown>> {
+  const result: Record<string, unknown> = {
+    exportedAt: new Date().toISOString(),
+    familyId,
+    scope,
+  };
+
+  const dateFilter: Record<string, unknown> = {};
+  if (yearMonth) {
+    dateFilter.recordDate = { startsWith: yearMonth as string };
+  } else if (year) {
+    dateFilter.recordDate = { startsWith: year as string };
+  }
+
+  // Accounting records
+  if (scope === 'all' || scope === 'accounting') {
+    const accountingWhere: Record<string, unknown> = { familyId };
+    if (yearMonth) accountingWhere.recordDate = { startsWith: yearMonth as string };
+    else if (year) accountingWhere.recordDate = { startsWith: year as string };
+
+    const [categories, records] = await Promise.all([
+      prisma.accountingCategory.findMany({ where: { familyId } }),
+      prisma.accountingRecord.findMany({
+        where: accountingWhere,
+        include: { category: { select: { name: true } } },
+        orderBy: { recordDate: 'desc' },
+      }),
+    ]);
+
+    result.categories = categories;
+    result.records = records.map(r => ({
+      id: r.id,
+      type: r.type,
+      amount: r.amount,
+      remark: r.remark,
+      recordDate: r.recordDate,
+      categoryName: r.category?.name,
+      entityId: r.entityId,
+      pics: r.pics,
+      createdAt: r.createdAt,
+    }));
+  }
+
+  // Vehicles + fuel + expenses + logs
+  if (scope === 'all' || scope === 'vehicle') {
+    const vehicleEntities = await prisma.entity.findMany({
+      where: { familyId, type: 'vehicle', status: 1 },
+      include: { vehicleDetail: true },
+    });
+
+    const vehiclesData = [];
+    for (const ve of vehicleEntities) {
+      const vehicleWhere: Record<string, unknown> = { entityId: ve.id };
+
+      const [fuelRecords, expenses, logs] = await Promise.all([
+        prisma.fuelRecord.findMany({ where: { ...vehicleWhere, familyId }, orderBy: { fuelDate: 'desc' } }),
+        prisma.vehicleExpense.findMany({ where: { ...vehicleWhere, familyId }, orderBy: { expenseDate: 'desc' } }),
+        prisma.vehicleLog.findMany({ where: { ...vehicleWhere, familyId }, orderBy: { logDate: 'desc' } }),
+      ]);
+
+      vehiclesData.push({
+        entity: ve,
+        vehicleDetail: ve.vehicleDetail,
+        fuelRecords,
+        expenses,
+        logs,
+      });
+    }
+
+    result.vehicles = vehiclesData;
+  }
+
+  // Assets
+  if (scope === 'all' || scope === 'asset') {
+    const assets = await prisma.familyAsset.findMany({
+      where: { familyId, status: 1 },
+      include: { user: { select: { id: true, nickname: true } } },
+    });
+    result.assets = assets;
+  }
+
+  // Todos
+  if (scope === 'all' || scope === 'todo') {
+    const todos = await prisma.familyTodo.findMany({
+      where: { familyId },
+      include: {
+        creator: { select: { id: true, nickname: true } },
+        assignee: { select: { id: true, nickname: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    result.todos = todos;
+  }
+
+  // Family logs
+  if (scope === 'all' || scope === 'log') {
+    const logs = await prisma.familyLog.findMany({
+      where: { familyId },
+      include: { user: { select: { id: true, nickname: true } } },
+      orderBy: { logDate: 'desc' },
+    });
+    result.logs = logs;
+  }
+
+  // Family members
+  if (scope === 'all') {
+    const members = await prisma.familyMember.findMany({
+      where: { familyId },
+      include: { user: { select: { id: true, nickname: true, avatar: true } } },
+    });
+    result.members = members;
+  }
+
+  return result;
+}
+
 // JSON 数据导出
 router.get(
   '/export',
@@ -29,117 +146,7 @@ router.get(
     const familyId = await requireFamilyId(user.id, user.currentFamilyId);
     const { scope = 'all', format = 'json', yearMonth, year } = req.query;
 
-    const result: Record<string, unknown> = {
-      exportedAt: new Date().toISOString(),
-      familyId,
-      scope,
-    };
-
-    const dateFilter: Record<string, unknown> = {};
-    if (yearMonth) {
-      dateFilter.recordDate = { startsWith: yearMonth as string };
-    } else if (year) {
-      dateFilter.recordDate = { startsWith: year as string };
-    }
-
-    // Accounting records
-    if (scope === 'all' || scope === 'accounting') {
-      const accountingWhere: Record<string, unknown> = { familyId };
-      if (yearMonth) accountingWhere.recordDate = { startsWith: yearMonth as string };
-      else if (year) accountingWhere.recordDate = { startsWith: year as string };
-
-      const [categories, records] = await Promise.all([
-        prisma.accountingCategory.findMany({ where: { familyId } }),
-        prisma.accountingRecord.findMany({
-          where: accountingWhere,
-          include: { category: { select: { name: true } } },
-          orderBy: { recordDate: 'desc' },
-        }),
-      ]);
-
-      result.categories = categories;
-      result.records = records.map(r => ({
-        id: r.id,
-        type: r.type,
-        amount: r.amount,
-        remark: r.remark,
-        recordDate: r.recordDate,
-        categoryName: r.category?.name,
-        entityId: r.entityId,
-        pics: r.pics,
-        createdAt: r.createdAt,
-      }));
-    }
-
-    // Vehicles + fuel + expenses + logs
-    if (scope === 'all' || scope === 'vehicle') {
-      const vehicleEntities = await prisma.entity.findMany({
-        where: { familyId, type: 'vehicle', status: 1 },
-        include: { vehicleDetail: true },
-      });
-
-      const vehiclesData = [];
-      for (const ve of vehicleEntities) {
-        const vehicleWhere: Record<string, unknown> = { entityId: ve.id };
-
-        const [fuelRecords, expenses, logs] = await Promise.all([
-          prisma.fuelRecord.findMany({ where: { ...vehicleWhere, familyId }, orderBy: { fuelDate: 'desc' } }),
-          prisma.vehicleExpense.findMany({ where: { ...vehicleWhere, familyId }, orderBy: { expenseDate: 'desc' } }),
-          prisma.vehicleLog.findMany({ where: { ...vehicleWhere, familyId }, orderBy: { logDate: 'desc' } }),
-        ]);
-
-        vehiclesData.push({
-          entity: ve,
-          vehicleDetail: ve.vehicleDetail,
-          fuelRecords,
-          expenses,
-          logs,
-        });
-      }
-
-      result.vehicles = vehiclesData;
-    }
-
-    // Assets
-    if (scope === 'all' || scope === 'asset') {
-      const assets = await prisma.familyAsset.findMany({
-        where: { familyId, status: 1 },
-        include: { user: { select: { id: true, nickname: true } } },
-      });
-      result.assets = assets;
-    }
-
-    // Todos
-    if (scope === 'all' || scope === 'todo') {
-      const todos = await prisma.familyTodo.findMany({
-        where: { familyId },
-        include: {
-          creator: { select: { id: true, nickname: true } },
-          assignee: { select: { id: true, nickname: true } },
-        },
-        orderBy: { createdAt: 'desc' },
-      });
-      result.todos = todos;
-    }
-
-    // Family logs
-    if (scope === 'all' || scope === 'log') {
-      const logs = await prisma.familyLog.findMany({
-        where: { familyId },
-        include: { user: { select: { id: true, nickname: true } } },
-        orderBy: { logDate: 'desc' },
-      });
-      result.logs = logs;
-    }
-
-    // Family members
-    if (scope === 'all') {
-      const members = await prisma.familyMember.findMany({
-        where: { familyId },
-        include: { user: { select: { id: true, nickname: true, avatar: true } } },
-      });
-      result.members = members;
-    }
+    const result = await buildExportData(familyId, String(scope), yearMonth as string | undefined, year as string | undefined);
 
     // Format response
     if (format === 'csv') {
@@ -149,6 +156,25 @@ router.get(
     } else {
       res.json(success(result));
     }
+  })
+);
+
+// GET /data/export/download - 导出为可下载 JSON 文件（各端下载落盘共用）
+router.get(
+  '/export/download',
+  authMiddleware,
+  asyncHandler(async (req: AuthRequest, res) => {
+    const user = req.user!;
+    const familyId = await requireFamilyId(user.id, user.currentFamilyId);
+    const { scope = 'all', yearMonth, year } = req.query;
+
+    const result = await buildExportData(familyId, String(scope), yearMonth as string | undefined, year as string | undefined);
+    const json = '﻿' + JSON.stringify(result, null, 2);
+    const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename=familyhub_export_${stamp}.json`);
+    res.send(json);
   })
 );
 

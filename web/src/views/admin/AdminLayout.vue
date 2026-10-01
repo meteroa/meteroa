@@ -39,6 +39,7 @@ const menuGroups: MenuGroup[] = [
     title: '日常协同',
     items: [
       { path: '/accounting', label: '记账管理', icon: '💰' },
+      { path: '/gift-ledger', label: '人情礼薄', icon: '🧧' },
       { path: '/receipts', label: '智惠采买', icon: '🧾' },
       { path: '/kitchen', label: '灵感厨房', icon: '🍳' },
       { path: '/todos', label: '待办管理', icon: '📋' },
@@ -47,6 +48,7 @@ const menuGroups: MenuGroup[] = [
       { path: '/purchases', label: '采购管理', icon: '🛒' },
       { path: '/dates', label: '日期管理', icon: '📅' },
       { path: '/messages', label: '留言板', icon: '💬' },
+      { path: '/inbox', label: '私信收件箱', icon: '📨' },
     ],
   },
   {
@@ -71,6 +73,7 @@ const menuGroups: MenuGroup[] = [
     items: [
       { path: '/logs', label: '操作日志', icon: '📜' },
       { path: '/llm', label: '大模型配置', icon: '🤖' },
+      { path: '/vector', label: '向量数据库', icon: '⚡' },
       { path: '/data-transfer', label: '数据导入导出', icon: '⇄' },
       { path: '/push', label: '消息推送', icon: '📣' },
     ],

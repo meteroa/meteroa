@@ -44,6 +44,12 @@
       }
     },
     {
+      "path": "pages/gift-book/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
       "path": "pages/purchase/index",
       "style": {
         "navigationStyle": "custom"
@@ -129,6 +135,12 @@
     },
     {
       "path": "pages/messages/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/messages/chat",
       "style": {
         "navigationStyle": "custom"
       }

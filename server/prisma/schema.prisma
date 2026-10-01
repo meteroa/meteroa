@@ -104,6 +104,7 @@ model User {
   status          Int     @default(1)
   currentFamilyId Int?
   personEntityId  Int?  // 认领的 person 实体（"我的档案"，用于"我的健康"/"我的血压"）
+  notifyEnabled   Int     @default(1) // 消息推送开关：1 开 / 0 关（管理员推送服务端尊重此选项）
   createdAt       String  @default("CURRENT_TIMESTAMP")
   updatedAt       String  @default("CURRENT_TIMESTAMP")
 
@@ -170,6 +171,8 @@ model FamilyGroup {
   receipts             Receipt[]
   pantryIngredients    PantryIngredient[]
   recipes              FamilyRecipe[]
+  giftPersons          GiftPerson[]
+  giftRecords          GiftRecord[]
 
   @@map("family_groups")
 }
@@ -318,15 +321,18 @@ model FamilyTodo {
 // ============================================================
 
 model Notification {
-  id        Int    @id @default(autoincrement())
-  familyId  Int
-  userId    Int
-  title     String
-  content   String
-  type      String @default("system") // system, todo, accounting, entity, etc.
-  isRead    Int    @default(0) // 0: unread, 1: read
-  entityId  Int?   // 关联实体
-  createdAt String @default("CURRENT_TIMESTAMP")
+  id         Int    @id @default(autoincrement())
+  familyId   Int
+  userId     Int
+  title      String
+  content    String
+  type       String @default("system") // system, todo, accounting, entity, etc.
+  isRead     Int    @default(0) // 0: unread, 1: read
+  entityId   Int?   // 关联实体
+  senderId   Int?   // 发送人 id（管理员推送时为 admin.id）
+  senderName String? // 发送人显示名（如"管理系统"/管理员昵称）
+  senderRole String? // 发送人角色：admin | member | system
+  createdAt  String @default("CURRENT_TIMESTAMP")
 
   family FamilyGroup @relation(fields: [familyId], references: [id])
   user   User        @relation(fields: [userId], references: [id])
@@ -915,6 +921,23 @@ model FamilyMessage {
   @@index([type])
   @@map("family_messages")
 }
+// 私信（成员↔成员、成员↔管理员）。不使用 FK 关系注解：senderId/recipientId 为标量，
+// 昵称展示由查询时单独读取 User/管理员补齐，避免改动既有关系结构。
+model PrivateMessage {
+  id            Int    @id @default(autoincrement())
+  familyId      Int
+  senderId      Int    // 发送人用户 id
+  senderRole    String @default("member") // member | admin（管理员回复用）
+  recipientId   Int?   // 收件用户 id；recipientRole='admin' 时为 null
+  recipientRole String @default("member") // member | admin
+  content       String
+  type          String @default("text")
+  isRead        Int    @default(0) // 0: 未读 / 1: 已读（对收件方而言）
+  createdAt     String @default("CURRENT_TIMESTAMP")
+
+  @@index([familyId])
+  @@map("private_messages")
+}
 
 // ============================================================
 // 管理后台账号
@@ -1078,5 +1101,57 @@ model OperationLog {
   @@index([action])
   @@index([createdAt])
   @@map("operation_logs")
+}
+
+// ============================================================
+// 人情礼薄系统 (Gift Ledger System)
+// ============================================================
+
+model GiftPerson {
+  id           Int          @id @default(autoincrement())
+  familyId     Int
+  name         String       // 亲友姓名
+  relationship String       @default("亲友") // 关系/称呼 (如：舅舅、姑姑、表弟、大学同学、同事等)
+  phone        String?      // 联系电话
+  wechat       String?      // 微信号
+  notes        String?      // 备注说明
+  createdAt    String       @default("CURRENT_TIMESTAMP")
+  updatedAt    String       @default("CURRENT_TIMESTAMP")
+
+  family       FamilyGroup  @relation(fields: [familyId], references: [id])
+  records      GiftRecord[]
+
+  @@index([familyId])
+  @@index([name])
+  @@map("gift_persons")
+}
+
+model GiftRecord {
+  id           Int         @id @default(autoincrement())
+  familyId     Int
+  personId     Int
+  direction    String      // "give" (随礼/送出 - 对方办事) | "receive" (收礼/收到 - 我方办事)
+  eventType    String      // 事由 (结婚、满月、周岁、做寿、乔迁、升学、开业、白事、过节、探病、其他)
+  date         String      // 发生日期 YYYY-MM-DD
+  lunarDate    String?     // 农历日期 (如 "农历八月十六")
+  amount       Float       @default(0) // 礼金金额
+  giftItem     String?     // 实物礼品说明 (如 "两瓶茅台 + 茶叶礼盒")
+  returnAmount Float       @default(0) // 对应回礼礼金
+  returnItem   String?     // 对应回礼实物
+  returnDate   String?     // 回礼日期 YYYY-MM-DD
+  isReturned   Boolean     @default(false) // 是否已回礼
+  todoId       Int?        // 关联待办事项 ID (用于赴宴提醒)
+  notes        String?     // 备注说明
+  createdAt    String      @default("CURRENT_TIMESTAMP")
+  updatedAt    String      @default("CURRENT_TIMESTAMP")
+
+  family       FamilyGroup @relation(fields: [familyId], references: [id])
+  person       GiftPerson  @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([personId])
+  @@index([direction])
+  @@index([date])
+  @@map("gift_records")
 }
 

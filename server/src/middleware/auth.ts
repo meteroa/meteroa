@@ -12,6 +12,7 @@ export interface AuthRequest extends Request {
     status: number;
     currentFamilyId: number | null;
     personEntityId: number | null;
+    notifyEnabled: number;
   };
 }
 
@@ -41,6 +42,7 @@ export async function authMiddleware(
         status: true,
         currentFamilyId: true,
         personEntityId: true,
+        notifyEnabled: true,
       },
     });
 

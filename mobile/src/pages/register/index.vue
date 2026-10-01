@@ -10,16 +10,7 @@
       <!-- Header section -->
       <view class="header-section">
         <view class="brand-badge">
-          <svg width="20" height="20" viewBox="0 0 100 100" fill="none" class="logo-icon" style="margin-right: 8rpx;">
-            <circle cx="50" cy="50" r="46" fill="#1a1d2e"/>
-            <polygon points="50,8 52,14 58,14.5 53,18.5 55,25 50,21 45,25 47,18.5 42,14.5 48,14" fill="#07c160"/>
-            <path d="M 26,84 C 30,58 31,36 32,22 C 39,30 45,36 50,40" stroke="#07c160" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M 74,84 C 70,58 69,36 68,22 C 61,30 55,36 50,40" stroke="#07c160" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="50" cy="57" r="12" fill="none" stroke="#07c160" stroke-width="2.8"/>
-            <circle cx="18" cy="26" r="1.2" fill="#07c160" opacity="0.25"/>
-            <circle cx="84" cy="28" r="1" fill="#07c160" opacity="0.18"/>
-            <circle cx="86" cy="55" r="0.8" fill="#07c160" opacity="0.12"/>
-          </svg>
+          <image class="logo-icon" src="/static/login-logo.png" mode="aspectFit" style="margin-right: 8rpx;" />
           <text class="brand-text" style="font-weight:700; color:#1a1a1a;"><text style="color:#07c160">觅</text>途家</text>
         </view>
         <text class="slogan-title">给家庭建立一个<br/>共享起点</text>

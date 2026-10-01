@@ -24,6 +24,7 @@ router.get(
         birthday: (user as any).birthday || null,
         currentFamilyId: user.currentFamilyId,
         personEntityId: user.personEntityId ?? null,
+        notifyEnabled: (user as any).notifyEnabled ?? 1,
       })
     );
   })
@@ -34,13 +35,16 @@ router.put(
   authMiddleware,
   asyncHandler(async (req: AuthRequest, res) => {
     const user = req.user!;
-    const { nickname, phone, avatar, gender, birthday, password, newPassword, personEntityId } = req.body;
+    const { nickname, phone, avatar, gender, birthday, password, newPassword, personEntityId, notifyEnabled } = req.body;
 
     const updateData: Record<string, any> = {};
     if (nickname !== undefined) updateData.nickname = nickname;
     if (avatar !== undefined) updateData.avatar = avatar;
     if (gender !== undefined) updateData.gender = gender;
     if (birthday !== undefined) updateData.birthday = birthday;
+    if (notifyEnabled !== undefined) {
+      updateData.notifyEnabled = Number(notifyEnabled) === 0 ? 0 : 1;
+    }
 
     // Mask check for phone
     if (phone !== undefined && phone.trim() !== '' && !phone.includes('*')) {
@@ -93,6 +97,7 @@ router.put(
         birthday: (updatedUser as any).birthday || null,
         currentFamilyId: updatedUser.currentFamilyId,
         personEntityId: (updatedUser as any).personEntityId ?? null,
+        notifyEnabled: (updatedUser as any).notifyEnabled ?? 1,
       })
     );
   })

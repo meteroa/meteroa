@@ -35,7 +35,24 @@ router.get(
       ],
     });
 
-    res.json(success(notifications));
+    res.json(
+      success(
+        notifications.map((n) => ({
+          id: n.id,
+          familyId: n.familyId,
+          userId: n.userId,
+          title: n.title,
+          content: n.content,
+          type: n.type,
+          isRead: n.isRead,
+          entityId: n.entityId,
+          senderId: n.senderId ?? null,
+          senderName: n.senderName || '系统',
+          senderRole: n.senderRole || 'system',
+          createdAt: n.createdAt,
+        }))
+      )
+    );
   })
 );
 

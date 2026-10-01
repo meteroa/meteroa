@@ -269,11 +269,36 @@ export interface AdminNotification {
   content: string | null
   type: string
   isRead: number
+  senderId?: number | null
+  senderName?: string
+  senderRole?: string
   createdAt: string
 }
 
 export function sendNotification(data: { target: 'all' | 'family' | 'user'; familyId?: number; userId?: number; title: string; content?: string; type?: string }) {
-  return request<{ count: number }>('/admin/notifications', 'POST', data)
+  return request<{ count: number; skipped: number }>('/admin/notifications', 'POST', data)
+}
+
+export interface AdminInboxRow {
+  id: number
+  familyId: number
+  familyName: string
+  senderId: number
+  senderName: string
+  senderPhone: string
+  content: string
+  type: string
+  isRead: number
+  createdAt: string
+}
+
+export function getAdminInbox(params: { page?: number; size?: number }) {
+  return request<{ total: number; page: number; size: number; items: AdminInboxRow[] }>(
+    `/admin/messages/inbox${toQs(params as Record<string, unknown>)}`
+  )
+}
+export function replyInboxMessage(id: number, content: string) {
+  return request<{ id: number }>(`/admin/messages/inbox/${id}/reply`, 'POST', { content })
 }
 export function getNotifications(params: { page?: number; size?: number }) {
   return request<{ total: number; page: number; size: number; items: AdminNotification[] }>(

@@ -29,10 +29,12 @@ import biographyRoutes from './biography.routes';
 import secretsRoutes from './secrets.routes';
 import filesRoutes from './files.routes';
 import messagesRoutes from './messages.routes';
-import adminRoutes from './admin.routes';
 import receiptRoutes from './receipt.routes';
 import pantryRoutes from './pantry.routes';
 import recipeRoutes from './recipe.routes';
+import giftRoutes from './gift-record.routes';
+import vectorRoutes from './vector.routes';
+import adminRoutes from './admin.routes';
 
 const router = Router();
 
@@ -69,6 +71,8 @@ router.use('/messages', messagesRoutes);
 router.use('/receipts', receiptRoutes);
 router.use('/pantry', pantryRoutes);
 router.use('/recipes', recipeRoutes);
+router.use('/gift', giftRoutes);
+router.use('/vector', vectorRoutes);
 router.use('/admin', adminRoutes);
 
 export default router;

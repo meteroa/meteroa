@@ -13,6 +13,8 @@ import { getAiConfig } from '../services/ai.service';
 import { exportFamilyData, importFamilyData } from '../services/data-transfer.service';
 import { findFileReferences, safeDeleteDiskFile } from '../services/file-reference.service';
 import { recordOperationLog, queryOperationLogs, clearOldOperationLogs } from '../services/operation-log.service';
+import { getVectorStats, searchKnowledge, syncFamilyKnowledge } from '../services/vector.service';
+import { callChatCompletion } from '../services/ai.service';
 
 const router = Router();
 
@@ -864,6 +866,7 @@ router.post(
 );
 
 // POST /api/admin/notifications - 推送消息到 mobile（target: all | family | user）
+// 尊重用户「消息推送」开关：notifyEnabled=0 的成员不再投递。
 router.post(
   '/notifications',
   adminAuthMiddleware,
@@ -872,24 +875,48 @@ router.post(
     if (!title || !title.trim()) throw new AppError(422, 'title is required');
     const t = String(title).trim();
     const nowIso = new Date().toISOString();
-    const rows: Array<{ familyId: number; userId: number; title: string; content: string | null; type: string; createdAt: string }> = [];
+    const senderName = req.admin?.nickname || req.admin?.username || '管理系统';
+    const senderId = req.admin?.id ?? null;
+    const rows: Array<{
+      familyId: number; userId: number; title: string; content: string | null;
+      type: string; senderId: number | null; senderName: string; senderRole: string; createdAt: string;
+    }> = [];
+    let skipped = 0;
+
+    const push = (fid: number, uid: number) => {
+      rows.push({
+        familyId: fid, userId: uid, title: t, content: content || null, type: type || 'system',
+        senderId, senderName, senderRole: 'admin', createdAt: nowIso,
+      });
+    };
 
     if (target === 'family' && familyId) {
-      const members = await prisma.familyMember.findMany({ where: { familyId: Number(familyId) } });
-      for (const m of members) rows.push({ familyId: m.familyId, userId: m.userId, title: t, content: content || null, type: type || 'system', createdAt: nowIso });
+      const members = await prisma.familyMember.findMany({
+        where: { familyId: Number(familyId) },
+        include: { user: { select: { notifyEnabled: true } } },
+      });
+      for (const m of members) {
+        if (m.user?.notifyEnabled === 0) { skipped++; continue; }
+        push(m.familyId, m.userId);
+      }
     } else if (target === 'user' && userId) {
       const user = await prisma.user.findUnique({ where: { id: Number(userId) } });
       if (!user) throw new AppError(404, 'User not found');
       if (!user.currentFamilyId) throw new AppError(400, '该用户不在任何家庭，无法推送');
-      rows.push({ familyId: user.currentFamilyId, userId: user.id, title: t, content: content || null, type: type || 'system', createdAt: nowIso });
+      if (user.notifyEnabled === 0) { skipped++; } else { push(user.currentFamilyId, user.id); }
     } else {
       const users = await prisma.user.findMany({ where: { currentFamilyId: { not: null } } });
-      for (const u of users) rows.push({ familyId: u.currentFamilyId!, userId: u.id, title: t, content: content || null, type: type || 'system', createdAt: nowIso });
+      for (const u of users) {
+        if (u.notifyEnabled === 0) { skipped++; continue; }
+        push(u.currentFamilyId!, u.id);
+      }
     }
 
-    if (rows.length === 0) throw new AppError(400, '没有可推送的目标用户');
+    if (rows.length === 0) {
+      throw new AppError(400, skipped > 0 ? '目标用户均已关闭消息推送' : '没有可推送的目标用户');
+    }
     await prisma.notification.createMany({ data: rows as any });
-    res.json(success({ count: rows.length }));
+    res.json(success({ count: rows.length, skipped }));
   })
 );
 
@@ -913,9 +940,100 @@ router.get(
       total, page, size,
       items: items.map(n => ({
         id: n.id, familyId: n.familyId, userId: n.userId, userNickname: n.user?.nickname || '',
-        title: n.title, content: n.content, type: n.type, isRead: n.isRead, createdAt: n.createdAt,
+        title: n.title, content: n.content, type: n.type, isRead: n.isRead,
+        senderId: n.senderId ?? null, senderName: n.senderName || '系统', senderRole: n.senderRole || 'system',
+        createdAt: n.createdAt,
       })),
     }));
+  })
+);
+
+// GET /api/admin/messages/inbox - 私信收件箱（成员→管理员）
+router.get(
+  '/messages/inbox',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const page = parseInt(req.query.page as string) || 1;
+    const size = Math.min(parseInt(req.query.size as string) || 20, 100);
+    const where = { recipientRole: 'admin' };
+
+    const [total, items] = await Promise.all([
+      prisma.privateMessage.count({ where }),
+      prisma.privateMessage.findMany({
+        where,
+        orderBy: { id: 'desc' },
+        skip: (page - 1) * size,
+        take: size,
+      }),
+    ]);
+
+    const senderIds = [...new Set(items.map(i => i.senderId))];
+    const [senders, families] = await Promise.all([
+      prisma.user.findMany({ where: { id: { in: senderIds } }, select: { id: true, nickname: true, phone: true } }),
+      prisma.familyGroup.findMany({ where: { id: { in: [...new Set(items.map(i => i.familyId))] } }, select: { id: true, name: true } }),
+    ]);
+    const nameMap = new Map(senders.map(s => [s.id, s]));
+    const famMap = new Map(families.map(f => [f.id, f.name]));
+
+    res.json(success({
+      total, page, size,
+      items: items.map(m => ({
+        id: m.id, familyId: m.familyId, familyName: famMap.get(m.familyId) || '',
+        senderId: m.senderId,
+        senderName: nameMap.get(m.senderId)?.nickname || '家庭成员',
+        senderPhone: nameMap.get(m.senderId)?.phone || '',
+        content: m.content, type: m.type, isRead: m.isRead, createdAt: m.createdAt,
+      })),
+    }));
+  })
+);
+
+// POST /api/admin/messages/inbox/:id/reply - 管理员回复成员私信
+router.post(
+  '/messages/inbox/:id/reply',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const id = parseInt(req.params.id);
+    const content = String(req.body?.content ?? '').trim();
+    if (!content) throw new AppError(422, '回复内容不能为空');
+
+    const origin = await prisma.privateMessage.findUnique({ where: { id } });
+    if (!origin) throw new AppError(404, 'Message not found');
+
+    const family = await prisma.familyGroup.findUnique({ where: { id: origin.familyId } });
+
+    const reply = await prisma.privateMessage.create({
+      data: {
+        familyId: origin.familyId,
+        senderId: family?.ownerId || 0,
+        senderRole: 'admin',
+        recipientId: origin.senderId,
+        recipientRole: 'member',
+        content,
+        type: 'text',
+        isRead: 0,
+        createdAt: new Date().toISOString(),
+      },
+    });
+
+    // 原私信标记为已处理
+    if (origin.isRead === 0) {
+      await prisma.privateMessage.update({ where: { id }, data: { isRead: 1 } });
+    }
+
+    await recordOperationLog({
+      operatorType: 'admin',
+      operatorId: req.admin?.id ?? null,
+      operatorName: req.admin?.username || 'admin',
+      module: 'message',
+      action: 'reply',
+      description: `管理员【${req.admin?.username}】回复用户私信 #${id}`,
+      ip: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+      userAgent: (req.headers['user-agent'] as string) || null,
+      status: 1,
+    });
+
+    res.json(success({ id: reply.id }));
   })
 );
 
@@ -3385,6 +3503,517 @@ router.delete(
     });
 
     res.json(success({ deletedId: id }));
+  })
+);
+
+// ============================================================
+// 人情礼薄管理 (Gift Ledger Admin API)
+// ============================================================
+
+// GET /api/admin/gift/records - 礼薄记录列表（分页 + 筛选）
+router.get(
+  '/gift/records',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const page = Math.max(1, parseInt(req.query.page as string) || 1);
+    const size = Math.min(100, Math.max(1, parseInt(req.query.size as string) || 20));
+    const keyword = (req.query.keyword as string)?.trim() || '';
+    const familyId = req.query.familyId ? parseInt(req.query.familyId as string) : undefined;
+    const personId = req.query.personId ? parseInt(req.query.personId as string) : undefined;
+    const direction = req.query.direction as string | undefined;
+    const eventType = req.query.eventType as string | undefined;
+
+    const where: any = {};
+    if (familyId) where.familyId = familyId;
+    if (personId) where.personId = personId;
+    if (direction && ['give', 'receive'].includes(direction)) where.direction = direction;
+    if (eventType) where.eventType = eventType;
+
+    if (keyword) {
+      where.OR = [
+        { eventType: { contains: keyword } },
+        { giftItem: { contains: keyword } },
+        { returnItem: { contains: keyword } },
+        { notes: { contains: keyword } },
+        { person: { name: { contains: keyword } } },
+      ];
+    }
+
+    const [total, items] = await Promise.all([
+      prisma.giftRecord.count({ where }),
+      prisma.giftRecord.findMany({
+        where,
+        orderBy: [{ date: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * size,
+        take: size,
+        include: {
+          person: { select: { id: true, name: true, relationship: true, phone: true } },
+          family: { select: { id: true, name: true } },
+        },
+      }),
+    ]);
+
+    res.json(success({ items, total, page, size }));
+  })
+);
+
+// POST /api/admin/gift/records - 管理员新增礼薄记录
+router.post(
+  '/gift/records',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const {
+      familyId,
+      personId,
+      direction,
+      eventType,
+      date,
+      lunarDate,
+      amount,
+      giftItem,
+      returnAmount,
+      returnItem,
+      returnDate,
+      isReturned,
+      notes,
+    } = req.body;
+
+    if (!familyId) throw new AppError(422, '请选择家庭');
+    if (!personId) throw new AppError(422, '请选择亲友');
+    if (!direction || !['give', 'receive'].includes(direction)) throw new AppError(422, '办事方无效');
+    if (!eventType) throw new AppError(422, '事由不能为空');
+    if (!date) throw new AppError(422, '日期不能为空');
+
+    const record = await prisma.giftRecord.create({
+      data: {
+        familyId: parseInt(familyId),
+        personId: parseInt(personId),
+        direction,
+        eventType: String(eventType).trim(),
+        date: String(date).trim(),
+        lunarDate: lunarDate ? String(lunarDate).trim() : null,
+        amount: Math.max(0, parseFloat(amount) || 0),
+        giftItem: giftItem ? String(giftItem).trim() : null,
+        returnAmount: Math.max(0, parseFloat(returnAmount) || 0),
+        returnItem: returnItem ? String(returnItem).trim() : null,
+        returnDate: returnDate ? String(returnDate).trim() : null,
+        isReturned: isReturned === true || isReturned === 1,
+        notes: notes ? String(notes).trim() : null,
+      },
+      include: { person: true, family: true },
+    });
+
+    await recordOperationLog({
+      operatorType: 'admin',
+      operatorId: req.admin?.id,
+      operatorName: req.admin?.username,
+      module: 'gift_ledger',
+      action: 'create',
+      description: `管理员新增礼薄记录【${direction === 'give' ? '随礼' : '收礼'} · ${eventType} · ${record.amount}元】`,
+      ip: req.ip || null,
+      status: 1,
+    });
+
+    res.json(success(record, '记录创建成功'));
+  })
+);
+
+// PUT /api/admin/gift/records/:id - 管理员编辑礼薄记录
+router.put(
+  '/gift/records/:id',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const id = parseInt(req.params.id);
+    const existing = await prisma.giftRecord.findUnique({ where: { id } });
+    if (!existing) throw new AppError(404, '记录不存在');
+
+    const {
+      personId,
+      direction,
+      eventType,
+      date,
+      lunarDate,
+      amount,
+      giftItem,
+      returnAmount,
+      returnItem,
+      returnDate,
+      isReturned,
+      notes,
+    } = req.body;
+
+    const updated = await prisma.giftRecord.update({
+      where: { id },
+      data: {
+        personId: personId ? parseInt(personId) : existing.personId,
+        direction: direction || existing.direction,
+        eventType: eventType ? String(eventType).trim() : existing.eventType,
+        date: date || existing.date,
+        lunarDate: lunarDate !== undefined ? (lunarDate ? String(lunarDate).trim() : null) : existing.lunarDate,
+        amount: amount !== undefined ? Math.max(0, parseFloat(amount) || 0) : existing.amount,
+        giftItem: giftItem !== undefined ? (giftItem ? String(giftItem).trim() : null) : existing.giftItem,
+        returnAmount: returnAmount !== undefined ? Math.max(0, parseFloat(returnAmount) || 0) : existing.returnAmount,
+        returnItem: returnItem !== undefined ? (returnItem ? String(returnItem).trim() : null) : existing.returnItem,
+        returnDate: returnDate !== undefined ? (returnDate ? String(returnDate).trim() : null) : existing.returnDate,
+        isReturned: isReturned !== undefined ? (isReturned === true || isReturned === 1) : existing.isReturned,
+        notes: notes !== undefined ? (notes ? String(notes).trim() : null) : existing.notes,
+        updatedAt: new Date().toISOString(),
+      },
+      include: { person: true, family: true },
+    });
+
+    res.json(success(updated, '记录更新成功'));
+  })
+);
+
+// DELETE /api/admin/gift/records/:id? - 统一单删与批量删除
+router.delete(
+  ['/gift/records', '/gift/records/:id'],
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    let ids: number[] = [];
+    if (req.params.id) {
+      ids = [parseInt(req.params.id)];
+    } else if (Array.isArray(req.body?.ids)) {
+      ids = req.body.ids.map((i: any) => parseInt(i)).filter((i: number) => !isNaN(i));
+    }
+    if (ids.length === 0) throw new AppError(422, '未指定待删除记录');
+
+    const result = await prisma.giftRecord.deleteMany({
+      where: { id: { in: ids } },
+    });
+
+    await recordOperationLog({
+      operatorType: 'admin',
+      operatorId: req.admin?.id,
+      operatorName: req.admin?.username,
+      module: 'gift_ledger',
+      action: 'delete',
+      description: `管理员删除了 ${result.count} 条人情礼薄记录`,
+      ip: req.ip || null,
+      status: 1,
+    });
+
+    res.json(success({ deletedCount: result.count }));
+  })
+);
+
+// GET /api/admin/gift/persons - 亲友列表
+router.get(
+  '/gift/persons',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const familyId = req.query.familyId ? parseInt(req.query.familyId as string) : undefined;
+    const keyword = (req.query.keyword as string)?.trim() || '';
+
+    const where: any = {};
+    if (familyId) where.familyId = familyId;
+    if (keyword) {
+      where.OR = [
+        { name: { contains: keyword } },
+        { relationship: { contains: keyword } },
+        { phone: { contains: keyword } },
+      ];
+    }
+
+    const persons = await prisma.giftPerson.findMany({
+      where,
+      orderBy: { id: 'desc' },
+      include: {
+        family: { select: { id: true, name: true } },
+        records: { select: { id: true, direction: true, amount: true } },
+      },
+    });
+
+    const list = persons.map((p) => {
+      let giveAmount = 0;
+      let receiveAmount = 0;
+      for (const r of p.records) {
+        if (r.direction === 'give') giveAmount += r.amount;
+        else receiveAmount += r.amount;
+      }
+      return {
+        id: p.id,
+        familyId: p.familyId,
+        familyName: p.family?.name || '',
+        name: p.name,
+        relationship: p.relationship,
+        phone: p.phone,
+        wechat: p.wechat,
+        notes: p.notes,
+        giveAmount,
+        receiveAmount,
+        balance: receiveAmount - giveAmount,
+        recordCount: p.records.length,
+      };
+    });
+
+    res.json(success({ list }));
+  })
+);
+
+// POST /api/admin/gift/persons - 新增亲友
+router.post(
+  '/gift/persons',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const { familyId, name, relationship, phone, wechat, notes } = req.body;
+    if (!familyId) throw new AppError(422, '请选择家庭');
+    if (!name || !String(name).trim()) throw new AppError(422, '亲友姓名不能为空');
+
+    const person = await prisma.giftPerson.create({
+      data: {
+        familyId: parseInt(familyId),
+        name: String(name).trim(),
+        relationship: (relationship || '亲友').trim(),
+        phone: phone ? String(phone).trim() : null,
+        wechat: wechat ? String(wechat).trim() : null,
+        notes: notes ? String(notes).trim() : null,
+      },
+    });
+
+    res.json(success(person, '亲友档案创建成功'));
+  })
+);
+
+// PUT /api/admin/gift/persons/:id - 修改亲友
+router.put(
+  '/gift/persons/:id',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const id = parseInt(req.params.id);
+    const existing = await prisma.giftPerson.findUnique({ where: { id } });
+    if (!existing) throw new AppError(404, '亲友不存在');
+
+    const { name, relationship, phone, wechat, notes } = req.body;
+    const updated = await prisma.giftPerson.update({
+      where: { id },
+      data: {
+        name: name !== undefined ? String(name).trim() : existing.name,
+        relationship: relationship !== undefined ? String(relationship).trim() : existing.relationship,
+        phone: phone !== undefined ? (phone ? String(phone).trim() : null) : existing.phone,
+        wechat: wechat !== undefined ? (wechat ? String(wechat).trim() : null) : existing.wechat,
+        notes: notes !== undefined ? (notes ? String(notes).trim() : null) : existing.notes,
+        updatedAt: new Date().toISOString(),
+      },
+    });
+
+    res.json(success(updated, '亲友档案更新成功'));
+  })
+);
+
+// DELETE /api/admin/gift/persons/:id? - 删除亲友（级联删除记录）
+router.delete(
+  ['/gift/persons', '/gift/persons/:id'],
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    let ids: number[] = [];
+    if (req.params.id) {
+      ids = [parseInt(req.params.id)];
+    } else if (Array.isArray(req.body?.ids)) {
+      ids = req.body.ids.map((i: any) => parseInt(i)).filter((i: number) => !isNaN(i));
+    }
+    if (ids.length === 0) throw new AppError(422, '未指定待删除亲友');
+
+    const result = await prisma.giftPerson.deleteMany({
+      where: { id: { in: ids } },
+    });
+
+    res.json(success({ deletedCount: result.count }));
+  })
+);
+
+// GET /api/admin/gift/stats - 管理员全盘人情统计
+router.get(
+  '/gift/stats',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const familyId = req.query.familyId ? parseInt(req.query.familyId as string) : undefined;
+    const where = familyId ? { familyId } : {};
+
+    const records = await prisma.giftRecord.findMany({ where });
+
+    let totalGive = 0;
+    let totalReceive = 0;
+    let giveCount = 0;
+    let receiveCount = 0;
+
+    for (const r of records) {
+      if (r.direction === 'give') {
+        totalGive += r.amount;
+        giveCount++;
+      } else {
+        totalReceive += r.amount;
+        receiveCount++;
+      }
+    }
+
+    res.json(
+      success({
+        totalGive,
+        totalReceive,
+        netBalance: totalReceive - totalGive,
+        giveCount,
+        receiveCount,
+        totalRecords: records.length,
+      })
+    );
+  })
+);
+
+// ============================================================
+// 向量数据库管理 (Vector DB / Zvec Admin API)
+// ============================================================
+
+// GET /api/admin/vector/status - 获取向量数据库运行状态
+router.get(
+  '/vector/status',
+  adminAuthMiddleware,
+  asyncHandler(async (_req: AdminAuthRequest, res) => {
+    const stats = getVectorStats();
+    res.json(success(stats));
+  })
+);
+
+// POST /api/admin/vector/sync - 管理员一键全量同步家庭向量数据库
+router.post(
+  '/vector/sync',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const familyId = req.body.familyId ? parseInt(req.body.familyId) : undefined;
+    let targetFamilyIds: number[] = [];
+
+    if (familyId) {
+      targetFamilyIds = [familyId];
+    } else {
+      const families = await prisma.familyGroup.findMany({ select: { id: true } });
+      targetFamilyIds = families.map((f) => f.id);
+    }
+
+    let totalIndexed = 0;
+    const aggregatedTypes: Record<string, number> = { logs: 0, notes: 0, recipes: 0, gifts: 0, assets: 0 };
+
+    for (const fid of targetFamilyIds) {
+      const result = await syncFamilyKnowledge(fid);
+      totalIndexed += result.indexedCount;
+      for (const [k, v] of Object.entries(result.types)) {
+        aggregatedTypes[k] = (aggregatedTypes[k] || 0) + v;
+      }
+    }
+
+    await recordOperationLog({
+      operatorType: 'admin',
+      operatorId: req.admin?.id,
+      operatorName: req.admin?.username,
+      module: 'vector_db',
+      action: 'sync',
+      description: `管理员触发了向量数据库全量索引同步，已索引 ${totalIndexed} 条家庭知识记录`,
+      ip: req.ip || null,
+      status: 1,
+    });
+
+    res.json(
+      success({
+        totalIndexed,
+        familiesCount: targetFamilyIds.length,
+        types: aggregatedTypes,
+      }, `全量同步完成，共计构建 ${totalIndexed} 条向量索引`)
+    );
+  })
+);
+
+// POST /api/admin/vector/search - 管理员语义向量检索试验台
+router.post(
+  '/vector/search',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const { familyId, query, docType, topK } = req.body;
+    if (!familyId) throw new AppError(422, '请选择目标家庭');
+    if (!query || !String(query).trim()) throw new AppError(422, '搜索内容不能为空');
+
+    const result = await searchKnowledge({
+      familyId: parseInt(familyId),
+      query: String(query).trim(),
+      docType: docType || undefined,
+      topK: Math.max(1, Math.min(20, parseInt(topK) || 5)),
+    });
+
+    res.json(success(result));
+  })
+);
+
+// POST /api/admin/vector/ask - 管理员 RAG 智能问答试验台
+router.post(
+  '/vector/ask',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const { familyId, question } = req.body;
+    if (!familyId) throw new AppError(422, '请选择目标家庭');
+    if (!question || !String(question).trim()) throw new AppError(422, '提问内容不能为空');
+
+    const retrieval = await searchKnowledge({
+      familyId: parseInt(familyId),
+      query: String(question).trim(),
+      topK: 5,
+    });
+
+    const contextChunks = retrieval.items
+      .filter((item) => item.score > 0.05)
+      .map(
+        (item, index) =>
+          `[知识片段 ${index + 1}] (${item.docType} | 来源日期: ${item.date || '未知'})\n标题: ${item.title}\n内容: ${item.content}`
+      );
+
+    const contextText =
+      contextChunks.length > 0
+        ? contextChunks.join('\n\n')
+        : '未检索到与该问题高度相关的家庭档案或记录。';
+
+    const systemPrompt = `你是一站式家庭综合管理系统「觅途家 (meteroa)」的智能AI管家。
+你拥有基于阿里向量数据库 Zvec 构建的家庭本地知识库。
+以下是通过向量检索为您召回的与用户问题最相关的家庭真实记录：
+--------------------
+${contextText}
+--------------------
+请严格基于上述召回的真实家庭数据回答管理员或用户的问题。
+要求：
+1. 语言自然亲切、准确客观，若召回数据明确有答案，请直接给出关键信息；
+2. 若召回数据中没有提到该事项，请礼貌告知家庭记录中暂无相关登记，切勿胡编乱造；
+3. 可以适当引用召回信息的标题和时间说明出处。`;
+
+    let answer = '';
+    const aiConfig = await getAiConfig();
+
+    if (aiConfig.apiKey) {
+      try {
+        answer = await callChatCompletion({
+          system: systemPrompt,
+          user: String(question).trim(),
+          temperature: 0.3,
+        });
+      } catch (err: any) {
+        answer = `【本地语义召回成功】为您检索到 ${contextChunks.length} 条关联家庭记录：\n\n` +
+          contextChunks.slice(0, 3).join('\n---\n') +
+          `\n\n(提示: AI 模型请求暂不可用: ${err.message || '网络连接异常'})`;
+      }
+    } else {
+      if (contextChunks.length > 0) {
+        answer = `【家庭知识库语义检索结果 (Zvec 本地召回)】\n为您精准匹配到以下 ${contextChunks.length} 条相关家庭记录：\n\n` +
+          contextChunks.join('\n\n--------------------\n\n') +
+          `\n\n💡 提示：在【管理后台 - 大模型配置】中配置 API Key 后，AI 管家可为您进行智能总结与多轮对话。`;
+      } else {
+        answer = `未在家庭日志、备忘笔记、灵感菜谱或人情礼簿中检索到与「${question}」相关的记录。建议录入相关信息后再试。`;
+      }
+    }
+
+    res.json(
+      success({
+        question: String(question).trim(),
+        answer,
+        retrievedChunks: retrieval.items,
+        provider: retrieval.provider,
+      })
+    );
   })
 );
 

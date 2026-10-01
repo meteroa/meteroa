@@ -3,45 +3,45 @@
 
 const isDev = process.env.NODE_ENV === 'development';
 
-// 可以通过以下方式配置 API 地址：
-// 1. 直接修改此文件
-// 2. 在 vite.config.js 中定义环境变量
-// 3. 使用 .env 文件 (需要 vite 插件支持)
+const API_DEFAULT = 'http://127.0.0.1:8001/api';
+const APP_DEFAULT = '觅途家';
 
-// 读取 Vite 环境变量或全局环境变量
-const getEnvApiUrl = () => {
-  if (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) {
-    return import.meta.env.VITE_API_URL;
-  }
-  if (typeof process !== 'undefined' && process.env && process.env.VITE_API_URL) {
-    return process.env.VITE_API_URL;
-  }
-  return 'http://127.0.0.1:8001/api';
-};
+// #ifdef H5
+// 浏览器环境：读 Vite 环境变量（.env）
+const envApiUrl = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) || API_DEFAULT;
+const envAppName = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_APP_TITLE) || APP_DEFAULT;
+// #endif
+// #ifndef H5
+// App 服务层无 Web API（无 URL/document 等全局）。
+// import.meta.env 会被 uni 编译器编译成 new URL("app-service.js", document.baseURI) 探测，
+// 在 App 端启动即报 Uncaught ReferenceError: URL is not defined，导致白屏。
+// 因此 App 端不使用 import.meta.env，默认地址可在登录页【服务器地址】手工覆盖，运行时保存并生效。
+const envApiUrl = API_DEFAULT;
+const envAppName = APP_DEFAULT;
+// #endif
 
 const config = {
-  // API 基础地址：优先用登录页保存的运行时地址，否则用环境变量默认值
+  // API 基础地址：优先用登录页保存的运行时地址，否则用环境变量/默认值
   get baseUrl() {
     try {
       const saved = typeof uni !== 'undefined' && typeof uni.getStorageSync === 'function'
-        ? uni.getStorageSync('familyhub_api_base')
+        ? uni.getStorageSync(this.apiBaseKey)
         : '';
       if (saved) return saved;
     } catch (e) { /* ignore */ }
-    return getEnvApiUrl();
+    return envApiUrl;
   },
 
   // 是否为开发模式
   isDev,
 
   // 应用名称
-  appName: (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_APP_TITLE) || '觅途家',
+  appName: envAppName,
 
-  // Token 存储键名
-  tokenKey: 'meteroa_token',
-  userKey: 'meteroa_user',
-  // 服务器地址存储键名（登录页可改，运行时生效）
-  apiBaseKey: 'meteroa_api_base',
+  // Token / 用户信息 / 服务器地址 存储键名（各页面统一使用）
+  tokenKey: 'familyhub_token',
+  userKey: 'familyhub_user',
+  apiBaseKey: 'familyhub_api_base',
 };
 
 export default config;

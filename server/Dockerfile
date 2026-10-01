@@ -1,7 +1,7 @@
 FROM node:20-alpine
 
-# Install openssl and libc compatibility required by Prisma engines on Alpine
-RUN apk add --no-cache openssl libc6-compat
+# Install openssl, libc and C++ runtime compatibility required by Prisma and Zvec native addon on Alpine
+RUN apk add --no-cache openssl libc6-compat libstdc++
 
 WORKDIR /app
 
@@ -24,8 +24,8 @@ COPY src ./src/
 # Compile TypeScript
 RUN npm run build
 
-# Ensure data and uploads directories exist
-RUN mkdir -p data uploads
+# Ensure data, vector database and uploads directories exist
+RUN mkdir -p data/zvec uploads
 
 # Expose backend port
 EXPOSE 8001

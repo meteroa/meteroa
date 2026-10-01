@@ -15,6 +15,7 @@ export const MODULES = [
   { key: 'rewards',     label: '积分',      icon: '⭐', bg: '#f59e0b', url: '/pages/rewards/index', category: 'shared' },
   { key: 'price_saver', label: '智惠采买',  icon: '🧾', bg: '#e11d48', url: '/pages/price-saver/index', category: 'shared' },
   { key: 'recipes',     label: '灵感厨房',  icon: '🍳', bg: '#d97706', url: '/pages/recipes/index', category: 'shared' },
+  { key: 'gift_book',   label: '人情礼薄',  icon: '🧧', bg: '#e11d48', url: '/pages/gift-book/index', category: 'switchable' },
   { key: 'ai',          label: 'AI助手',    icon: '🧠', logo: 'ai', bg: 'transparent', url: '/pages/ai/index', category: 'switchable' },
 ];
 

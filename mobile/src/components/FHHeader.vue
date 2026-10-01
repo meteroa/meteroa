@@ -2,9 +2,7 @@
   <view class="fh-header">
     <view class="fh-header-left">
       <view v-if="showBackButton" class="fh-icon-btn" @click="handleBack" aria-label="返回上一页">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" class="fh-back-icon">
-          <path d="M15 19l-7-7 7-7" stroke="#0f172a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
+        <image class="fh-back-icon" src="/static/back-chevron.png" mode="aspectFit" />
       </view>
     </view>
 
@@ -13,16 +11,7 @@
         <text class="fh-brand-name">{{ title }}</text>
       </template>
       <template v-else>
-        <svg width="26" height="26" viewBox="0 0 100 100" fill="none" class="fh-logo">
-          <circle cx="50" cy="50" r="46" fill="#1a1d2e"/>
-          <polygon points="50,8 52,14 58,14.5 53,18.5 55,25 50,21 45,25 47,18.5 42,14.5 48,14" fill="#07c160"/>
-          <path d="M 26,84 C 30,58 31,36 32,22 C 39,30 45,36 50,40" stroke="#07c160" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M 74,84 C 70,58 69,36 68,22 C 61,30 55,36 50,40" stroke="#07c160" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
-          <circle cx="50" cy="57" r="12" fill="none" stroke="#07c160" stroke-width="2.8"/>
-          <circle cx="18" cy="26" r="1.2" fill="#07c160" opacity="0.25"/>
-          <circle cx="84" cy="28" r="1" fill="#07c160" opacity="0.18"/>
-          <circle cx="86" cy="55" r="0.8" fill="#07c160" opacity="0.12"/>
-        </svg>
+        <image class="fh-logo" src="/static/login-logo.png" mode="aspectFit" />
         <text class="fh-brand-name"><text class="fh-brand-accent">觅</text>途家</text>
       </template>
     </view>
