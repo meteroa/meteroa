@@ -18,6 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     - **Linux Shell 脚本 (`start.sh`)**: 支持本地 `server` 与 `web` 目录后台进程启动、启动前自动检查并同步数据库表结构、运行日志定向输出至 `logs/` 目录、保存进程 PID 并通过 `trap` 监听退出信号实现一键停止与进程资源清理；
 
 ### Changed
+- **项目通用开发规范扩充容器与部署细则 (`项目通用开发规范.md`)**:
+  - 在第 2 条“容器化与 Docker 部署规范”中正式增补第 6 至 9 款：镜像命名空间强一致性规范（对齐 NAS/私有仓本地缓存）、容器启动自愈与数据库无损初始化机制（`prisma db push` 杜绝空库崩溃并支持热覆盖）、构建与运行解耦的双轨 Compose 编排模式、以及跨端一键部署运维脚本（`deploy.sh` 与 `start.*`）闭环标准。
 - **数据库自愈初始化与免损覆盖机制升级 (`server/Dockerfile`, `start.bat`, `start.sh`, `deploy.sh`)**:
   - 容器启动命令升级为 `npx prisma db push --skip-generate && node dist/index.js`，空库首次部署时自动建表并灌注管理员与分类种子数据，彻底解决缺少数据表导致的启动崩溃问题；
   - 本地一键启动脚本（`start.bat` / `start.sh`）增补运行前数据库表结构检查与自动推送；
