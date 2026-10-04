@@ -7,6 +7,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- **新增与规范化容器编排配置 (`docker-compose.build.yml`, `docker-compose.prod.yml`)**:
+  - **本地镜像构建配置 (`docker-compose.build.yml`)**: 将原 `docker-compose.yml` 重命名为 `docker-compose.build.yml`，明确指定构建产物镜像为后端服务 `meteroa-server:latest` 与管理后台 Web `meteroa-adminweb:latest`；
+  - **生产镜像运行配置 (`docker-compose.prod.yml`)**: 纯镜像运行编排模式（移除 build 上下文依赖），配置 `pull_policy: missing`，运行前严格优先在本地 Docker 缓存检索 `meteroa-server:latest` 与 `meteroa-adminweb:latest`，本地不存在时方尝试从网络镜像仓库拉取，保留数据卷持久化与 Nginx 单网关入口；
+  - **生产环境 Docker 一键部署与运维脚本 (`deploy.sh`)**:
+    - 为飞牛云 (fnOS) 及 Linux 服务器提供专用的生产部署管理脚本，支持 `up`、`down`、`restart`、`logs`、`status`、`db:sync` 指令；
+    - 自动创建并校验 `./data/database` 与 `./data/uploads` 目录及权限，自动判定空库环境并执行表结构就绪初始化，保障全流程平滑运行。
+  - **跨平台一键启动脚本 (`start.bat`, `start.sh`)**:
+    - **Windows 批处理 (`start.bat`)**: 基于本地 `server` 和 `web` 目录原生启动服务，自动检测 Node.js 与包管理器（`pnpm`/`npm`），缺失依赖时自动安装，启动前自动创建数据目录并同步数据库结构，并在独立命令行窗口中分别并行运行后端服务（端口 `8001`）与管理员后台前端（Vite 开发服务）；
+    - **Linux Shell 脚本 (`start.sh`)**: 支持本地 `server` 与 `web` 目录后台进程启动、启动前自动检查并同步数据库表结构、运行日志定向输出至 `logs/` 目录、保存进程 PID 并通过 `trap` 监听退出信号实现一键停止与进程资源清理；
+
+### Changed
+- **数据库自愈初始化与免损覆盖机制升级 (`server/Dockerfile`, `start.bat`, `start.sh`, `deploy.sh`)**:
+  - 容器启动命令升级为 `npx prisma db push --skip-generate && node dist/index.js`，空库首次部署时自动建表并灌注管理员与分类种子数据，彻底解决缺少数据表导致的启动崩溃问题；
+  - 本地一键启动脚本（`start.bat` / `start.sh`）增补运行前数据库表结构检查与自动推送；
+  - 架构天然支持热替换：用户后续随时直接将备份的 `meteroa.db` 覆盖至 `data/database/` 并重启服务即可无缝生效，且不破坏、不冲刷任何已有业务数据。
+- **容器镜像名称统一添加 `meteroa/` 命名空间前缀 (`docker-compose.build.yml`, `docker-compose.prod.yml`)**:
+  - 将构建配置与生产运行配置中的镜像名称由 `meteroa-server:latest` / `meteroa-adminweb:latest` 统一规范为 `meteroa/meteroa-server:latest` / `meteroa/meteroa-adminweb:latest`；
+  - 对齐飞牛云（fnOS）及主流私有镜像规范，确保本地离线部署时精准匹配缓存镜像，避免因前缀缺失误触发远程公网拉取。
+- **服务端数据库目录重命名与根目录数据卷映射统一 (`server/database/`, `data/`)**:
+  - 将 `server` 服务端数据库存储目录由 `server/data/` 重命名为 `server/database/`（包含 `meteroa.db` 与 `zvec` 向量索引），更新 `DATABASE_URL="file:../database/meteroa.db"` 与服务配置；
+  - 在 `docker-compose.build.yml` 与 `docker-compose.prod.yml` 中调整卷挂载结构：将容器服务端的 `database` 与 `uploads` 统一映射到 Compose 所在根目录下的 `./data/database` 与 `./data/uploads` 中；
 - **新增阿里向量数据库 Zvec 嵌入式引擎与家庭专属 RAG 语义检索系统 (全栈建设完成)**:
   - **核心引擎选型与架构设计 (`server/src/services/vector.service.ts`)**: 引入阿里开源进程内原生向量数据库 `@zvec/zvec`（基于阿里自研 Proxima 向量检索引擎核心），原生支持 Windows/Linux/macOS；向量集合与索引数据严格落盘至 `server/data/zvec/family_knowledge`，契合开发规范第 2.4 条 SQLite 与向量持久化隔离标准；
   - **云端/本地双模态向量化管线 (`server/src/services/embedding.service.ts`)**: 统一 1024 维特征向量空间；自动对接云端 `text-embedding-v3` 等大模型向量化接口，并内嵌本地确定性 N-Gram 字符级 L2 正则化 Embedding 引擎，在网络离线或无 API Key 场景下保障向量计算零中断平滑兜底；

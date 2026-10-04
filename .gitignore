@@ -38,10 +38,13 @@ env/
 # Database
 *.db
 *.db-journal
+server/database/*.db
+data/database/*.db
 
 # Uploads
 uploads/
 server/uploads/
+data/uploads/
 
 # Scratch & Tool caches
 scratch/

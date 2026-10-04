@@ -24,8 +24,8 @@ COPY src ./src/
 # Compile TypeScript
 RUN npm run build
 
-# Ensure data, vector database and uploads directories exist
-RUN mkdir -p data/zvec uploads
+# Ensure database, vector database and uploads directories exist
+RUN mkdir -p database/zvec uploads
 
 # Expose backend port
 EXPOSE 8001
@@ -33,4 +33,4 @@ EXPOSE 8001
 ENV NODE_ENV=production
 ENV PORT=8001
 
-CMD ["sh", "-c", "npx prisma generate && node dist/index.js"]
+CMD ["sh", "-c", "npx prisma db push --skip-generate && node dist/index.js"]

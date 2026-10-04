@@ -91,6 +91,33 @@
 1. 在根目录《项目通用开发规范与设计指南》第 2 条“容器化与 Docker 部署规范”中正式新增第 5 款细则；
 2. 明确规定：当项目技术栈、存储引擎或引入包含 C/C++ 原生动态库（Native Addon / N-API）的新依赖变更时，必须同步对现有所有部署方式（Dockerfile 镜像动态库、docker-compose 卷挂载、跨 CPU 架构兼容、Nginx 反代与零冗余进程原则）进行全流程闭环审查，杜绝生产部署环境隐患。
 
+---
+
+## 2026-10-04 11:45
+
+**指令原文：**
+> 按解决方案1，并同步把docker-compose.build.yml也修改一下，让他构建镜像时也加上前缀
+
+**需求归纳：**
+1. 修改 `docker-compose.prod.yml`：将 `meteroa-server:latest` 与 `meteroa-adminweb:latest` 镜像名修改为带 `meteroa/` 命名空间前缀（`meteroa/meteroa-server:latest` 与 `meteroa/meteroa-adminweb:latest`）；
+2. 同步修改 `docker-compose.build.yml`：构建输出镜像同步添加 `meteroa/` 命名空间前缀，确保构建与生产运行镜像名称严格一致；
+3. 解决飞牛云等 NAS/私有环境部署时因镜像名称命名空间缺失导致 Docker 误判本地镜像不存在而触发联网拉取的问题。
+
+---
+
+## 2026-10-04 11:53
+
+**指令原文：**
+> 我需要它能够自动创建，同时也能够支持我后期用数据库文件覆盖，同时这个问题也应该要在一键部署脚本中解决
+
+**需求归纳：**
+1. 升级容器自愈启动机制：修改 `server/Dockerfile` CMD 为 `npx prisma db push --skip-generate && node dist/index.js`，空库环境启动自动建表，已有库环境启动平滑跳过或非破坏性补全，绝不破坏现有用户数据；
+2. 新增生产环境 Linux/飞牛云 Docker 一键部署脚本 `deploy.sh`：自动创建持久化目录与预设数据库，支持 `up/down/restart/logs/status/db:sync`，方便用户覆盖 `meteroa.db` 后一键重启生效；
+3. 同步升级本地启动脚本 `start.bat` 与 `start.sh`，启动前自动执行目录创建与数据库表结构检查与同步；
+4. 更新 `DEPLOYMENT.md` 部署与数据恢复覆盖指南。
+
+
+
 
 
 

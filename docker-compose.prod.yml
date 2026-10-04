@@ -1,0 +1,38 @@
+services:
+  server:
+    image: meteroa/meteroa-server:latest
+    pull_policy: missing
+    container_name: meteroa-server
+    restart: unless-stopped
+    expose:
+      - "8001"
+    environment:
+      - PORT=8001
+      - NODE_ENV=production
+      - DATABASE_URL=file:../database/meteroa.db
+      - JWT_SECRET_KEY=meteroa-secret-key-production
+      - JWT_ALGORITHM=HS256
+      - JWT_EXPIRE_DAYS=7
+      - API_PREFIX=/api
+    volumes:
+      - ./data/database:/app/database
+      - ./data/uploads:/app/uploads
+    networks:
+      - meteroa-network
+
+  web:
+    image: meteroa/meteroa-adminweb:latest
+    pull_policy: missing
+    container_name: meteroa-adminweb
+    restart: unless-stopped
+    ports:
+      - "89:80"
+    depends_on:
+      - server
+    networks:
+      - meteroa-network
+
+networks:
+  meteroa-network:
+    name: meteroa-network
+    driver: bridge

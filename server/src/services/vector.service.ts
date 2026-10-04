@@ -12,8 +12,8 @@ import {
 import { prisma } from '../lib/prisma';
 import { getEmbedding, EMBEDDING_DIM } from './embedding.service';
 
-// 向量数据库本地持久化目录（位于 server/data/zvec 下，与 meteroa.db 同级隔离）
-const ZVEC_BASE_DIR = path.resolve(__dirname, '../../data/zvec');
+// 向量数据库本地持久化目录（位于 server/database/zvec 下，与 meteroa.db 同级隔离）
+const ZVEC_BASE_DIR = path.resolve(__dirname, '../../database/zvec');
 const COLLECTION_NAME = 'family_knowledge';
 const COLLECTION_PATH = path.join(ZVEC_BASE_DIR, COLLECTION_NAME);
 

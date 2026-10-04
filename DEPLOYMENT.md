@@ -186,28 +186,52 @@ PORT=8001
    JWT_EXPIRE_DAYS=7
    ```
 
-### 3.2 启动服务
+### 3.2 启动服务（支持两种方式）
+
+#### 方式 A：使用一键部署脚本（推荐：飞牛云 fnOS / Linux 服务器）
 
 ```bash
-# 进入项目目录
-cd familyhub
+# 赋予执行权限（首次）
+chmod +x deploy.sh
 
-# 启动服务（后台运行）
-docker-compose up -d
+# 一键就绪环境并启动容器
+./deploy.sh up
 
-# 验证服务状态
-docker-compose ps
-
-# 查看服务日志
-docker-compose logs -f backend
-docker-compose logs -f nginx
+# 常用运维指令
+./deploy.sh logs      # 查看实时运行日志
+./deploy.sh restart   # 重启服务（覆盖数据库文件后执行此项）
+./deploy.sh status    # 查看容器运行状态
+./deploy.sh down      # 停止服务
 ```
 
-### 3.3 服务访问
+#### 方式 B：原生 Docker Compose 命令
 
-- API 地址: `https://your-domain/api/`
-- Web 前端: `https://your-domain/`
-- 健康检查: `https://your-domain/api/health`
+```bash
+# 纯镜像生产运行（自动挂载本地 ./data 目录）
+sudo docker compose -f docker-compose.prod.yml up -d
+
+# 验证服务状态
+sudo docker compose -f docker-compose.prod.yml ps
+
+# 查看服务日志
+sudo docker compose -f docker-compose.prod.yml logs -f
+```
+
+### 3.3 数据库自动建表与文件覆盖迁移说明
+
+1. **自动创建（全新安装）**：
+   - 当 `./data/database/` 为空或没有 `meteroa.db` 时，后端容器启动时会自动执行 `npx prisma db push --skip-generate`，全自动创建所有数据表并初始化默认管理员（`admin` / `admin123456`）及分类字典，无需任何手动 SQL 操作。
+2. **后期数据库文件覆盖（数据迁移与恢复）**：
+   - 支持随时用备份或本地的 SQLite 数据库覆盖生产库；
+   - 操作方法：直接将你的 `meteroa.db` 文件复制并替换到 `./data/database/meteroa.db`；
+   - 替换完成后，执行 `./deploy.sh restart`（或 `sudo docker compose -f docker-compose.prod.yml restart server`）；
+   - 系统会自动校验表结构完整性并平滑加载既有数据，绝不冲刷、清空或损坏你的业务数据。
+
+### 3.4 服务访问
+
+- 管理后台 Web: `http://<服务器IP>:89`
+- 后端 API (内部): 容器暴露 `8001`，由管理后台 Nginx 统一反代网关转发
+- 健康检查: `http://<服务器IP>:89/api/health`
 
 ### 3.4 安全建议
 
