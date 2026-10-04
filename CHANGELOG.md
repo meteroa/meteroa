@@ -17,6 +17,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     - **Windows 批处理 (`start.bat`)**: 基于本地 `server` 和 `web` 目录原生启动服务，自动检测 Node.js 与包管理器（`pnpm`/`npm`），缺失依赖时自动安装，启动前自动创建数据目录并同步数据库结构，并在独立命令行窗口中分别并行运行后端服务（端口 `8001`）与管理员后台前端（Vite 开发服务）；
     - **Linux Shell 脚本 (`start.sh`)**: 支持本地 `server` 与 `web` 目录后台进程启动、启动前自动检查并同步数据库表结构、运行日志定向输出至 `logs/` 目录、保存进程 PID 并通过 `trap` 监听退出信号实现一键停止与进程资源清理；
 
+### Removed
+- **清理工程无用文件、编译产物与测试代码**:
+  - **废弃测试用例与依赖**: 移除 `server/src/__tests__/` 全量单元/集成测试文件与 `server/vitest.config.ts`，从 `server/package.json` 中清理 `vitest`、`supertest` 等测试依赖与命令，工程结构更简洁轻量；
+  - **残留数据库与构建产物**: 清理 `web/meteroa.db`（前端误存的废弃数据库文件）、`mobile/dist/` 构建产物目录及服务端 `meteroa.db-journal` 碎片；
+  - **历史过渡阶段文档**: 移除已过时的阶段性架构梳理报告 `architecture_report.md` 与早期进度表 `FamilyHub-Development-Plan.md`，保持工程文档精炼可信。
+
 ### Changed
 - **项目通用开发规范全量文字精简与条例结构化 (`项目通用开发规范.md`)**:
   - 对 9 大核心章节进行系统性语言提炼与降噪，剔除冗余描述性铺垫，精炼为高信息密度的准则条款，大幅提升规范查阅与工程执行效率。

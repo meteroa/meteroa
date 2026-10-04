@@ -140,6 +140,22 @@
 2. 保持 9 大核心主题与技术要求 100% 完整，剔除冗长叙述性废话，收敛为言简意赅的高密度执行条款；
 3. 同步更新 CHANGELOG.md 保持演进闭环。
 
+---
+
+## 2026-10-04 16:25
+
+**指令原文：**
+> 清理项目中的无用文件和测试文件
+
+**需求归纳：**
+1. 经确认，彻底清理 3 类无用与测试资产：
+   - 前端残留废弃数据库 `web/meteroa.db`、`mobile/dist/` 构建产物与临时数据库日志碎片；
+   - 后端全部测试代码（`server/src/__tests__/` 全量单元/集成测试用例、`server/vitest.config.ts`），并同步清理 `server/package.json` 中的废弃测试依赖与脚本；
+   - 历史阶段性报告与规划文档（`architecture_report.md`、`FamilyHub-Development-Plan.md`）；
+2. 保持核心产品需求文档 `FamilyHub-需求文档.md` 与最新通用规范；
+3. 同步更新 CHANGELOG.md 保持演进闭环。
+
+
 
 
 
