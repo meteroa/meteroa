@@ -4,14 +4,9 @@
 
     <!-- Family Switcher Strip -->
     <view class="family-switch" @click="openSwitchModal" v-if="hasFamilyId">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#5f6368" stroke-width="2">
-        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-        <polyline points="9 22 9 12 15 12 15 22"/>
-      </svg>
+      <text class="switch-home-icon">🏠</text>
       <text class="family-switch-text">{{ familyName || '幸福之家' }} · {{ members.length }} 位成员</text>
-      <svg class="arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8f9499" stroke-width="2">
-        <polyline points="6 9 12 15 18 9"/>
-      </svg>
+      <text class="switch-chevron">▾</text>
     </view>
 
     <!-- Content -->
@@ -139,9 +134,7 @@
                 </text>
                 <view class="todo-enter-btn">
                   <text class="todo-enter-text">待办中心</text>
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                    <polyline points="9 18 15 12 9 6"/>
-                  </svg>
+                  <text class="todo-enter-arrow">›</text>
                 </view>
               </view>
             </view>
@@ -977,8 +970,16 @@ onUnload(() => {
   font-weight: 500;
 }
 
-.arrow {
+.switch-home-icon {
+  font-size: 28rpx;
+  line-height: 1;
+}
+
+.switch-chevron {
   margin-left: auto;
+  font-size: 28rpx;
+  color: #8f9499;
+  line-height: 1;
 }
 
 .content-scroll {
@@ -1415,6 +1416,12 @@ onUnload(() => {
   color: #ffffff;
   font-weight: 600;
   transition: opacity 0.2s;
+}
+
+.todo-enter-arrow {
+  font-size: 32rpx;
+  line-height: 1;
+  color: #ffffff;
 }
 
 /* ── 轮播图圆点指示器 ── */

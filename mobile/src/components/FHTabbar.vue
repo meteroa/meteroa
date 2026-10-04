@@ -18,7 +18,7 @@
       <!-- AI 助手（居中突出，不透明藏青底 + 定稿法阵图标） -->
       <view class="fh-fab-item ai" @click="handleSubClick('ai')">
         <view class="fh-fab-circle ai-circle">
-          <FHAiLogo :size="100" />
+          <FHAiLogo :size="56" />
         </view>
         <text class="fh-fab-label ai-label">AI助手</text>
       </view>
@@ -55,7 +55,10 @@
       <!-- 自定义 tab 图标（emoji，避免字体子集缺失导致车辆/我的图标不显示） -->
       <template #item="{ isactive, children }">
         <view class="fh-tab-item">
-          <view class="fh-tab-icon" :class="{ 'fh-tab-icon--car': children.icon?.startsWith('car') }">{{ tabIconEmoji(children.icon) }}</view>
+          <view class="fh-tab-icon" :class="{ 'fh-tab-icon--car': children.icon?.startsWith('car') }">
+            {{ tabIconEmoji(children.icon) }}
+            <view v-if="isMyTab(children) && unreadBadgeCount > 0" class="fh-tab-badge">{{ unreadBadgeCount > 99 ? '99+' : unreadBadgeCount }}</view>
+          </view>
           <text class="fh-tab-text" :style="{ color: isactive ? '#07c160' : '#9ca3af' }">{{ children.title }}</text>
         </view>
       </template>
@@ -73,12 +76,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, onMounted } from "vue";
 import GlobalRefuelModal from "./GlobalAddModals/GlobalRefuelModal.vue";
 import GlobalAccountingModal from "./GlobalAddModals/GlobalAccountingModal.vue";
 import GlobalTodoModal from "./GlobalAddModals/GlobalTodoModal.vue";
 import GlobalEventModal from "./GlobalAddModals/GlobalEventModal.vue";
 import FHAiLogo from "./FHAiLogo.vue";
+import { useNotificationStore } from "../stores/notification";
 
 const props = defineProps<{
   current: number;
@@ -89,6 +93,15 @@ const emit = defineEmits<{
 }>();
 
 const STORAGE_KEY = "familyhub_tabbar_config";
+
+const notifyStore = useNotificationStore();
+const unreadBadgeCount = computed(() => (notifyStore.notifyEnabled === 1 ? notifyStore.unreadCount : 0));
+
+// 判断是否为「我的」Tab（可能被用户重排/改图标，故同时按 key 与文案兜底）
+function isMyTab(children: any): boolean {
+  const icon = children?.icon || "";
+  return children?.key === "my" || icon.startsWith("user-") || children?.title === "我的";
+}
 
 const currentIndex = ref(props.current);
 const expanded = ref(false);
@@ -229,6 +242,11 @@ function onModalSuccess() {
     currentPage.$vm.loadRecords();
   }
 }
+
+onMounted(() => {
+  // 首轮拉取未读数 + 启动 30s 轮询（幂等，多页面共享同一 store）
+  notifyStore.init();
+});
 </script>
 
 <style scoped>
@@ -256,6 +274,26 @@ function onModalSuccess() {
 .fh-tab-icon {
   font-size: 44rpx;
   line-height: 1;
+  position: relative;
+}
+
+/* 「我的」Tab 未读系统消息角标 */
+.fh-tab-badge {
+  position: absolute;
+  top: -10rpx;
+  right: -24rpx;
+  min-width: 32rpx;
+  height: 32rpx;
+  line-height: 32rpx;
+  padding: 0 10rpx;
+  border-radius: 20rpx;
+  background: #fa5151;
+  color: #ffffff;
+  font-size: 20rpx;
+  font-weight: 700;
+  text-align: center;
+  box-sizing: border-box;
+  border: 2rpx solid #ffffff;
 }
 
 .fh-tab-icon--car {
@@ -348,6 +386,7 @@ function onModalSuccess() {
   color: #ffffff;
   box-shadow: 0 8rpx 32rpx rgba(0, 0, 0, 0.2);
   transition: transform 0.1s ease;
+  overflow: hidden;
 }
 
 .fh-fab-circle:active {

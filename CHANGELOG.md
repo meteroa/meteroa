@@ -7,6 +7,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- **新增阿里向量数据库 Zvec 嵌入式引擎与家庭专属 RAG 语义检索系统 (全栈建设完成)**:
+  - **核心引擎选型与架构设计 (`server/src/services/vector.service.ts`)**: 引入阿里开源进程内原生向量数据库 `@zvec/zvec`（基于阿里自研 Proxima 向量检索引擎核心），原生支持 Windows/Linux/macOS；向量集合与索引数据严格落盘至 `server/data/zvec/family_knowledge`，契合开发规范第 2.4 条 SQLite 与向量持久化隔离标准；
+  - **云端/本地双模态向量化管线 (`server/src/services/embedding.service.ts`)**: 统一 1024 维特征向量空间；自动对接云端 `text-embedding-v3` 等大模型向量化接口，并内嵌本地确定性 N-Gram 字符级 L2 正则化 Embedding 引擎，在网络离线或无 API Key 场景下保障向量计算零中断平滑兜底；
+  - **全维度家庭非结构化知识沉淀与一键同步**: 覆盖家庭日志（`FamilyLog`）、备忘笔记（`FamilyNote`）、灵感菜谱（`FamilyRecipe`）、人情礼薄（`GiftRecord`）、家庭资产（`FamilyAsset`）五大业务实体；支持按家庭隔离索引与一键全量知识库扫描建库；
+  - **AI 助手知识记忆增强与 RAG 链路闭环 (`server/src/routes/ai.routes.ts`, `server/src/routes/vector.routes.ts`)**: 在 AI 助手对话端点中集成基于 Zvec 的向量检索能力（新增 `knowledge_query` 意图与智能召回），自动召回高相关真实家庭数据进行事实问答；
+  - **Web 管理后台向量数据库控制台与试验台 (`web/src/views/admin/VectorView.vue`, `web/src/api/vector.ts`)**: 新增「向量数据库」管理视图与导航菜单，提供向量引擎与持久化状态指标卡、一键知识库全量同步、语义向量搜索实验室（支持类型过滤与 Top-K 调节）、以及端到端 RAG 问答测试工作台；
+  - **Docker 容器化构建与原生依赖加固 (`server/Dockerfile`)**: 在 Alpine 镜像中增补 `libstdc++` 动态链接库，确保阿里 Zvec 原生 N-API 驱动在容器内平稳加载，并预置 `data/zvec` 持久化存储子目录。
+- **新增「人情礼薄」核心功能模块 (全栈同步上线)**:
+  - **业务数据模型 (`server/prisma/schema.prisma`)**: 新增 `GiftPerson`（亲友档案）与 `GiftRecord`（礼薄明细）数据表与 Prisma 迁移，支持随礼/收礼双向记账、实物礼品说明、农历支持、回礼金额/实物平衡追踪；
+  - **服务端 API (`server/src/routes/gift-record.routes.ts`, `admin.routes.ts`)**: 开放亲友档案 CRUD、礼薄往来记录分页检索、多维统计汇总、批量删除，并在添加随礼时支持联动自动创建赴宴提醒待办（`FamilyTodo`）；
+  - **Web 管理后台 (`web/src/views/admin/GiftLedgerView.vue`)**: 新增「人情礼薄」视图，标配总随礼、总收礼、往来净结余核心指标卡，提供单行复合查询工具栏、批量删除确认、分页器与亲友档案管理；
+  - **移动端 Uni-app (`mobile/src/pages/gift-book/index.vue`)**: 在模块注册表（`modules.js`）与路由（`pages.json`）中注册 `gift_book`，提供人情收支概览卡、彩色圆点卡片时间轴、一键拨号与复制微信、记一笔弹窗与赴宴待办联动。
+- **项目通用规范审查治理与部署同步审查规则落地**:
+  - **技术栈变更部署同步审查规范 (`项目通用开发规范.md`)**: 在规范第 2 条增设第 5 款，强制规定当技术栈、数据存储引擎或引入包含 C/C++ 原生扩展（Native Addon / N-API）的新依赖变更时，必须同步对 Dockerfile 运行时动态库、docker-compose 目录级卷挂载、跨 CPU 架构兼容、Nginx 反代与零冗余进程原则进行全流程闭环审查；
+  - **规则硬化 (`项目通用开发规范.md`, `GEMINI.md`)**: 在规范文档第 4、9 条及 IDE 通用规则中增设“临时与测试文件严格统一放置与用毕即清（Zero Stray Files）”硬性规则；
+  - **仓库净化**: 彻底清理服务端根目录遗留的 `tmp_*` 临时脚本与旧编译碎片，更新 `.gitignore` 隔离 `.codegraph/`、`.hbuilderx/`、`tmp_*`；
+  - **交互资产沉淀 (`prompts-log.md`)**: 依据开发规范第 9.2 条建立 Prompt 资产日志文件，集中沉淀用户指令诉求。
 - **H5 移动端首页顶部滑动卡片体验增强与指标扩充 (`mobile/src/pages/tabbar/home/index.vue`)**:
   - **轮播指示器点标**: 顶部滑动卡下方新增响应式指示器，随滑动在两卡间平滑展开与切换（财务卡对应翡翠绿，待办卡对应科技蓝紫）；
   - **财务收支卡内容充实**: 顶部增加公历日期、农历日期（如“农历七月25日”）及实时天气；中间展示净结余与储蓄率/蓄水充盈健康度胶囊；加入支出使用进度条与当期记账笔数；底部集成收入、支出及主要开销/日均三列毛玻璃洞察卡；

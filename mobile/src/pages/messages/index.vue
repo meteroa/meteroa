@@ -4,10 +4,46 @@
 
     <!-- Type tabs -->
     <view class="type-nav">
-      <view v-for="t in tabs" :key="t.value" :class="['type-tab', { active: currentType === t.value }]" @click="currentType = t.value; loadMessages()">{{ t.label }}</view>
+      <view
+        v-for="t in tabs"
+        :key="t.value"
+        :class="['type-tab', { active: currentType === t.value }]"
+        @click="switchTab(t.value)"
+      >
+        {{ t.label }}
+        <view v-if="t.value === 'private' && privateTotalUnread > 0" class="private-unread-pill">{{ privateTotalUnread > 99 ? '99+' : privateTotalUnread }}</view>
+      </view>
     </view>
 
-    <scroll-view scroll-y class="content-scroll">
+    <!-- 私信会话列表 -->
+    <scroll-view v-if="currentType === 'private'" scroll-y class="content-scroll">
+      <view v-if="threads.length === 0" class="empty-card">
+        <text class="empty-text">还没有私信，点下方会话或留言板发起</text>
+      </view>
+
+      <view
+        v-for="t in threads"
+        :key="t.partner.id + t.partner.role"
+        class="thread-item"
+        @click="openThread(t)"
+      >
+        <view class="thread-avatar" :class="{ admin: t.partner.role === 'admin' }">
+          <text>{{ t.partner.role === 'admin' ? '管' : (t.partner.nickname || '?').charAt(0).toUpperCase() }}</text>
+        </view>
+        <view class="thread-main">
+          <view class="thread-head">
+            <text class="thread-name">{{ t.partner.nickname }}</text>
+            <text class="thread-time" v-if="t.last">{{ formatTime(t.last.createdAt) }}</text>
+          </view>
+          <text class="thread-preview">{{ t.last ? t.last.content : '暂无消息，点击发起私信' }}</text>
+        </view>
+        <view v-if="t.unread > 0" class="thread-badge">{{ t.unread > 99 ? '99+' : t.unread }}</view>
+      </view>
+      <view style="height: calc(200rpx + env(safe-area-inset-bottom) + 40rpx);"></view>
+    </scroll-view>
+
+    <!-- 留言板 feed -->
+    <scroll-view v-else scroll-y class="content-scroll">
       <view v-if="messages.length === 0" class="empty-card">
         <text class="empty-text">{{ currentType === 'photo' ? '还没有照片，点右下角相机上传' : '还没有消息，来留个言吧' }}</text>
       </view>
@@ -30,8 +66,8 @@
       <view style="height: calc(200rpx + env(safe-area-inset-bottom) + 40rpx);"></view>
     </scroll-view>
 
-    <!-- Composer -->
-    <view class="composer">
+    <!-- Composer (私信模式隐藏，私信在会话页内发送) -->
+    <view class="composer" v-if="currentType !== 'private'">
       <view class="composer-type-row">
         <view v-for="t in composeTypes" :key="t.value" :class="['compose-type', { active: composeType === t.value }]" @click="composeType = t.value">{{ t.label }}</view>
         <view class="camera-btn" @click="pickImage">
@@ -59,7 +95,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { ref } from "vue";
+import { onShow } from "@dcloudio/uni-app";
 import FHHeader from "../../components/FHHeader.vue";
 import FHTabbar from "../../components/FHTabbar.vue";
 import FHMentionTextarea from "../../components/FHMentionTextarea.vue";
@@ -72,6 +109,7 @@ const tabs = [
   { label: "心情", value: "mood" },
   { label: "照片", value: "photo" },
   { label: "公告", value: "announcement" },
+  { label: "私信", value: "private" },
 ];
 const composeTypes = [
   { label: "留言", value: "message" },
@@ -82,6 +120,36 @@ const currentType = ref("all");
 const messages = ref<any[]>([]);
 const composeType = ref("message");
 const composeText = ref("");
+
+const threads = ref<any[]>([]);
+const privateTotalUnread = ref(0);
+
+function switchTab(v: string) {
+  currentType.value = v;
+  if (v === "private") {
+    loadThreads();
+  } else {
+    loadMessages();
+  }
+}
+
+async function loadThreads() {
+  try {
+    const res = await api.getPrivateThreads();
+    if (res.code === 200 && res.data) {
+      threads.value = res.data.items || [];
+      privateTotalUnread.value = res.data.totalUnread || 0;
+    }
+  } catch { /* ignore */ }
+}
+
+function openThread(t: any) {
+  const role = t.partner.role === "admin" ? "admin" : "member";
+  const id = role === "member" ? t.partner.id : "";
+  uni.navigateTo({
+    url: `/pages/messages/chat?withRole=${role}&withId=${id}&name=${encodeURIComponent(t.partner.nickname || "会话")}`,
+  });
+}
 
 function avatarOf(m: any) {
   if (m.avatar) return "🖼️";
@@ -179,17 +247,33 @@ function onLongPress(m: any) {
   });
 }
 
-onMounted(() => { loadMessages(); });
+onShow(() => {
+  // 从私信会话页返回时同步刷新会话列表与未读
+  if (currentType.value === "private") loadThreads();
+  else loadMessages();
+});
 </script>
 
 <style scoped>
 .page-wrap { display: flex; flex-direction: column; height: 100vh; background: #f6f7f8; overflow: hidden; box-sizing: border-box; }
 
-.type-nav { display: flex; background: #ffffff; padding: 8rpx 16rpx; gap: 8rpx; }
-.type-tab { flex: 1; text-align: center; padding: 14rpx 0; border-radius: 16rpx; font-size: 26rpx; font-weight: 600; color: #5f6368; }
+.type-nav { display: flex; background: #ffffff; padding: 8rpx 16rpx; gap: 8rpx; position: relative; }
+.type-tab { flex: 1; text-align: center; padding: 14rpx 0; border-radius: 16rpx; font-size: 26rpx; font-weight: 600; color: #5f6368; position: relative; }
 .type-tab.active { background: #ec4899; color: #fff; }
+.private-unread-pill { position: absolute; top: 4rpx; right: 6rpx; min-width: 30rpx; height: 30rpx; line-height: 30rpx; padding: 0 8rpx; border-radius: 16rpx; background: #fa5151; color: #fff; font-size: 18rpx; font-weight: 700; box-sizing: border-box; }
 
 .content-scroll { flex: 1; height: 0; overflow-y: auto; padding: 24rpx; box-sizing: border-box; }
+
+/* 私信会话列表 */
+.thread-item { display: flex; align-items: center; gap: 16rpx; background: #ffffff; border-radius: 20rpx; padding: 20rpx 24rpx; margin-bottom: 16rpx; box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.03); position: relative; }
+.thread-avatar { width: 88rpx; height: 88rpx; border-radius: 50%; background: #ec4899; color: #fff; font-size: 34rpx; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.thread-avatar.admin { background: #1e3a8a; }
+.thread-main { flex: 1; min-width: 0; }
+.thread-head { display: flex; align-items: center; justify-content: space-between; }
+.thread-name { font-size: 30rpx; font-weight: 600; color: #1a1a1a; }
+.thread-time { font-size: 22rpx; color: #9ca3af; }
+.thread-preview { display: block; margin-top: 6rpx; font-size: 26rpx; color: #8f9499; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thread-badge { position: absolute; top: 16rpx; right: 16rpx; min-width: 36rpx; height: 36rpx; line-height: 36rpx; padding: 0 10rpx; border-radius: 20rpx; background: #fa5151; color: #fff; font-size: 22rpx; font-weight: 700; text-align: center; box-sizing: border-box; }
 
 .msg-item { display: flex; gap: 16rpx; margin-bottom: 24rpx; }
 .msg-avatar { width: 64rpx; height: 64rpx; border-radius: 50%; background: #eef2f7; display: flex; align-items: center; justify-content: center; font-size: 30rpx; flex-shrink: 0; }

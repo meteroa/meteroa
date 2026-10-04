@@ -5,6 +5,7 @@ import { authMiddleware } from '../middleware/auth';
 import { success } from '../utils/response';
 import { asyncHandler, AppError } from '../middleware/error';
 import { callChatCompletion, callVisionCompletion, parseLooseJson, getAiConfig } from '../services/ai.service';
+import { searchKnowledge } from '../services/vector.service';
 import { config } from '../config';
 
 const router = Router();
@@ -512,8 +513,45 @@ async function executeAction(
       };
     }
 
-    default:
+    case 'knowledge_query':
+    case 'chat':
+    default: {
+      // 尝试通过 Zvec 向量数据库检索家庭本地知识（日志、笔记、菜谱、礼簿、资产）
+      try {
+        const retrieval = await searchKnowledge({ familyId, query: userMessage, topK: 3 });
+        const relevantDocs = retrieval.items.filter((item) => item.score > 0.15);
+        if (relevantDocs.length > 0) {
+          const contextChunks = relevantDocs.map(
+            (item, index) =>
+              `[知识片段 ${index + 1}] (${item.docType} | ${item.date || '未知日期'})\n标题: ${item.title}\n内容: ${item.content}`
+          );
+          const ragPrompt = [
+            `用户问题：${userMessage}`,
+            '家庭向量知识库（阿里 Zvec 引擎召回）返回以下高度相关的真实记录：',
+            contextChunks.join('\n\n'),
+            '请扮演“觅途家”智能家庭生活管家。依据上述召回的真实家庭数据，自然亲切且客观地回答用户的问题。如涉及人情礼簿、备忘录、菜谱或资产，请指出具体名称和关键事实。',
+          ].join('\n\n');
+
+          const reply = await callChatCompletion({
+            system: '你是觅途家智能家庭生活管家，请根据提供的家庭知识库真实片段客观贴心地回答。',
+            user: ragPrompt,
+            temperature: 0.3,
+          });
+
+          return {
+            reply,
+            executed: {
+              action: 'knowledge_retrieval',
+              detail: `已通过 Zvec 向量检索召回 ${relevantDocs.length} 条关联家庭记录`,
+            },
+          };
+        }
+      } catch (vecErr) {
+        console.warn('[AI] Zvec knowledge retrieval fallback:', vecErr);
+      }
+
       return { reply: intent.reply || '你好，我是觅途家生活管家，有什么可以帮您？', executed: null };
+    }
   }
 }
 
@@ -588,7 +626,8 @@ router.post(
       '3. create_todo (创建待办)：params {title, dueDate?:"YYYY-MM-DD", priority?:0普通|1高|2紧急}',
       '4. create_event (记录家庭事件)：params {title, date?:"YYYY-MM-DD默认今天", content?:描述}',
       '5. create_date (记录重要日期)：params {title, date:"YYYY-MM-DD", repeatYearly?:bool}',
-      '6. chat (日常寒暄与建议)：params {}',
+      '6. knowledge_query (家庭知识检索)：当用户询问日记往事、备忘笔记、灵感菜谱做法、人情礼簿(谁送了多少礼/随礼给谁/回礼)、家庭资产位置或配置等非表格统计问题时，使用此 action。params: {}',
+      '7. chat (日常寒暄与建议)：params {}',
       `当前时间基准：今天是 ${todayStr()}，昨天是 ${yesterdayStr()}，当前月份是 ${currentMonth()}。`,
       `支出类目可选：${expenseCats}`,
       `收入类目可选：${incomeCats}`,

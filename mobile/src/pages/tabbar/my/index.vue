@@ -47,7 +47,7 @@
         <view class="menu-item" @click="navigateTo('/pages/notification/index')">
           <view class="icon-wrap bg-orange">🔔</view>
           <text class="menu-label">系统消息</text>
-          <span class="menu-badge" v-if="unreadCount > 0">{{ unreadCount }}</span>
+          <span class="menu-badge" v-if="sysMsgBadge > 0">{{ sysMsgBadge }}</span>
           <tm-icon name="arrow-right-s-line" size="16" color="#d1d5db"></tm-icon>
         </view>
         
@@ -73,7 +73,7 @@
         <view class="menu-item">
           <view class="icon-wrap bg-grey">🔔</view>
           <text class="menu-label">通知推送</text>
-          <tm-switch v-model="notifyPush" color="#1fbe6b"></tm-switch>
+          <tm-switch :model-value="notifyPush" @change="onNotifyPushChange" color="#1fbe6b"></tm-switch>
         </view>
         
         <view class="menu-item" @click="navigateTo('/pages/settings/index')">
@@ -141,9 +141,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from "vue";
+import { ref, computed, watch } from "vue";
+import { onShow } from "@dcloudio/uni-app";
 import FHHeader from "../../../components/FHHeader.vue";
 import FHTabbar from "../../../components/FHTabbar.vue";
+import { useNotificationStore } from "../../../stores/notification";
 
 const goBack = () => {
   const pages = getCurrentPages();
@@ -155,28 +157,47 @@ const goBack = () => {
 };
 import { api } from "../../../utils/api";
 
+const notifyStore = useNotificationStore();
+
 const userInfo = ref<any>({});
 const familyName = ref("");
 const userRoleLabel = ref("");
 const inviteCodeVal = ref("");
-const unreadCount = ref(0);
 
 const showEditProfile = ref(false);
 const editForm = ref({ nickname: "", phone: "", birthday: "", gender: "male", password: "", newPassword: "" });
-const notifyPush = ref(true);
 
 const avatarLetter = computed(() => (userInfo.value.nickname || "?").charAt(0).toUpperCase());
+
+// 系统消息角标：与全局通知 store 保持一致，关闭推送时隐藏
+const sysMsgBadge = computed(() => (notifyStore.notifyEnabled === 1 ? notifyStore.unreadCount : 0));
+
+// 通知推送开关：读全局 store（与后端 User.notifyEnabled 同步）
+const notifyPush = computed(() => notifyStore.notifyEnabled === 1);
+
+function onNotifyPushChange(val: any) {
+  const v = val === true || val === 1 || val === "1";
+  uni.showLoading({ title: v ? "开启推送" : "关闭推送" });
+  notifyStore.setNotifyEnabled(v).finally(() => uni.hideLoading());
+  if (!v) {
+    uni.showToast({ title: "已关闭推送，不再接收系统消息", icon: "none" });
+  }
+}
 
 function navigateTo(url: string) { uni.navigateTo({ url }); }
 
 async function loadProfile() {
-  try { 
-    const res = await api.getUserInfo(); 
+  try {
+    const res = await api.getUserInfo();
     if (res.code === 200 && res.data) {
       userInfo.value = res.data;
+      // 推送开关以后端为准
+      if (res.data.notifyEnabled === 0 || res.data.notifyEnabled === 1) {
+        notifyStore.notifyEnabled = res.data.notifyEnabled;
+      }
     }
   } catch { /* ignore */ }
-  
+
   try {
     const res = await api.getCurrentFamily();
     if (res.code === 200 && res.data) {
@@ -188,13 +209,6 @@ async function loadProfile() {
           ? "创建者"
           : (currentMember.role === 1 ? "管理员" : "成员");
       }
-    }
-  } catch { /* ignore */ }
-
-  try {
-    const res = await api.getNotifications();
-    if (res.code === 200 && res.data) {
-      unreadCount.value = res.data.filter((n: any) => n.isRead === 0).length;
     }
   } catch { /* ignore */ }
 }
@@ -242,6 +256,7 @@ async function handleExportData() {
     uni.hideLoading();
     if (res.code === 200 && res.data) {
       const json = JSON.stringify(res.data, null, 2);
+      // H5：浏览器下载 JSON 文件
       // #ifdef H5
       const blob = new Blob([json], { type: "application/json" });
       const url = URL.createObjectURL(blob);
@@ -252,7 +267,57 @@ async function handleExportData() {
       URL.revokeObjectURL(url);
       uni.showToast({ title: "导出完成，已下载 JSON 文件", icon: "success" });
       // #endif
-      // #ifndef H5
+      // APP：从 /data/export/download 下载并落到系统「下载」目录
+      // #ifdef APP-PLUS
+      const token = uni.getStorageSync("familyhub_token");
+      uni.downloadFile({
+        url: api.exportDownloadUrl("all"),
+        header: token ? { Authorization: `Bearer ${token}` } : {},
+        success: (dl) => {
+          if (dl.statusCode !== 200 || !dl.tempFilePath) {
+            uni.showToast({ title: "导出失败", icon: "none" });
+            return;
+          }
+          const filename = `familyhub_export_${Date.now()}.json`;
+          if (typeof plus !== "undefined") {
+            plus.io.resolveLocalFileSystemURL("_downloads", (droot: any) => {
+              plus.io.resolveLocalFileSystemURL(dl.tempFilePath, (tentry: any) => {
+                tentry.copyTo(
+                  droot,
+                  filename,
+                  () => {
+                    const savedPath = plus.io.convertAbsoluteFileSystem("_downloads/" + filename);
+                    uni.showModal({
+                      title: "导出成功",
+                      content: `已保存到系统下载目录：${filename}`,
+                      confirmText: "打开",
+                      cancelText: "取消",
+                      success: (r) => {
+                        if (r.confirm && plus.runtime.openFile) {
+                          plus.runtime.openFile(savedPath || "_downloads/" + filename);
+                        }
+                      },
+                    });
+                  },
+                  () => uni.showToast({ title: "写入下载目录失败", icon: "none" })
+                );
+              }, () => uni.showToast({ title: "读取导出文件失败", icon: "none" }));
+            }, () => uni.showToast({ title: "无法访问下载目录", icon: "none" }));
+          } else {
+            uni.setClipboardData({
+              data: dl.tempFilePath,
+              success: () => uni.showToast({ title: "已复制临时文件路径", icon: "success" }),
+            });
+          }
+        },
+        fail: () => {
+          uni.hideLoading();
+          uni.showToast({ title: "导出失败", icon: "none" });
+        },
+      });
+      // #endif
+      // 其它小程序端：剪贴板回退
+      // #ifdef MP-WEIXIN
       uni.setClipboardData({
         data: json,
         success: () => uni.showToast({ title: "数据已复制到剪贴板（可粘贴保存）", icon: "success" }),
@@ -267,7 +332,36 @@ async function handleExportData() {
   }
 }
 
+function doImport(data: any) {
+  uni.showLoading({ title: "导入中..." });
+  api.importData(data)
+    .then((res: any) => {
+      uni.hideLoading();
+      if (res.code === 200) {
+        const c = res.data?.counts || {};
+        uni.showToast({ title: `导入完成：账目${c.records || 0} 待办${c.todos || 0} 资产${c.assets || 0}`, icon: "success" });
+      } else {
+        uni.showToast({ title: res.msg || "导入失败", icon: "none" });
+      }
+    })
+    .catch(() => {
+      uni.hideLoading();
+      uni.showToast({ title: "导入失败", icon: "none" });
+    });
+}
+
+function parseImportText(text: string) {
+  try {
+    const data = JSON.parse(String(text).replace(/^﻿/, ""));
+    doImport(data);
+  } catch {
+    uni.hideLoading();
+    uni.showToast({ title: "文件解析失败，请选择导出的 JSON", icon: "none" });
+  }
+}
+
 function handleImportData() {
+  // H5：文件选择器
   // #ifdef H5
   const input = document.createElement("input");
   input.type = "file";
@@ -277,29 +371,43 @@ function handleImportData() {
     if (!file) return;
     try {
       const text = await file.text();
-      const data = JSON.parse(text);
-      uni.showLoading({ title: "导入中..." });
-      const res = await api.importData(data);
-      uni.hideLoading();
-      if (res.code === 200) {
-        const c = res.data?.counts || {};
-        uni.showToast({ title: `导入完成：账目${c.records || 0} 待办${c.todos || 0} 资产${c.assets || 0}`, icon: "success" });
-      } else {
-        uni.showToast({ title: res.msg || "导入失败", icon: "none" });
-      }
+      parseImportText(text);
     } catch {
-      uni.hideLoading();
-      uni.showToast({ title: "文件解析失败，请选择导出的 JSON", icon: "none" });
+      uni.showToast({ title: "文件读取失败", icon: "none" });
     }
   };
   input.click();
   // #endif
+  // APP：系统文件选择器 + 读取内容
+  // #ifdef APP-PLUS
+  uni.chooseFile({
+    count: 1,
+    extension: ["json"],
+    type: "file",
+    success: (r: any) => {
+      const path = r.tempFiles && r.tempFiles[0] ? r.tempFiles[0].path : r.tempFilePaths[0];
+      if (!path) return;
+      plus.io.resolveLocalFileSystemURL(path, (entry: any) => {
+        entry.file((file: any) => {
+          const reader = new plus.io.FileReader();
+          reader.onloadend = (e: any) => parseImportText(e.target.result || "");
+          reader.readAsText(file, "utf-8");
+        }, () => uni.showToast({ title: "读取文件失败", icon: "none" }));
+      }, () => uni.showToast({ title: "读取文件失败", icon: "none" }));
+    },
+  });
+  // #endif
+  // 其它端
   // #ifndef H5
-  uni.showToast({ title: "导入暂仅支持 H5 端", icon: "none" });
+  // #ifndef APP-PLUS
+  uni.showToast({ title: "导入暂仅支持 H5 / App 端", icon: "none" });
+  // #endif
   // #endif
 }
 
 function handleLogout() {
+  notifyStore.stopPolling();
+  notifyStore.$reset();
   uni.showModal({ title: "确认退出", content: "退出后需要重新登录", success: (r) => {
     if (r.confirm) { uni.removeStorageSync("familyhub_token"); uni.removeStorageSync("familyhub_user"); uni.reLaunch({ url: "/pages/login/index" }); }
   }});
@@ -318,7 +426,12 @@ watch(showEditProfile, (val) => {
   }
 });
 
-onMounted(() => { loadProfile(); });
+onShow(() => {
+  // 每次进入页面都刷新：从系统消息页返回后角标即时清零
+  notifyStore.refreshPref();
+  notifyStore.load();
+  loadProfile();
+});
 </script>
 
 <style scoped>

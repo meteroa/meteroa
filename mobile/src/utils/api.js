@@ -658,6 +658,27 @@ export const api = {
     return request(`/messages/${id}`, "DELETE");
   },
 
+  // Private Messages (私信：成员↔成员 / 成员↔管理员)
+  getPrivateThreads() {
+    return request("/messages/private/threads");
+  },
+  getPrivateMessages(withRole, withId) {
+    let q = `?withRole=${withRole || "member"}`;
+    if (withId) q += `&withId=${withId}`;
+    return request(`/messages/private${q}`);
+  },
+  sendPrivateMessage(data) {
+    return request("/messages/private", "POST", data);
+  },
+  readPrivateMessages(withRole, withId) {
+    return request("/messages/private/read-all", "POST", { withRole, withId });
+  },
+
+  // 数据导出文件下载地址（配合 uni.downloadFile 落盘）
+  exportDownloadUrl(scope = "all") {
+    return `${config.baseUrl}/data/export/download?scope=${scope}`;
+  },
+
   // ── 智惠采买 (Receipts & Price Comparison) ──────────────────
   getReceipts(params = {}) {
     const q = Object.entries(params)
@@ -741,6 +762,47 @@ saveRecipeBatch(recipes) {
   },
   aiGenerateRecipe(data) {
     return request("/ai/generate-recipe", "POST", data);
+  },
+
+  // ── 人情礼薄 (Gift Ledger) ──────────────────────────────────
+  getGiftRecords(params) {
+    const q = params
+      ? Object.entries(params)
+          .filter(([, v]) => v !== undefined && v !== null && v !== '')
+          .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+          .join('&')
+      : '';
+    return request(`/gift/records${q ? '?' + q : ''}`);
+  },
+  createGiftRecord(data) {
+    return request("/gift/records", "POST", data);
+  },
+  updateGiftRecord(id, data) {
+    return request(`/gift/records/${id}`, "PUT", data);
+  },
+  deleteGiftRecord(id) {
+    return request(`/gift/records/${id}`, "DELETE");
+  },
+  getGiftPersons(params) {
+    const q = params
+      ? Object.entries(params)
+          .filter(([, v]) => v !== undefined && v !== null && v !== '')
+          .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+          .join('&')
+      : '';
+    return request(`/gift/persons${q ? '?' + q : ''}`);
+  },
+  createGiftPerson(data) {
+    return request("/gift/persons", "POST", data);
+  },
+  updateGiftPerson(id, data) {
+    return request(`/gift/persons/${id}`, "PUT", data);
+  },
+  deleteGiftPerson(id) {
+    return request(`/gift/persons/${id}`, "DELETE");
+  },
+  getGiftStats() {
+    return request("/gift/stats");
   },
 };
 

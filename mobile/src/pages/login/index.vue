@@ -5,19 +5,7 @@
       <!-- Brand Hero -->
       <view class="brand-hero">
         <view class="brand-logo">
-          <svg viewBox="0 0 100 100" fill="none">
-            <circle cx="50" cy="50" r="46" fill="#1a1d2e"/>
-            <circle cx="50" cy="50" r="42" fill="none" stroke="#07c160" stroke-width="0.3" opacity="0.06"/>
-            <polygon points="50,7 52,14 58,14.5 53,18.5 55,25 50,21 45,25 47,18.5 42,14.5 48,14" fill="#07c160"/>
-            <circle cx="18" cy="24" r="1.2" fill="#07c160" opacity="0.3"/>
-            <circle cx="86" cy="22" r="1" fill="#07c160" opacity="0.2"/>
-            <circle cx="86" cy="54" r="0.8" fill="#07c160" opacity="0.15"/>
-            <circle cx="14" cy="54" r="0.8" fill="#07c160" opacity="0.12"/>
-            <path d="M 22,84 C 28,58 30,36 32,20 C 40,28 47,35 50,40 C 53,35 60,28 68,20 C 70,36 72,58 78,84" stroke="#07c160" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="50" cy="56" r="13" fill="none" stroke="#07c160" stroke-width="2.8"/>
-            <line x1="36" y1="56" x2="64" y2="56" stroke="#07c160" stroke-width="0.8" opacity="0.12"/>
-            <line x1="28" y1="84" x2="72" y2="84" stroke="#07c160" stroke-width="0.6" opacity="0.15"/>
-          </svg>
+          <image class="brand-logo-img" src="/static/login-logo.png" mode="aspectFit" />
         </view>
         <text class="brand-sub">Meteroa</text>
         <view class="brand-title">
@@ -65,18 +53,11 @@
           <!-- Login Button -->
           <button class="login-btn" :disabled="loading" @click="handleLogin">
             <template v-if="loading">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spinner">
-                <circle cx="12" cy="12" r="10" stroke-dasharray="31.4 31.4" stroke-dashoffset="20">
-                  <animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur=".8s" repeatCount="indefinite"/>
-                </circle>
-              </svg>
+              <view class="spinner" />
             </template>
             <template v-else>
               <text>登 录</text>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
-                <path d="M5 12h14"/>
-                <path d="m12 5 7 7-7 7"/>
-              </svg>
+              <text class="btn-arrow">→</text>
             </template>
           </button>
         </view>
@@ -271,7 +252,7 @@ async function handleLogin() {
   justify-content: center;
   margin-bottom: 16px;
 }
-.brand-logo svg {
+.brand-logo-img {
   width: 72px;
   height: 72px;
   filter: drop-shadow(0 4px 16px rgba(31,190,107,.2));
@@ -413,7 +394,19 @@ async function handleLogin() {
 }
 
 .spinner {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, .35);
+  border-top-color: #ffffff;
+  box-sizing: border-box;
   animation: spin .8s linear infinite;
+  flex-shrink: 0;
+}
+.btn-arrow {
+  font-size: 18px;
+  line-height: 1;
+  flex-shrink: 0;
 }
 @keyframes spin {
   to { transform: rotate(360deg); }
