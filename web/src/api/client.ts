@@ -19,6 +19,11 @@ client.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
+  config.headers['Cache-Control'] = 'no-cache'
+  config.headers['Pragma'] = 'no-cache'
+  if (config.method?.toUpperCase() === 'GET') {
+    config.params = { ...(config.params || {}), _t: Date.now() }
+  }
   return config
 })
 

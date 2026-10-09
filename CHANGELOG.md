@@ -19,6 +19,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - **实体自引用层级结构死锁解除**: 删除家庭实体前先解除 `entity.parentId` 自引用树状关联，杜绝 SQLite 外键冲突异常（彻底消除触发 500 的“网络错误”）；
   - **用户激活家庭指针重置**: 解散家庭时在事务内将关联成员的 `user.currentFamilyId` 与 `user.personEntityId` 批量重置，防止端侧出现残留旧家庭上下文的异常现象；
   - **前端交互精准反馈**: 修复管理员后台解散确认取消时的误报、接入接口返回的精确错误提示，并在删除末页单条数据时自动回退上一页刷新。
+- **全链路 API 强缓存击穿与实时一致性加固 (`server/src/app.ts`, `web/nginx.conf`, `web/src/api/client.ts`)**:
+  - **后端禁用 ETag 与代理缓存**: Express 全局对 API 路由禁用弱 ETag，注入 `Cache-Control: no-store, no-cache, must-revalidate` 标头；
+  - **Nginx 反代防缓存标头**: 在 `web/nginx.conf` 的 `/api/` 节点显式下发无缓存控制头，防止 Cloudflare 等外部 CDN 边缘节点缓存管理接口 GET 响应；
+  - **前端请求拦截注入动态戳**: 在 Axios 请求拦截器中自动为所有 GET 请求注入当前微秒级时间戳 `_t` 与无缓存头，杜绝浏览器 Disk Cache 导致的“清空数据库后刷新页面仍呈现旧数据”的假象。
 - **新增与规范化容器编排配置 (`docker-compose.build.yml`, `docker-compose.prod.yml`)**:
   - **本地镜像构建配置 (`docker-compose.build.yml`)**: 将原 `docker-compose.yml` 重命名为 `docker-compose.build.yml`，明确指定构建产物镜像为后端服务 `meteroa-server:latest` 与管理后台 Web `meteroa-adminweb:latest`；
   - **生产镜像运行配置 (`docker-compose.prod.yml`)**: 纯镜像运行编排模式（移除 build 上下文依赖），配置 `pull_policy: missing`，运行前严格优先在本地 Docker 缓存检索 `meteroa-server:latest` 与 `meteroa-adminweb:latest`，本地不存在时方尝试从网络镜像仓库拉取，保留数据卷持久化与 Nginx 单网关入口；
