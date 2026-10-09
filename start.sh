@@ -15,9 +15,9 @@ if ! command -v node >/dev/null 2>&1; then
     exit 1
 fi
 
-# 2. 判断包管理器 (优先 pnpm，其次 npm)
+# 2. 判断包管理器 (优先验证 pnpm 是否真实可用，避免命中 Corepack 空垫片)
 PKG_MGR="npm"
-if command -v pnpm >/dev/null 2>&1; then
+if command -v pnpm >/dev/null 2>&1 && pnpm -v >/dev/null 2>&1; then
     PKG_MGR="pnpm"
 fi
 

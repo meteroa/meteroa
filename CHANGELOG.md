@@ -26,8 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     - 为飞牛云 (fnOS) 及 Linux 服务器提供专用的生产部署管理脚本，支持 `up`、`down`、`restart`、`logs`、`status`、`db:sync` 指令；
     - 自动创建并校验 `./data/database` 与 `./data/uploads` 目录及权限，自动判定空库环境并执行表结构就绪初始化，保障全流程平滑运行。
   - **跨平台一键启动脚本 (`start.bat`, `start.sh`)**:
-    - **Windows 批处理 (`start.bat`)**: 基于本地 `server` 和 `web` 目录原生启动服务，自动检测 Node.js 与包管理器（`pnpm`/`npm`），缺失依赖时自动安装，启动前自动创建数据目录并同步数据库结构，并在独立命令行窗口中分别并行运行后端服务（端口 `8001`）与管理员后台前端（Vite 开发服务）；
-    - **Linux Shell 脚本 (`start.sh`)**: 支持本地 `server` 与 `web` 目录后台进程启动、启动前自动检查并同步数据库表结构、运行日志定向输出至 `logs/` 目录、保存进程 PID 并通过 `trap` 监听退出信号实现一键停止与进程资源清理；
+    - **Windows 批处理 (`start.bat`)**: 基于本地 `server` 和 `web` 目录原生启动服务，增强包管理器检测逻辑（优先实测 `pnpm -v` 可用性，杜绝误命中 Node.js 自带的未配置 Corepack 损坏垫片引发的 `Cannot find module pnpm.cjs` 崩溃），实测不可用时无缝回退至 `npm`；缺失依赖时自动安装，启动前自动创建数据目录并同步数据库结构，并在独立命令行窗口中分别并行运行后端服务（端口 `8001`）与管理员后台前端（Vite 开发服务）；
+    - **Linux Shell 脚本 (`start.sh`)**: 同步加入包管理器实效检测，支持本地 `server` 与 `web` 目录后台进程启动、启动前自动检查并同步数据库表结构、运行日志定向输出至 `logs/` 目录、保存进程 PID 并通过 `trap` 监听退出信号实现一键停止与进程资源清理；
 
 ### Removed
 - **清理工程无用文件、编译产物与测试代码**:

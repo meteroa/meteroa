@@ -12,10 +12,13 @@ cd /d "%~dp0"
 where node >nul 2>&1
 if errorlevel 1 goto :err_no_node
 
-:: 2. 判断包管理器 (优先 pnpm，其次 npm)
+:: 2. 判断包管理器 (优先验证 pnpm 是否真实可用，避免命中 Node 自带的 Corepack 空垫片)
 set PKG_MGR=npm
 where pnpm >nul 2>&1
-if not errorlevel 1 set PKG_MGR=pnpm
+if not errorlevel 1 (
+    call pnpm -v >nul 2>&1
+    if not errorlevel 1 set PKG_MGR=pnpm
+)
 
 :: 3. 检查后端 server 依赖
 if exist "server\node_modules" goto :check_web
