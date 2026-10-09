@@ -7,6 +7,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- **管理后台一键清空重置业务数据库功能 (`server/src/routes/admin.routes.ts`, `web/src/views/admin/DataTransferView.vue`, `web/src/api/admin.ts`)**:
+  - 在管理员后台“数据导入导出”页中增设“高危管理：清空重置业务数据库”控制区，支持危险操作说明与二次安全鉴权；
+  - 引入输入当前管理员密码的安全验证弹窗，防止误触破坏业务数据；
+  - 后端提供 `POST /api/admin/system/reset-db` 端点，在全局事务中级联清空全量家庭、注册用户、账目财务、车辆资产、待办日程、小票明细、灵感厨房、人情礼薄等全部业务数据，同步重置向量知识库并重新初始化系统默认收支分类；
+  - 严格保留管理员登录凭据（`admin_users`）与系统 AI 大模型配置（`ai_configs`），确保重置后无需重新部署或重新配置系统；同步沉淀操作审计日志。
+
+### Fixed
+- **管理后台与用户端解散家庭报错及刷新状态不同步修复 (`server/src/routes/admin.routes.ts`, `server/src/routes/family.routes.ts`, `web/src/views/admin/FamiliesView.vue`)**:
+  - **级联删除外键约束修复**: 补全家庭解散时遗漏的小票明细（`receipt_items`）、食材库（`pantry_ingredients`）、小票（`receipts`）、灵感菜谱（`family_recipes`）、礼薄记录与亲友（`gift_records`, `gift_persons`）等关联表；
+  - **实体自引用层级结构死锁解除**: 删除家庭实体前先解除 `entity.parentId` 自引用树状关联，杜绝 SQLite 外键冲突异常（彻底消除触发 500 的“网络错误”）；
+  - **用户激活家庭指针重置**: 解散家庭时在事务内将关联成员的 `user.currentFamilyId` 与 `user.personEntityId` 批量重置，防止端侧出现残留旧家庭上下文的异常现象；
+  - **前端交互精准反馈**: 修复管理员后台解散确认取消时的误报、接入接口返回的精确错误提示，并在删除末页单条数据时自动回退上一页刷新。
 - **新增与规范化容器编排配置 (`docker-compose.build.yml`, `docker-compose.prod.yml`)**:
   - **本地镜像构建配置 (`docker-compose.build.yml`)**: 将原 `docker-compose.yml` 重命名为 `docker-compose.build.yml`，明确指定构建产物镜像为后端服务 `meteroa-server:latest` 与管理后台 Web `meteroa-adminweb:latest`；
   - **生产镜像运行配置 (`docker-compose.prod.yml`)**: 纯镜像运行编排模式（移除 build 上下文依赖），配置 `pull_policy: missing`，运行前严格优先在本地 Docker 缓存检索 `meteroa-server:latest` 与 `meteroa-adminweb:latest`，本地不存在时方尝试从网络镜像仓库拉取，保留数据卷持久化与 Nginx 单网关入口；

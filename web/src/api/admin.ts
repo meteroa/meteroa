@@ -1021,3 +1021,7 @@ export function getAdminRecipes(params: {
 export function deleteAdminRecipe(id: number) {
   return request<{ deletedId: number }>(`/admin/recipes/${id}`, 'DELETE')
 }
+
+export function resetDatabase(password: string) {
+  return request<{ success: boolean; message: string }>('/admin/system/reset-db', 'POST', { password })
+}

@@ -69,17 +69,28 @@ async function saveName() {
   }
 }
 async function handleDelete(row: adminApi.AdminFamilyRow) {
-  await ElMessageBox.confirm(`确定解散家庭「${row.name}」吗？所有关联数据将被永久删除！`, '危险操作', { type: 'warning' })
+  try {
+    await ElMessageBox.confirm(`确定解散家庭「${row.name}」吗？所有关联数据将被永久删除！`, '危险操作', { type: 'warning' })
+  } catch {
+    return
+  }
+  loading.value = true
   try {
     const res = await adminApi.deleteFamily(row.id)
     if (res.code === 200) {
       ElMessage.success('已解散')
+      if (rows.value.length === 1 && query.page > 1) {
+        query.page -= 1
+      }
       await load()
     } else {
       ElMessage.error(res.msg || '操作失败')
     }
-  } catch {
-    ElMessage.error('网络错误')
+  } catch (err: any) {
+    const msg = err.response?.data?.msg || err.message || '网络错误'
+    ElMessage.error(msg)
+  } finally {
+    loading.value = false
   }
 }
 

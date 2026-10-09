@@ -13,8 +13,9 @@ import { getAiConfig } from '../services/ai.service';
 import { exportFamilyData, importFamilyData } from '../services/data-transfer.service';
 import { findFileReferences, safeDeleteDiskFile } from '../services/file-reference.service';
 import { recordOperationLog, queryOperationLogs, clearOldOperationLogs } from '../services/operation-log.service';
-import { getVectorStats, searchKnowledge, syncFamilyKnowledge } from '../services/vector.service';
+import { getVectorStats, searchKnowledge, syncFamilyKnowledge, clearVectorCollection } from '../services/vector.service';
 import { callChatCompletion } from '../services/ai.service';
+import { seedDefaultCategories } from '../scripts/seed';
 
 const router = Router();
 
@@ -1242,11 +1243,9 @@ router.delete(
       await tx.dateReminder.deleteMany({ where: { date: { familyId: id } } });
       await tx.assetChange.deleteMany({ where: { asset: { familyId: id } } });
       await tx.vehicleDetail.deleteMany({ where: { entity: { familyId: id } } });
-      await tx.familyMember.deleteMany({ where: { familyId: id } });
-      await tx.notification.deleteMany({ where: { familyId: id } });
-      await tx.fuelRecord.deleteMany({ where: { familyId: id } });
       await tx.vehicleExpense.deleteMany({ where: { familyId: id } });
       await tx.vehicleLog.deleteMany({ where: { familyId: id } });
+      await tx.fuelRecord.deleteMany({ where: { familyId: id } });
       await tx.accountingRecord.deleteMany({ where: { familyId: id } });
       await tx.budget.deleteMany({ where: { familyId: id } });
       await tx.accountingCategory.deleteMany({ where: { familyId: id } });
@@ -1267,10 +1266,126 @@ router.delete(
       await tx.secret.deleteMany({ where: { familyId: id } });
       await tx.familyFile.deleteMany({ where: { familyId: id } });
       await tx.familyMessage.deleteMany({ where: { familyId: id } });
+      await tx.notification.deleteMany({ where: { familyId: id } });
+      await tx.giftRecord.deleteMany({ where: { familyId: id } });
+      await tx.giftPerson.deleteMany({ where: { familyId: id } });
+      await tx.pantryIngredient.deleteMany({ where: { familyId: id } });
+      await tx.receiptItem.deleteMany({ where: { familyId: id } });
+      await tx.receipt.deleteMany({ where: { familyId: id } });
+      await tx.familyRecipe.deleteMany({ where: { familyId: id } });
+      await tx.familyMember.deleteMany({ where: { familyId: id } });
+
+      // 解除实体自引用层级结构（避免外键约束冲突），再删除实体
+      await tx.entity.updateMany({ where: { familyId: id }, data: { parentId: null } });
       await tx.entity.deleteMany({ where: { familyId: id } });
+
+      // 重置所属用户的激活家庭与认领实体
+      await tx.user.updateMany({
+        where: { currentFamilyId: id },
+        data: { currentFamilyId: null, personEntityId: null },
+      });
+
+      // 删除家庭群组本身
       await tx.familyGroup.delete({ where: { id } });
     });
+
+    // 记录审计日志
+    await recordOperationLog({
+      operatorType: 'admin',
+      operatorId: req.admin?.id,
+      operatorName: req.admin?.username,
+      module: 'families',
+      action: 'dissolve',
+      description: `管理员解散家庭「${existing.name}」（ID: ${id}）及全部级联数据`,
+      ip: req.ip,
+      userAgent: req.headers['user-agent'] as string,
+    });
+
     res.json(success({ success: true }));
+  })
+);
+
+// POST /api/admin/system/reset-db - 清空重置全部业务数据库（保留管理员账号与AI配置，需密码验证）
+router.post(
+  '/system/reset-db',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const { password } = req.body;
+    if (!password) {
+      throw new AppError(400, '请输入管理员密码以确认高危操作');
+    }
+    const admin = await prisma.adminUser.findUnique({ where: { id: req.admin!.id } });
+    if (!admin || !verifyPassword(password, admin.passwordHash)) {
+      throw new AppError(403, '管理员密码错误，无权执行数据库重置');
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.recordLink.deleteMany({});
+      await tx.entityRelation.deleteMany({});
+      await tx.dateReminder.deleteMany({});
+      await tx.assetChange.deleteMany({});
+      await tx.vehicleDetail.deleteMany({});
+      await tx.vehicleExpense.deleteMany({});
+      await tx.vehicleLog.deleteMany({});
+      await tx.fuelRecord.deleteMany({});
+      await tx.accountingRecord.deleteMany({});
+      await tx.budget.deleteMany({});
+      await tx.familyTodo.deleteMany({});
+      await tx.importantDate.deleteMany({});
+      await tx.familyLog.deleteMany({});
+      await tx.familyAsset.deleteMany({});
+      await tx.purchasePlan.deleteMany({});
+      await tx.dataExport.deleteMany({});
+      await tx.familyNote.deleteMany({});
+      await tx.moduleOrder.deleteMany({});
+      await tx.healthMetric.deleteMany({});
+      await tx.healthProfile.deleteMany({});
+      await tx.medicationReminder.deleteMany({});
+      await tx.rewardRecord.deleteMany({});
+      await tx.rewardRule.deleteMany({});
+      await tx.biography.deleteMany({});
+      await tx.secret.deleteMany({});
+      await tx.familyFile.deleteMany({});
+      await tx.familyMessage.deleteMany({});
+      await tx.notification.deleteMany({});
+      await tx.giftRecord.deleteMany({});
+      await tx.giftPerson.deleteMany({});
+      await tx.pantryIngredient.deleteMany({});
+      await tx.receiptItem.deleteMany({});
+      await tx.receipt.deleteMany({});
+      await tx.familyRecipe.deleteMany({});
+      await tx.accountingCategory.deleteMany({});
+      await tx.familyMember.deleteMany({});
+
+      // 解除实体自引用并删除所有实体
+      await tx.entity.updateMany({ data: { parentId: null } });
+      await tx.entity.deleteMany({});
+
+      // 解除所有用户的家庭关联，并清空所有普通用户
+      await tx.user.updateMany({ data: { currentFamilyId: null, personEntityId: null } });
+      await tx.familyGroup.deleteMany({});
+      await tx.user.deleteMany({});
+    });
+
+    // 清理向量知识库持久化目录
+    clearVectorCollection();
+
+    // 重新播种系统默认收支分类
+    await seedDefaultCategories();
+
+    // 记录高危审计日志
+    await recordOperationLog({
+      operatorType: 'admin',
+      operatorId: admin.id,
+      operatorName: admin.username,
+      module: 'system',
+      action: 'reset_db',
+      description: `管理员 [${admin.username}] 执行高危操作：清空重置全部业务数据库（已保留管理员与系统AI配置，已恢复默认分类）`,
+      ip: req.ip,
+      userAgent: req.headers['user-agent'] as string,
+    });
+
+    res.json(success({ success: true, message: '数据库业务数据已清空并完成初始化' }));
   })
 );
 

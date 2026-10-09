@@ -311,3 +311,22 @@ export function getVectorStats(): {
     };
   }
 }
+
+/**
+ * 清空向量知识库集合及持久化文件
+ */
+export function clearVectorCollection(): void {
+  try {
+    if (collectionInstance) {
+      try {
+        (collectionInstance as any).destroy?.();
+      } catch {}
+      collectionInstance = null;
+    }
+    if (fs.existsSync(COLLECTION_PATH)) {
+      fs.rmSync(COLLECTION_PATH, { recursive: true, force: true });
+    }
+  } catch (err) {
+    console.warn('[Zvec] 清空向量库目录失败:', err);
+  }
+}

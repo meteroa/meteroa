@@ -363,22 +363,54 @@ router.delete(
 
     if (family.ownerId === user.id) {
       // Owner: Delete everything in the family
-      await prisma.familyMember.deleteMany({ where: { familyId } });
-      await prisma.vehicleDetail.deleteMany({ where: { entity: { familyId } } });
-      await prisma.entity.deleteMany({ where: { familyId } });
-      await prisma.accountingRecord.deleteMany({ where: { familyId } });
-      await prisma.accountingCategory.deleteMany({ where: { familyId } });
-      await prisma.fuelRecord.deleteMany({ where: { familyId } });
-      await prisma.familyTodo.deleteMany({ where: { familyId } });
-      await prisma.notification.deleteMany({ where: { familyId } });
-      await prisma.vehicleExpense.deleteMany({ where: { familyId } });
-      await prisma.vehicleLog.deleteMany({ where: { familyId } });
-      await prisma.budget.deleteMany({ where: { familyId } });
-      await prisma.familyLog.deleteMany({ where: { familyId } });
-      await prisma.familyAsset.deleteMany({ where: { familyId } });
-      await prisma.dataExport.deleteMany({ where: { familyId } });
+      await prisma.$transaction(async (tx) => {
+        await tx.recordLink.deleteMany({ where: { familyId } });
+        await tx.entityRelation.deleteMany({ where: { familyId } });
+        await tx.dateReminder.deleteMany({ where: { date: { familyId } } });
+        await tx.assetChange.deleteMany({ where: { asset: { familyId } } });
+        await tx.vehicleDetail.deleteMany({ where: { entity: { familyId } } });
+        await tx.vehicleExpense.deleteMany({ where: { familyId } });
+        await tx.vehicleLog.deleteMany({ where: { familyId } });
+        await tx.fuelRecord.deleteMany({ where: { familyId } });
+        await tx.accountingRecord.deleteMany({ where: { familyId } });
+        await tx.budget.deleteMany({ where: { familyId } });
+        await tx.accountingCategory.deleteMany({ where: { familyId } });
+        await tx.familyTodo.deleteMany({ where: { familyId } });
+        await tx.importantDate.deleteMany({ where: { familyId } });
+        await tx.familyLog.deleteMany({ where: { familyId } });
+        await tx.familyAsset.deleteMany({ where: { familyId } });
+        await tx.purchasePlan.deleteMany({ where: { familyId } });
+        await tx.dataExport.deleteMany({ where: { familyId } });
+        await tx.familyNote.deleteMany({ where: { familyId } });
+        await tx.moduleOrder.deleteMany({ where: { familyId } });
+        await tx.healthMetric.deleteMany({ where: { familyId } });
+        await tx.healthProfile.deleteMany({ where: { familyId } });
+        await tx.medicationReminder.deleteMany({ where: { familyId } });
+        await tx.rewardRecord.deleteMany({ where: { familyId } });
+        await tx.rewardRule.deleteMany({ where: { familyId } });
+        await tx.biography.deleteMany({ where: { familyId } });
+        await tx.secret.deleteMany({ where: { familyId } });
+        await tx.familyFile.deleteMany({ where: { familyId } });
+        await tx.familyMessage.deleteMany({ where: { familyId } });
+        await tx.notification.deleteMany({ where: { familyId } });
+        await tx.giftRecord.deleteMany({ where: { familyId } });
+        await tx.giftPerson.deleteMany({ where: { familyId } });
+        await tx.pantryIngredient.deleteMany({ where: { familyId } });
+        await tx.receiptItem.deleteMany({ where: { familyId } });
+        await tx.receipt.deleteMany({ where: { familyId } });
+        await tx.familyRecipe.deleteMany({ where: { familyId } });
+        await tx.familyMember.deleteMany({ where: { familyId } });
 
-      await prisma.familyGroup.delete({ where: { id: familyId } });
+        await tx.entity.updateMany({ where: { familyId }, data: { parentId: null } });
+        await tx.entity.deleteMany({ where: { familyId } });
+
+        await tx.user.updateMany({
+          where: { currentFamilyId: familyId },
+          data: { currentFamilyId: null, personEntityId: null },
+        });
+
+        await tx.familyGroup.delete({ where: { id: familyId } });
+      });
     } else {
       // Member: Just leave the family
       await prisma.familyMember.delete({

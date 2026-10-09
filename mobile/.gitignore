@@ -40,3 +40,4 @@ coverage/
 
 # Scratch & Temporary
 scratch/
+.playwright-mcp
