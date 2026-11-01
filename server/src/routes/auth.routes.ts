@@ -126,14 +126,20 @@ router.post(
 router.post(
   '/login',
   asyncHandler(async (req: Request, res: Response) => {
-    const { phone, password } = req.body;
+    const account = String(req.body.phone || req.body.username || req.body.account || '').trim();
+    const password = String(req.body.password || '');
 
-    if (!phone || !password) {
-      throw new AppError(422, 'Phone and password are required');
+    if (!account || !password) {
+      throw new AppError(422, '请输入用户名/手机号和密码');
     }
 
-    const user = await prisma.user.findUnique({
-      where: { phone },
+    const candidates = await prisma.user.findMany({
+      where: {
+        OR: [
+          { phone: account },
+          { nickname: account },
+        ],
+      },
       select: {
         id: true,
         phone: true,
@@ -144,8 +150,10 @@ router.post(
       },
     });
 
-    if (!user || !verifyPassword(password, user.passwordHash)) {
-      throw new AppError(401, 'Invalid phone or password');
+    const user = candidates.find((u) => verifyPassword(password, u.passwordHash));
+
+    if (!user) {
+      throw new AppError(401, '用户名/手机号或密码错误');
     }
 
     res.json(

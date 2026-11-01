@@ -211,16 +211,33 @@ tm-modal .tm-modal-body textarea {
 uni-input,
 uni-input.form-input,
 .tmInputWrap,
+.tm-input,
+.tm-input-border,
+.tmInputWrap:focus,
+.tmInputWrap:focus-within,
+.tm-input:focus,
+.tm-input:focus-within,
 uni-input:not(.custom-input) .uni-input-wrapper,
 .form-input .uni-input-wrapper {
   min-height: 100rpx !important;
   height: 100rpx !important;
   background: transparent !important;
   border: none !important;
+  box-shadow: none !important;
   padding: 0 !important;
   outline: none !important;
   box-sizing: border-box !important;
   width: 100% !important;
+}
+
+input:focus,
+input:focus-visible,
+.uni-input-input:focus,
+.uni-input-input:focus-visible,
+textarea:focus,
+textarea:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 /* Apply border only to the innermost input */

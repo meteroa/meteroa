@@ -176,7 +176,7 @@ async function handleLogin() {
   if (addr) uni.setStorageSync(config.apiBaseKey, addr);
 
   try {
-    const res = await api.login({ phone: user, password: pwd });
+    const res = await api.login({ phone: user, username: user, password: pwd });
     if (res.code === 200 && res.data) {
       uni.setStorageSync("familyhub_token", res.data.token);
       uni.setStorageSync("familyhub_user", JSON.stringify(res.data.user));
@@ -192,8 +192,8 @@ async function handleLogin() {
       showToast(res.msg || "登录失败");
       loading.value = false;
     }
-  } catch (err) {
-    showToast("网络异常，请重试");
+  } catch (err: any) {
+    showToast(err?.message || "网络异常，请重试");
     loading.value = false;
   }
 }

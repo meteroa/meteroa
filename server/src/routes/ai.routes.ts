@@ -1222,4 +1222,163 @@ router.post(
   })
 );
 
+/**
+ * POST /api/ai/estimate-asset-value — AI 智能资产估价
+ * 根据购买时间、购入成本、资产类别及机动车属性（品牌、型号、里程、能源类型），由大模型或专业折旧模型估算当前市场流通价值。
+ */
+router.post(
+  '/estimate-asset-value',
+  authMiddleware,
+  asyncHandler(async (req: AuthRequest, res) => {
+    const user = req.user!;
+    if (!checkRateLimit(user.id)) {
+      throw new AppError(429, 'AI 估价请求过于频繁，请稍候再试');
+    }
+
+    const {
+      assetName = '',
+      assetType = 'physical',
+      cost,
+      purchaseDate,
+      brand = '',
+      series = '',
+      fuelType = '',
+      currentMileage,
+      description = '',
+      location = '',
+    } = req.body || {};
+
+    const rawCost = parseAmount(cost) || 0;
+    const now = new Date();
+    let purchaseYear = now.getFullYear();
+    let yearsElapsed = 0;
+
+    if (purchaseDate && typeof purchaseDate === 'string') {
+      const pDate = new Date(purchaseDate);
+      if (!isNaN(pDate.getTime())) {
+        purchaseYear = pDate.getFullYear();
+        yearsElapsed = Math.max(0, (now.getTime() - pDate.getTime()) / (365.25 * 86400000));
+      }
+    }
+
+    const isVehicleAsset =
+      assetType === 'vehicle' ||
+      !!brand ||
+      !!series ||
+      !!currentMileage ||
+      !!fuelType ||
+      /车|汽车|轿车|suv|mpv|摩托/i.test(assetName);
+
+    const mileageNum = typeof currentMileage === 'number'
+      ? currentMileage
+      : (typeof currentMileage === 'string' ? parseFloat(currentMileage) || 0 : 0);
+
+    // 尝试调用大模型进行专业评估
+    let estimatedValue: number | null = null;
+    let reasoning = '';
+    let depreciationRate = '';
+
+    try {
+      const systemPrompt = `你是一位拥有注册资质的权威二手车与家庭实物资产评估专家。
+请根据用户提供的资产信息（购入成本、购入时间、资产属性、车系型号、能源类型、里程数等），结合国内主流二手流通市场（如二手车之家、闲鱼、转转等）的客观保值率与年化折旧曲线，给出当前合理的二手估值。
+
+估值参考原则：
+1. 普通燃油乘用车：第一年折旧约 15%~20%，之后每年约 8%~12% 直线/双倍递减；里程若高于年均 1.5 万公里加权适度多折旧；残值底线一般不低于购入价 10%~15% 或报废残值 3000~5000 元。
+2. 新能源/纯电动车：受电池迭代影响，前 3 年年化折旧约 15%~20%。
+3. 数码3C/电子设备：更新快，3~5 年残值通常降至 15%~30%。
+4. 房产/贵金属：依宏观行情评估，可能保值或适度升值。
+5. 普通家具/耐用实物：按 5~10 年线性折旧计算。
+
+必须严格返回 JSON 格式，不要返回任何 Markdown 标记或多余文本：
+{
+  "estimatedValue": 35000,
+  "depreciationRate": "66%",
+  "reasoning": "简短估值分析理由（60~100字），说明结合了年限、车况/里程与二手流通行情的判断依据"
+}`;
+
+      const userPrompt = `【待评估资产数据】
+- 资产名称：${assetName || brand + series || '未命名资产'}
+- 资产类别：${isVehicleAsset ? '机动车辆' : assetType}
+- 初始购入成本：${rawCost > 0 ? '¥' + rawCost : '未提供'}
+- 购入日期：${purchaseDate || '未提供'}（距今约 ${yearsElapsed.toFixed(1)} 年）
+${isVehicleAsset ? `- 车辆品牌与型号：${brand} ${series}
+- 能源类型：${fuelType || '常规'}
+- 行驶里程：${mileageNum > 0 ? mileageNum + ' km' : '未提供'}` : ''}
+${description ? `- 补充描述：${description}` : ''}
+${location ? `- 存放地区：${location}` : ''}
+
+请给出专业的二手预估价值（整数元）。`;
+
+      const aiText = await callChatCompletion({
+        system: systemPrompt,
+        user: userPrompt,
+        temperature: 0.3,
+      });
+
+      const parsed: any = parseLooseJson(aiText);
+      if (parsed && typeof parsed.estimatedValue === 'number' && parsed.estimatedValue > 0) {
+        estimatedValue = Math.round(parsed.estimatedValue);
+        reasoning = parsed.reasoning || '';
+        depreciationRate = parsed.depreciationRate || '';
+      }
+    } catch {
+      // AI 接口未配置或超时，优雅降级为本地确定性折旧算法
+    }
+
+    // 本地折旧算法兜底计算
+    if (estimatedValue === null) {
+      if (isVehicleAsset) {
+        if (rawCost > 0) {
+          // 汽车经典“十年折旧”模型：第1年 82%，之后每年在上一年的基础上折旧 9%
+          let ratio = 1.0;
+          if (yearsElapsed > 0) {
+            ratio *= 0.82; // 第1年
+            if (yearsElapsed > 1) {
+              const extraYears = yearsElapsed - 1;
+              ratio *= Math.pow(0.91, Math.min(extraYears, 14));
+            }
+          }
+          // 里程修正：每年基准 1.5 万公里
+          const benchmarkMileage = Math.max(1, yearsElapsed) * 15000;
+          if (mileageNum > benchmarkMileage) {
+            const excessRatio = Math.min(0.15, ((mileageNum - benchmarkMileage) / benchmarkMileage) * 0.1);
+            ratio = Math.max(0.12, ratio - excessRatio);
+          }
+          estimatedValue = Math.max(3000, Math.round((rawCost * ratio) / 100) * 100);
+          const depPct = Math.round((1 - estimatedValue / rawCost) * 100);
+          depreciationRate = `${depPct}%`;
+          reasoning = `根据${brand || '车辆'}${series ? ' ' + series : ''}（车龄约 ${yearsElapsed.toFixed(1)} 年，行驶 ${mileageNum ? mileageNum + '公里' : '正常里程'}），结合主流汽车保值率曲线与市场折旧行情，预估当前市场残值约为 ¥${estimatedValue.toLocaleString()}。`;
+        } else {
+          estimatedValue = 25000;
+          depreciationRate = '未提供成本';
+          reasoning = `根据${brand || '该'}${series || '车型'}的常规二手市场流通行情，在未提供初始成本的情况下，综合车况预估当前价值约为 ¥25,000。`;
+        }
+      } else {
+        // 普通资产
+        if (rawCost > 0) {
+          const annualDep = 0.12; // 每年12%
+          const residualRatio = Math.max(0.1, 1 - yearsElapsed * annualDep);
+          estimatedValue = Math.round((rawCost * residualRatio) / 10) * 10;
+          const depPct = Math.round((1 - estimatedValue / rawCost) * 100);
+          depreciationRate = `${depPct}%`;
+          reasoning = `根据资产购置时间（约 ${yearsElapsed.toFixed(1)} 年）与耐用物品年化折旧模型，预估当前净值为 ¥${estimatedValue.toLocaleString()}。`;
+        } else {
+          estimatedValue = 1000;
+          reasoning = `根据资产特征与常规家庭实物流通价值综合估算，预估当前价值约为 ¥1,000。`;
+        }
+      }
+    }
+
+    res.json(
+      success({
+        estimatedValue,
+        depreciationRate,
+        reasoning,
+        yearsElapsed: Math.round(yearsElapsed * 10) / 10,
+      })
+    );
+  })
+);
+
 export default router;
+

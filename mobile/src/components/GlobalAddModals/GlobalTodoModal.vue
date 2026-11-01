@@ -114,8 +114,9 @@ const needsTimeNode = computed(() => {
 const assigneeOptions = computed(() => {
   const opts: any[] = [{ value: null, label: "不分配 (自己负责)", emoji: "🙋" }];
   members.value.forEach((m: any) => {
-    const user = m.user || m;
-    if (user?.id || m.userId) opts.push({ value: user.id || m.userId, label: user.nickname || m.nickname || "家庭成员", emoji: "👤" });
+    const uid = m.userId || (m.user && m.user.id) || m.id;
+    const name = m.nickname || (m.user && m.user.nickname) || "家庭成员";
+    if (uid) opts.push({ value: uid, label: name, emoji: "👤" });
   });
   return opts;
 });
@@ -209,7 +210,8 @@ async function submitForm() {
       ...form.value,
       title: form.value.title.trim(),
       dueDate: form.value.dueDate || null,
-      reminderTime: form.value.reminderTime
+      reminderTime: form.value.reminderTime,
+      entityId: form.value.entityIds?.length ? form.value.entityIds[0] : null
     };
     
     const res = isEdit.value && props.editData?.id

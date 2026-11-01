@@ -294,7 +294,8 @@ async function doUpload(file: any) {
     // #endif
     uni.hideLoading();
     if (res && res.code === 200 && res.data?.url) {
-      metaForm.value = { name: res.data.name || "", category: "id_card", tags: "", expiryDate: "", remark: "", url: res.data.url, isPublic: false };
+      const fileName = (file && file.name) || res.data.name || "";
+      metaForm.value = { name: fileName, category: "id_card", tags: "", expiryDate: "", remark: "", url: res.data.url, isPublic: false };
       showMeta.value = true;
     } else {
       uni.showToast({ title: (res && res.msg) || "上传失败", icon: "none" });

@@ -4,6 +4,7 @@ import { AuthRequest } from '../middleware/auth';
 import { authMiddleware } from '../middleware/auth';
 import { success } from '../utils/response';
 import { asyncHandler, AppError } from '../middleware/error';
+import { createSystemLog } from '../utils/timeline';
 
 const router = Router();
 
@@ -125,6 +126,21 @@ router.post(
           accountingRecordId: accRecord.id,
         }
       });
+    }
+
+    try {
+      const vehicleLabel = detail.plate || detail.brand || entity.name;
+      await createSystemLog({
+        userId: user.id,
+        familyId,
+        action: `记录了车辆事件 [${vehicleLabel}: ${title}]`,
+        entityId,
+        logType: 'vehicle_log',
+        content: content || null,
+        relatedIds: `vehicleLog:${log.id}`,
+      });
+    } catch (e) {
+      console.error('Failed to create timeline log for vehicle log:', e);
     }
 
     res.json(success({ id: log.id }));

@@ -102,13 +102,13 @@ router.put(
       data: {
         ...(name !== undefined && { name }),
         ...(assetType !== undefined && { assetType }),
-        ...(value !== undefined && { value }),
-        ...(cost !== undefined && { cost }),
+        ...(value !== undefined && { value: String(value ?? '0') }),
+        ...(cost !== undefined && { cost: (cost !== null && cost !== '') ? String(cost) : null }),
         ...(purchaseDate !== undefined && { purchaseDate }),
         ...(location !== undefined && { location }),
         ...(description !== undefined && { description }),
         ...(pics !== undefined && { pics }),
-        ...(ownerId !== undefined && { ownerId }),
+        ...(ownerId !== undefined && { ownerId: ownerId ? Number(ownerId) : null }),
         updatedAt: new Date().toISOString(),
       },
     });

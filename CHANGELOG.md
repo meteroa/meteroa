@@ -7,6 +7,73 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- **家庭“事件”中心全面纳入加油与车辆记录并支持动态图标 (`server/src/routes/family-log.routes.ts`, `mobile/src/pages/events/index.vue`)**:
+  - 消除事件列表“全部类型”下默认排除系统与车辆事件的旧逻辑，当查看全部事件时全面呈现包括加油充能（`refuel`）、车辆维保费用（`expense`）、车辆日志（`vehicle_log`）、日常记事等全量家庭事件；
+  - 事件卡片依据事件类型自适应呈现专属 Emoji 徽章（⛽ 加油充能、🚗 车辆日志、🧾 车辆费用、💰 记账消费、📋 待办任务等），极大提升时间轴可读性。
+
+### Changed
+- **资产价值变更记录输入表单规范化与视觉提升 (`mobile/src/pages/family/components/FamilyAsset.vue`, `mobile/src/pages/tabbar/vehicle/components/VehicleEditModal.vue`)**:
+  - 为价值变更记录卡片增设明确字段标签：【生效日期】、【变更为价值 (元)】、【变更原因 / 评估依据】，配备生动清晰的占位提示；
+  - 优化输入框字号至 `28rpx`，规范操作高度与边框圆角，解决无提示与字号偏小问题。
+- **首页“最近动态”加油与记账信息智能去重 (`mobile/src/pages/tabbar/home/index.vue`)**:
+  - 解决登记加油时因系统同时生成加油事件动态与联动油费账目而导致的同一事件重复两条展示问题；
+  - 在首页动态合并计算中加入联动去重逻辑：若已有包含详细升数、油品与车牌的加油事件动态，自动隐去粗粒度的油费记账卡片，保持动态列表清晰整洁。
+
+### Fixed
+- **创建待办任务报 Internal server error (500) 错误修复 (`server/src/routes/todo.routes.ts`, `mobile/src/components/GlobalAddModals/GlobalTodoModal.vue`)**:
+  - 修复负责人选择器错将成员关系 ID（`family_members.id`）作为用户主键 ID 传递引发的 Prisma 外键约束校验崩溃错误；
+  - 服务端增加负责人 ID 容错转换机制（自动识别用户 ID 或家庭成员 ID 映射）；
+  - 支持 `entityIds` 数组多选传参与自动映射主实体，待办分配提醒接入安全异常包裹。
+- **上传中文名称文件乱码修复 (`server/src/routes/upload.routes.ts`, `server/src/routes/admin.routes.ts`, `mobile/src/pages/files/index.vue`)**:
+  - 解决 Node.js Multer 接收 multipart 请求头中 UTF-8 中文文件名被默认解析为 Latin1 导致的字符乱码（如 `æ¬ç§...`）；
+  - 服务端上传接口使用 `Buffer.from(originalname, 'latin1').toString('utf8')` 恢复正确 UTF-8 中文名；
+  - 移动端文件信息完善弹窗优先保留浏览器原文件名。
+
+### Added
+- **全类型家庭资产与价值变更记录 AI 智能估价 (`mobile/src/pages/family/components/FamilyAsset.vue`, `mobile/src/pages/tabbar/vehicle/components/VehicleEditModal.vue`, `server/src/routes/ai.routes.ts`)**:
+  - 将 AI 估值能力由车辆扩展至家庭全类型资产（不动产、实物资产、金融资产等）；
+  - 在资产价值变更记录区（无论是新建/编辑资产弹窗内的变更明细行，还是资产展开明细卡片中的“+ 登记价值变更”独立弹窗，以及车辆价值变更），均已增设“✨ AI 估值”快捷按钮，一键依据购入成本与持有时间精准推导折旧价值并自动补齐备注说明。
+- **加油/充能与车辆事件全自动同步家庭动态流 (`server/src/routes/vehicle.routes.ts`, `server/src/routes/vehicle-log.routes.ts`)**:
+  - 接入 `createSystemLog` 统一时间线，在车辆登记加油、充电或添加车辆日志/年检/违章时，自动在家庭动态中发布动态条目（如“meteroa 登记了加油记录 [湘A22DA3 汽油 40升，支出: ¥340元]”），并在动态 Tab 中点亮专属 ⛽/🚗 状态徽章与关联标签。
+- **个人资料头像上传与即时预览 (`mobile/src/pages/tabbar/my/index.vue`)**:
+  - 在“我的”编辑个人资料弹窗中增设头像上传区，支持点击相机图标或相册选取图片并上传，支持即时预览与保存；主页资料卡片头像点击亦可快捷调起上传。
+- **车辆管理多车创建与实物资产车辆联动机制 (`mobile/src/pages/tabbar/vehicle/index.vue`, `mobile/src/pages/tabbar/vehicle/components/VehicleEditModal.vue`, `mobile/src/pages/family/components/FamilyAsset.vue`)**:
+  - 在移动端车辆管理页增设“+ 添加车辆”入口（无车空状态卡片及已有车辆信息区均可一键触发），支持独立录入车牌、品牌、型号、里程、能源类型与估值；
+  - 在“添加家庭资产”中选择“实物资产”时新增“此实物为机动车辆”联动开关，开启后扩展车辆专属信息录入，提交时自动在车辆管理（`entities` / `vehicle_details`）与家庭资产中双向协同建档；
+  - 优化车辆编辑弹窗标题状态自适应与图片即时预览体验。
+- **充能记录车辆归属选择器 (`mobile/src/pages/vehicle/refuel.vue`, `mobile/src/components/GlobalAddModals/GlobalRefuelModal.vue`)**:
+  - 在新增充能记录弹窗顶端增设“所属车辆”选择器，清晰标识并支持多车家庭灵活切换记录归属车辆；
+  - 切换归属车辆时联动自动推荐当前车辆的能源标签（纯电动/插混默认充电、燃油车默认加油）。
+
+### Changed
+- **车辆管理主卡片右上角汽车徽章与精致边框效果 (`mobile/src/pages/tabbar/vehicle/index.vue`)**:
+  - 移除原单侧半透明渐变蒙版，将车辆配图移至卡片右上角精致徽章位；
+  - 赋予半透明高质感外边框（`border: 3rpx solid rgba(255,255,255,0.28)`）与柔和阴影，避免图片与卡片底部里程及标号文字层叠冲突，视觉更精致工整。
+
+### Fixed
+- **家庭资产 Tab 点击打不开与空白页面修复 (`mobile/src/pages/family/components/FamilyAsset.vue`, `mobile/src/pages/family/index.vue`)**:
+  - 解决组件内缺失 `computed` 引入及未声明 `getOwnerName` 导致的 Vue 3 运行时异常崩溃与白屏现象；
+  - 为 Canvas 资产分布饼图绘制增加安全边界保护，防止宿主上下文或节点缺失时中断渲染；
+  - 在家庭主页面添加 Tab 切换监听与主动同步刷新机制。
+- **全站输入框双层边框与外层高亮重影彻底清除 (`mobile/src/App.vue`, `mobile/src/pages/family/index.vue`, `mobile/src/pages/family/log-add.vue`, `mobile/src/pages/vehicle/log-add.vue`, `mobile/src/pages/vehicle/expense-add.vue`, `mobile/src/pages/vehicle/refuel-add.vue`)**:
+  - 全局样式中彻底禁用 `.tmInputWrap` / `.tm-input` 外部容器聚焦状态时的自带蓝框与 outline；
+  - 将家庭“修改家庭名称”弹窗、事件添加页、车辆日志页、车辆费用页及加油记录录入页中的 `tm-input` 统一升级为原生统一风格的 `form-input`，杜绝内外两层边框嵌套冲突。
+- **车辆管理页加油/充能记录与生命周期费用自动刷新修复 (`mobile/src/pages/tabbar/vehicle/index.vue`, `server/src/routes/vehicle.routes.ts`)**:
+  - 补全 `onShow` 页面展示钩子，当用户从充能记录页或其它 Tab 返回车辆管理时，自动刷新当前车辆能耗统计、生命周期费用和最近充能/维保记录列表；
+  - 增强后端操作记录时间字符串格式化解析兼容性，杜绝无效时间导致的列表排序与统计丢失。
+
+### Fixed
+- **登录凭证校验与 401 拦截导致页面即时刷新抖动修复 (`server/src/routes/auth.routes.ts`, `web/src/api/client.ts`, `web/src/stores/adminAuth.ts`, `web/src/stores/auth.ts`, `mobile/src/utils/api.js`, `mobile/src/pages/login/index.vue`)**:
+  - **防止登录页无故重载**: Web 端与 Mobile 端响应拦截器在捕获 401 错误时增加路由与当前页面判定，若请求来源为登录接口或当前页面已在登录页，不再执行 `window.location.href` 或 `uni.reLaunch`，彻底消除页面瞬间刷新抹除错误提示的问题，确保“用户名/手机号或密码错误”等友好反馈正常呈现；
+  - **支持用户名/昵称登录**: 服务端 `/auth/login` 接口扩展为支持手机号、昵称/用户名统一凭证校验，消除移动端用户按界面提示输入用户名无法登录的问题。
+- **移动端注册页面视觉与排版重构 (`mobile/src/pages/register/index.vue`)**:
+  - 解决 Logo 缺省样式导致的图片撑满半屏与右侧文字挤出屏幕的排版混乱问题；
+  - 重新设计品牌标语区与表单卡片，增加顶部返回按钮、密码显隐切换及安全区域适配，统一品牌美学。
+- **家庭资产提交保存报错与图片预览丢失修复 (`server/src/routes/family-asset.routes.ts`, `server/src/routes/asset-change.routes.ts`, `server/src/app.ts`, `mobile/src/pages/family/components/FamilyAsset.vue`)**:
+  - **严格数据类型映射**: 将客户端提交的价值（`value`）与成本（`cost`）字段严格规范为 String 类型写入 Prisma，杜绝因数值类型传入导致 Prisma 校验报错引发的“保存失败”；
+  - **静态图片全路径代理与本地即时预览**: 服务端补充挂载 `/api/uploads` 静态路由，移动端支持 `localPreviews` 本地临时路径即时呈现与基地址容错处理，消除图片上传后缩略图显示空白的问题。
+
+### Added
 - **管理后台一键清空重置业务数据库功能 (`server/src/routes/admin.routes.ts`, `web/src/views/admin/DataTransferView.vue`, `web/src/api/admin.ts`)**:
   - 在管理员后台“数据导入导出”页中增设“高危管理：清空重置业务数据库”控制区，支持危险操作说明与二次安全鉴权；
   - 引入输入当前管理员密码的安全验证弹窗，防止误触破坏业务数据；

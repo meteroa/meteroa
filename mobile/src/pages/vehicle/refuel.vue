@@ -142,6 +142,19 @@
       :title="editingId ? '编辑充能记录' : '新增充能记录'"
       @confirm="submitForm"
     >
+      <!-- 所属车辆选择 -->
+      <view class="form-group" v-if="vehicles.length > 0">
+        <text class="form-label">所属车辆</text>
+        <picker @change="onFormVehicleChange" :value="formVehicleIndex" :range="vehicleOptions" range-key="label">
+          <view class="form-input" style="display: flex; justify-content: space-between; align-items: center;">
+            <text :style="{ color: vehicles[formVehicleIndex] ? '#1a1a1a' : '#888', fontWeight: '500' }">
+              {{ vehicleOptions[formVehicleIndex]?.label || '请选择车辆' }}
+            </text>
+            <tm-icon name="arrow-down-s-line" size="20" color="#666"></tm-icon>
+          </view>
+        </picker>
+      </view>
+
       <view class="form-group">
         <text class="form-label">充能类型</text>
         <FHPickerGrid
@@ -425,10 +438,33 @@ function onTouchEnd(item: any) {
 }
 
 // Form handlers
+const formVehicleIndex = ref(0);
+const formVehicleId = ref<number | null>(null);
+
+function onFormVehicleChange(e: any) {
+  formVehicleIndex.value = Number(e.detail.value);
+  const selected = vehicles.value[formVehicleIndex.value];
+  if (selected) {
+    formVehicleId.value = selected.id;
+    const selectedIsEV = ['纯电动', '插电混动', '增程式', '电', 'ev', 'battery'].some(t =>
+      (selected.fuelType || '').toLowerCase().includes(t)
+    );
+    form.value.fuelLabel = selectedIsEV ? '充电' : '汽油';
+  }
+}
+
 function openAddForm() {
   editingId.value = null;
+  formVehicleIndex.value = vehicleIndex.value >= 0 ? vehicleIndex.value : 0;
+  formVehicleId.value = vehicles.value[formVehicleIndex.value]?.id || vehicleId.value;
+
+  const currentV = vehicles.value[formVehicleIndex.value];
+  const currentIsEV = currentV && ['纯电动', '插电混动', '增程式', '电', 'ev', 'battery'].some(t =>
+    (currentV.fuelType || '').toLowerCase().includes(t)
+  );
+
   form.value = {
-    fuelLabel: isEV.value ? '充电' : '汽油',
+    fuelLabel: currentIsEV ? '充电' : '汽油',
     fuelDate: new Date().toISOString().split('T')[0],
     mileage: '',
     liters: '',
@@ -438,12 +474,14 @@ function openAddForm() {
     note: '',
     entityIds: [],
   };
-  formTypeIndex.value = isEV.value ? 1 : 0;
+  formTypeIndex.value = currentIsEV ? 1 : 0;
   showForm.value = true;
 }
 
 function openEditForm(item: any) {
   editingId.value = item.id;
+  formVehicleIndex.value = vehicleIndex.value >= 0 ? vehicleIndex.value : 0;
+  formVehicleId.value = vehicleId.value;
   form.value = {
     fuelLabel: item.fuelLabel || (isRecordEV(item) ? '充电' : '汽油'),
     fuelDate: item.fuelDate || '',
@@ -503,6 +541,8 @@ function onOverlayClick(e: any) {
 }
 
 async function submitForm() {
+  const targetVehicleId = formVehicleId.value || vehicleId.value;
+  if (!targetVehicleId) return uni.showToast({ title: '请选择车辆', icon: 'none' });
   if (!form.value.fuelDate) return uni.showToast({ title: '请选择日期', icon: 'none' });
   if (!form.value.actualAmount) return uni.showToast({ title: '请输入金额', icon: 'none' });
 
@@ -523,7 +563,7 @@ async function submitForm() {
 
   try {
     if (editingId.value) {
-      const res = await api.updateFuelRecord(vehicleId.value!, editingId.value, data);
+      const res = await api.updateFuelRecord(targetVehicleId, editingId.value, data);
       if (res.code === 200) {
         uni.showToast({ title: '更新成功', icon: 'success' });
       } else {
@@ -531,13 +571,17 @@ async function submitForm() {
         return;
       }
     } else {
-      const res = await api.createFuelRecord(vehicleId.value!, data);
+      const res = await api.createFuelRecord(targetVehicleId, data);
       if (res.code === 200) {
         uni.showToast({ title: '添加成功', icon: 'success' });
       } else {
         uni.showToast({ title: res.msg || '添加失败', icon: 'none' });
         return;
       }
+    }
+    if (targetVehicleId !== vehicleId.value) {
+      vehicleId.value = targetVehicleId;
+      vehicleIndex.value = formVehicleIndex.value;
     }
     showForm.value = false;
     await loadData();

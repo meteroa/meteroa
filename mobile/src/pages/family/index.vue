@@ -32,11 +32,16 @@
     </view>
 
     <!-- Modal to edit family name -->
-<tm-modal v-model:show="showEditNameModal"     title="修改家庭名称" :show-cancel="true" confirm-text="确认修改" @confirm="handleSaveFamilyName" height="340">
-      <view style="padding: 24rpx 0;">
-        <tm-input v-model="editNameInput" placeholder="请输入新家庭名称"></tm-input>
+    <FHInputModal
+      v-model:visible="showEditNameModal"
+      title="修改家庭名称"
+      @confirm="handleSaveFamilyName"
+    >
+      <view class="form-group" style="padding-top: 16rpx;">
+        <text class="form-label">新家庭名称 *</text>
+        <input class="form-input" v-model="editNameInput" placeholder="请输入新家庭名称" />
       </view>
-    </tm-modal>
+    </FHInputModal>
 
     <!-- Tab Nav -->
     <view class="tab-nav">
@@ -75,10 +80,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from "vue";
-import { onLoad } from "@dcloudio/uni-app";
+import { ref, onMounted, computed, watch, nextTick } from "vue";
+import { onLoad, onShow } from "@dcloudio/uni-app";
 import { api } from "../../utils/api";
 import FHHeader from "../../components/FHHeader.vue";
+import FHInputModal from "../../components/FHInputModal.vue";
 import FamilyFeed from "./components/FamilyFeed.vue";
 import FamilyRelation from "./components/FamilyRelation.vue";
 import FamilyAsset from "./components/FamilyAsset.vue";
@@ -100,6 +106,18 @@ const familyTodoListRef = ref<any>(null);
 const familyRelationRef = ref<any>(null);
 const familyAssetRef = ref<any>(null);
 const familyArchiveRef = ref<any>(null);
+
+watch(activeTab, (val) => {
+  if (val === 3) {
+    nextTick(() => {
+      familyAssetRef.value?.loadAll?.();
+    });
+  } else if (val === 0) {
+    nextTick(() => {
+      familyFeedRef.value?.refresh?.();
+    });
+  }
+});
 
 function handleTabAdd() {
   if (activeTab.value === 0) {

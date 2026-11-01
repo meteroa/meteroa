@@ -25,22 +25,22 @@
 
           <view style="margin-bottom: 24rpx;">
             <tm-text label="日志标题 *" font-size="26" color="#5f6368" _style="margin-bottom: 12rpx; display: block;"></tm-text>
-            <tm-input v-model="form.title" placeholder="如：车辆年检、违章记录等"></tm-input>
+            <input class="form-input" v-model="form.title" placeholder="如：车辆年检、违章记录等" />
           </view>
 
           <view v-if="form.logType === 'violation'" style="margin-bottom: 24rpx;">
             <tm-text label="罚款金额（选填，元）" font-size="26" color="#ea5b5b" _style="margin-bottom: 12rpx; display: block;"></tm-text>
-            <tm-input v-model="form.fineAmount" placeholder="登记后将同步记录到车辆费用" type="digit"></tm-input>
+            <input class="form-input" v-model="form.fineAmount" placeholder="登记后将同步记录到车辆费用" type="digit" />
           </view>
 
           <view style="margin-bottom: 24rpx;">
             <tm-text label="详细说明（选填）" font-size="26" color="#5f6368" _style="margin-bottom: 12rpx; display: block;"></tm-text>
-            <textarea v-model="form.content" placeholder="更详细的说明..." style="width: 100%; min-height: 120rpx; background: #f5f7f6; border-radius: 12rpx; padding: 20rpx; font-size: 28rpx; box-sizing: border-box;"></textarea>
+            <textarea v-model="form.content" placeholder="更详细的说明..." class="form-textarea" style="width: 100%; min-height: 120rpx; background: #f5f7f6; border-radius: 12rpx; padding: 20rpx; font-size: 28rpx; box-sizing: border-box;"></textarea>
           </view>
 
           <view>
             <tm-text label="当前里程（选填，公里）" font-size="26" color="#5f6368" _style="margin-bottom: 12rpx; display: block;"></tm-text>
-            <tm-input v-model="form.mileage" placeholder="录入里程将同步更新车辆状态" type="number"></tm-input>
+            <input class="form-input" v-model="form.mileage" placeholder="录入里程将同步更新车辆状态" type="number" />
           </view>
         </tm-sheet>
 

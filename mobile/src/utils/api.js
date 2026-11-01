@@ -12,12 +12,25 @@ function request(url, method = "GET", data) {
       header: token ? { Authorization: `Bearer ${token}` } : {},
       success: (res) => {
         if (res.statusCode === 401) {
-          uni.removeStorageSync(config.tokenKey);
-          uni.removeStorageSync('familyhub_token');
-          uni.removeStorageSync(config.userKey);
-          uni.removeStorageSync('familyhub_user');
-          uni.reLaunch({ url: "/pages/login/index" });
-          reject(new Error("Unauthorized"));
+          const isLoginReq = url && (url.includes('/auth/login') || url.includes('/admin/login'));
+          let isLoginPage = false;
+          try {
+            const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+            const currentPage = pages.length > 0 ? (pages[pages.length - 1].route || '') : '';
+            if (currentPage.includes('pages/login/index')) {
+              isLoginPage = true;
+            }
+          } catch (e) {}
+
+          if (!isLoginReq && !isLoginPage) {
+            uni.removeStorageSync(config.tokenKey);
+            uni.removeStorageSync('familyhub_token');
+            uni.removeStorageSync(config.userKey);
+            uni.removeStorageSync('familyhub_user');
+            uni.reLaunch({ url: "/pages/login/index" });
+          }
+          const errorMsg = res.data?.msg || res.data?.message || "用户名或密码错误";
+          reject(new Error(errorMsg));
           return;
         }
         resolve(res.data);
@@ -804,5 +817,11 @@ saveRecipeBatch(recipes) {
   getGiftStats() {
     return request("/gift/stats");
   },
+
+  // AI Asset Valuation
+  estimateAssetValue(data) {
+    return request("/ai/estimate-asset-value", "POST", data);
+  },
 };
+
 

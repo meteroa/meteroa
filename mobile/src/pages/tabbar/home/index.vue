@@ -222,14 +222,30 @@
     </scroll-view>
 
     <!-- Create Family Modal -->
-    <tm-modal v-model:show="showCreateFamily" title="创建家庭" :show-cancel="false" confirm-text="创建" @confirm="handleCreateFamily">
-      <tm-input v-model="newFamilyName" placeholder="输入家庭名称"></tm-input>
-    </tm-modal>
+    <FHInputModal
+      v-model:visible="showCreateFamily"
+      title="创建家庭"
+      confirm-text="创建"
+      @confirm="handleCreateFamily"
+    >
+      <view class="form-group">
+        <text class="form-label">家庭名称</text>
+        <input class="form-input" v-model="newFamilyName" placeholder="输入家庭名称" />
+      </view>
+    </FHInputModal>
 
     <!-- Join Family Modal -->
-    <tm-modal v-model:show="showJoinFamily" title="加入家庭" :show-cancel="false" confirm-text="加入" @confirm="handleJoinFamily">
-      <tm-input v-model="inviteCode" placeholder="输入邀请码"></tm-input>
-    </tm-modal>
+    <FHInputModal
+      v-model:visible="showJoinFamily"
+      title="加入家庭"
+      confirm-text="加入"
+      @confirm="handleJoinFamily"
+    >
+      <view class="form-group">
+        <text class="form-label">邀请码</text>
+        <input class="form-input" v-model="inviteCode" placeholder="输入邀请码" />
+      </view>
+    </FHInputModal>
 
     <!-- Select Family Modal -->
     <tm-modal v-model:show="showSelectFamily" title="选择家庭" :show-cancel="false" confirm-text="关闭" :height="550">
@@ -480,8 +496,23 @@ const feedScope = ref("family");
 const mergedFeed = computed(() => {
   const list: any[] = [];
   const isMine = (r: any) => r.userId === currentUserId.value;
+
+  // 收集已有的事件动态信息（用于去重关联的账目记录）
+  const hasRefuelActivity = activityFeed.value.some((a: any) => a.type === 'refuel' || (a.title && a.title.includes('加油记录')));
+  const hasVehicleExpenseActivity = activityFeed.value.some((a: any) => a.type === 'expense');
+
   for (const r of records.value) {
     if (feedScope.value === "mine" && !isMine(r)) continue;
+
+    // 去重：如果当前已经展示了更详细的【加油事件动态】，则不再重复展示后台自动联动的【油费记账条目】
+    if (hasRefuelActivity && (r.fuelRecordId || (r.categoryName === '油费' && r.remark && r.remark.includes('加油')))) {
+      continue;
+    }
+    // 同理，如果已有车辆费用事件动态，跳过重复的车辆记账条目
+    if (hasVehicleExpenseActivity && r.vehicleExpenseId) {
+      continue;
+    }
+
     list.push({ kind: "record", ...r, _time: r.recordDate || r.createdAt || "" });
   }
   for (const a of activityFeed.value) {

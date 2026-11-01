@@ -185,13 +185,13 @@ router.post(
         userId: user.id,
         name,
         assetType,
-        value: value || '0',
-        cost: cost || null,
+        value: value !== undefined && value !== null ? String(value) : '0',
+        cost: cost !== undefined && cost !== null && cost !== '' ? String(cost) : null,
         purchaseDate: purchaseDate || null,
         location: location || null,
         description: description || null,
         pics: pics || null,
-        ownerId: ownerId || null,
+        ownerId: ownerId ? Number(ownerId) : null,
       },
     });
 

@@ -11,20 +11,24 @@
           <view class="btn-primary" @click="goToHomeToCreateFamily">去主页设置家庭</view>
         </view>
         <view class="empty-prompt-card" v-else>
-          <text class="prompt-title">还没有车辆</text>
-          <text class="prompt-desc">暂无车辆信息，请在“家庭档案”中进行管理</text>
+          <text class="prompt-title">还没有家庭车辆</text>
+          <text class="prompt-desc">添加家庭车辆后即可追踪里程、能耗与各项用车开销</text>
+          <view class="btn-primary" style="margin-top: 24rpx;" @click="openAddVehicleModal">+ 添加车辆</view>
         </view>
       </template>
 
       <template v-if="vehicleId">
         <!-- Vehicle Hero Card (Dark Blue/Purple Premium Gradient) -->
-        <view class="vehicle-hero" @click="showEditModal = true">
+        <view class="vehicle-hero" @click="openEditVehicleModal">
           <view class="vhero-bg-circle"></view>
           <view class="vhero-left">
-            <view style="display: flex; align-items: center; gap: 16rpx;">
+            <view style="display: flex; align-items: center; gap: 12rpx; flex-wrap: wrap;">
               <text class="vhero-brand">{{ vehicleInfo.brand || '未设置品牌' }}</text>
               <view @click.stop="triggerSwitchVehicle" style="background: rgba(255,255,255,0.2); padding: 4rpx 12rpx; border-radius: 8rpx; font-size: 20rpx; display: flex; align-items: center; gap: 4rpx;">
                 切换车辆 <tm-icon name="arrow-down-s-line" size="16"></tm-icon>
+              </view>
+              <view @click.stop="openAddVehicleModal" style="background: rgba(31,190,107,0.35); border: 1rpx solid rgba(255,255,255,0.4); padding: 4rpx 12rpx; border-radius: 8rpx; font-size: 20rpx; display: flex; align-items: center; gap: 4rpx; color: #fff;">
+                + 添加车辆
               </view>
             </view>
             <text class="vhero-model">{{ vehicleInfo.series || vehicleInfo.brand || '未知型号' }}</text>
@@ -42,7 +46,9 @@
               </view>
             </view>
           </view>
-          <image class="vhero-image" :src="getVehicleImage(vehicleInfo.pics ? vehicleInfo.pics.split(',')[0] : vehicleInfo.icon)" mode="aspectFit"></image>
+          <view class="vhero-image-badge" v-if="vehicleInfo.pics || vehicleInfo.icon">
+            <image class="vhero-image" :src="getVehicleImage(vehicleInfo.pics ? vehicleInfo.pics.split(',')[0] : vehicleInfo.icon)" mode="aspectFill"></image>
+          </view>
           
           <view class="vhero-edit-btn" @click.stop="showEditModal = true">
             <tm-icon name="pencil-line" size="28" color="white"></tm-icon>
@@ -170,9 +176,8 @@
     </scroll-view>
 
     <VehicleEditModal 
-      v-if="vehicleInfo"
       v-model="showEditModal" 
-      :vehicle-data="vehicleInfo"
+      :vehicle-data="editingVehicleData"
       @saved="loadVehicles"
     />
 
@@ -182,6 +187,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
+import { onShow } from "@dcloudio/uni-app";
 import FHHeader from "../../../components/FHHeader.vue";
 import FHTabbar from "../../../components/FHTabbar.vue";
 
@@ -207,6 +213,17 @@ const lifecycleStats = ref<any>(null);
 const hasFamilyId = ref(false);
 const recentOps = ref<any[]>([]);
 const showEditModal = ref(false);
+const editingVehicleData = ref<any>(null);
+
+function openAddVehicleModal() {
+  editingVehicleData.value = null;
+  showEditModal.value = true;
+}
+
+function openEditVehicleModal() {
+  editingVehicleData.value = vehicleInfo.value;
+  showEditModal.value = true;
+}
 
 // Determine if vehicle is an Electric Vehicle (EV)
 const isEV = computed(() => {
@@ -366,14 +383,15 @@ async function loadVehicles() {
 }
 
 function triggerSwitchVehicle() {
-  if (vehicleList.value.length <= 1) {
-    uni.showToast({ title: '没有更多车辆', icon: 'none' });
-    return;
-  }
-  const items = vehicleList.value.map(v => v.plate || v.name || '未命名车辆');
+  const items = vehicleList.value.map(v => `${v.plate || ''} ${v.brand || ''}${v.series || ''}`.trim() || v.name || '车辆');
+  items.push('+ 添加新车辆');
   uni.showActionSheet({
     itemList: items,
     success: (res) => {
+      if (res.tapIndex === items.length - 1) {
+        openAddVehicleModal();
+        return;
+      }
       const v = vehicleList.value[res.tapIndex];
       vehicleId.value = v.id;
       vehicleInfo.value = v;
@@ -431,6 +449,7 @@ function goList() { uni.navigateTo({ url: "/pages/vehicle/list" }); }
 function goOperations() { uni.navigateTo({ url: `/pages/vehicle/operations?vehicleId=${vehicleId.value}` }); }
 function goReport() { uni.showToast({ title: "费用报表生成中", icon: "none" }); }
 
+onShow(() => { loadVehicles(); });
 onMounted(() => { loadVehicles(); });
 </script>
 
@@ -441,17 +460,33 @@ onMounted(() => { loadVehicles(); });
 /* Vehicle Hero Card */
 .vehicle-hero { position: relative; overflow: hidden; background: linear-gradient(135deg, #1a1a2e 0%, #2d2d5e 100%); border-radius: 32rpx; padding: 40rpx; color: #ffffff; box-shadow: 0 8rpx 24rpx rgba(26, 26, 46, 0.15); animation: fadeIn 0.3s ease; }
 .vhero-bg-circle { position: absolute; top: -100rpx; right: -40rpx; width: 400rpx; height: 400rpx; background: rgba(255, 255, 255, 0.04); border-radius: 50%; pointer-events: none; }
-.vhero-left { position: relative; z-index: 3; display: flex; flex-direction: column; width: 60%; }
+.vhero-left { position: relative; z-index: 3; display: flex; flex-direction: column; width: 100%; }
 .vhero-brand { font-size: 26rpx; opacity: 0.7; }
-.vhero-model { font-size: 44rpx; font-weight: 700; margin-top: 4rpx; letter-spacing: -1rpx; }
-.vhero-plate-row { margin-top: 12rpx; }
-.vhero-plate { display: inline-block; background: rgba(255, 255, 255, 0.12); padding: 6rpx 24rpx; border-radius: 12rpx; font-size: 28rpx; letter-spacing: 4rpx; font-weight: 600; }
-.vhero-stats-row { display: flex; gap: 40rpx; margin-top: 32rpx; }
+.vhero-model { font-size: 42rpx; font-weight: 700; margin-top: 4rpx; letter-spacing: -1rpx; max-width: calc(100% - 240rpx); word-break: break-all; }
+.vhero-plate-row { margin-top: 12rpx; max-width: calc(100% - 240rpx); }
+.vhero-plate { display: inline-block; background: rgba(255, 255, 255, 0.12); padding: 6rpx 20rpx; border-radius: 12rpx; font-size: 26rpx; letter-spacing: 2rpx; font-weight: 600; }
+.vhero-stats-row { display: flex; gap: 48rpx; margin-top: 32rpx; }
 .vhero-stat-item { display: flex; flex-direction: column; }
 .vhero-stat-val { font-size: 36rpx; font-weight: 600; }
-.vhero-stat-lbl { font-size: 22rpx; opacity: 0.6; margin-top: 2rpx; }
-.vhero-image { position: absolute; bottom: 10rpx; right: -20rpx; width: 320rpx; height: 200rpx; z-index: 2; pointer-events: none; }
-.vhero-edit-btn { position: absolute; top: 32rpx; right: 32rpx; background: rgba(255, 255, 255, 0.12); width: 60rpx; height: 60rpx; border-radius: 50%; display: flex; align-items: center; justify-content: center; z-index: 4; }
+.vhero-image-badge {
+  position: absolute;
+  top: 32rpx;
+  right: 32rpx;
+  width: 220rpx;
+  height: 148rpx;
+  border-radius: 20rpx;
+  border: 3rpx solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 8rpx 24rpx rgba(0, 0, 0, 0.4), inset 0 0 0 1rpx rgba(255, 255, 255, 0.15);
+  background: rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+  z-index: 3;
+}
+.vhero-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
 .vhero-edit-btn:active { background: rgba(255, 255, 255, 0.25); }
 
 /* Quick Entry Row */

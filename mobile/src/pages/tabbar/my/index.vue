@@ -5,8 +5,8 @@
     <scroll-view scroll-y class="content-scroll">
       <!-- Profile Card -->
       <view class="profile-card" @click="showEditProfile = true">
-        <view class="avatar-wrap">
-          <image v-if="userInfo.avatar" :src="userInfo.avatar" class="avatar-img" />
+        <view class="avatar-wrap" @click.stop="chooseAvatar">
+          <image v-if="userInfo.avatar" :src="getImageSrc(userInfo.avatar)" class="avatar-img" mode="aspectFill" />
           <view v-else class="avatar-placeholder">{{ avatarLetter }}</view>
           <view class="avatar-camera">
             <tm-icon name="camera-line" size="12" color="white"></tm-icon>
@@ -95,6 +95,17 @@
       <view class="sheet-handle"></view>
       <view class="sheet-title">编辑个人资料</view>
       <scroll-view scroll-y class="sheet-scroll">
+        <view class="sheet-avatar-section" @click="chooseAvatar">
+          <view class="sheet-avatar-wrap">
+            <image v-if="editForm.avatar" :src="getImageSrc(editForm.avatar)" class="sheet-avatar-img" mode="aspectFill" />
+            <view v-else class="sheet-avatar-placeholder">{{ avatarLetter }}</view>
+            <view class="sheet-avatar-badge">
+              <tm-icon name="camera-line" size="14" color="white"></tm-icon>
+            </view>
+          </view>
+          <text class="sheet-avatar-tip">点击更换头像</text>
+        </view>
+
         <view class="sheet-field">
           <text class="field-label">昵称</text>
           <input class="field-input" v-model="editForm.nickname" placeholder="请输入昵称" />
@@ -156,6 +167,7 @@ const goBack = () => {
   }
 };
 import { api } from "../../../utils/api";
+import config from "../../../config/index.js";
 
 const notifyStore = useNotificationStore();
 
@@ -165,9 +177,62 @@ const userRoleLabel = ref("");
 const inviteCodeVal = ref("");
 
 const showEditProfile = ref(false);
-const editForm = ref({ nickname: "", phone: "", birthday: "", gender: "male", password: "", newPassword: "" });
+const editForm = ref({ nickname: "", phone: "", birthday: "", gender: "male", avatar: "", password: "", newPassword: "" });
 
 const avatarLetter = computed(() => (userInfo.value.nickname || "?").charAt(0).toUpperCase());
+
+function getImageSrc(url: string) {
+  if (!url) return '';
+  if (url.startsWith('http') || url.startsWith('blob:') || url.startsWith('file:') || url.startsWith('data:')) return url;
+  const baseUrl = config.baseUrl.replace(/\/api\/?$/, '');
+  return baseUrl + (url.startsWith('/') ? '' : '/') + url;
+}
+
+function chooseAvatar() {
+  uni.chooseImage({
+    count: 1,
+    sizeType: ['compressed'],
+    sourceType: ['album', 'camera'],
+    success: async (res) => {
+      const tempPath = res.tempFilePaths[0];
+      if (!tempPath) return;
+
+      editForm.value.avatar = tempPath;
+      if (!showEditProfile.value) {
+        showEditProfile.value = true;
+      }
+
+      uni.showLoading({ title: '头像上传中...' });
+      try {
+        const uploadRes = await api.upload(tempPath);
+        if (uploadRes.code === 200 && uploadRes.data?.url) {
+          editForm.value.avatar = uploadRes.data.url;
+          uni.showToast({ title: '头像已就绪，点击保存生效', icon: 'none' });
+        } else {
+          uni.showToast({ title: uploadRes.msg || '头像上传失败', icon: 'none' });
+        }
+      } catch (e) {
+        uni.showToast({ title: '头像上传异常', icon: 'none' });
+      } finally {
+        uni.hideLoading();
+      }
+    }
+  });
+}
+
+watch(showEditProfile, (val) => {
+  if (val) {
+    editForm.value = {
+      nickname: userInfo.value.nickname || "",
+      phone: userInfo.value.phone || "",
+      birthday: userInfo.value.birthday || "",
+      gender: userInfo.value.gender || "male",
+      avatar: userInfo.value.avatar || "",
+      password: "",
+      newPassword: "",
+    };
+  }
+});
 
 // 系统消息角标：与全局通知 store 保持一致，关闭推送时隐藏
 const sysMsgBadge = computed(() => (notifyStore.notifyEnabled === 1 ? notifyStore.unreadCount : 0));
@@ -224,7 +289,8 @@ async function handleSaveProfile() {
     nickname: editForm.value.nickname,
     phone: editForm.value.phone,
     gender: editForm.value.gender,
-    birthday: editForm.value.birthday || null
+    birthday: editForm.value.birthday || null,
+    avatar: editForm.value.avatar || null,
   };
 
   if (editForm.value.password && editForm.value.newPassword) {
@@ -507,4 +573,10 @@ onShow(() => {
   to { opacity: 1; transform: translateY(0); }
 }
 
+.sheet-avatar-section { display: flex; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 32rpx; cursor: pointer; }
+.sheet-avatar-wrap { position: relative; width: 140rpx; height: 140rpx; border-radius: 50%; }
+.sheet-avatar-img { width: 100%; height: 100%; border-radius: 50%; border: 4rpx solid #1fbe6b; }
+.sheet-avatar-placeholder { width: 100%; height: 100%; border-radius: 50%; background: #1fbe6b; display: flex; align-items: center; justify-content: center; font-size: 52rpx; font-weight: 700; color: #ffffff; border: 4rpx solid #e6f8ef; }
+.sheet-avatar-badge { position: absolute; bottom: 0; right: 0; width: 44rpx; height: 44rpx; background: #1fbe6b; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 3rpx solid #ffffff; box-shadow: 0 2rpx 6rpx rgba(0,0,0,0.15); }
+.sheet-avatar-tip { font-size: 22rpx; color: #1fbe6b; font-weight: 500; margin-top: 12rpx; }
 </style>

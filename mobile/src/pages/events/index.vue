@@ -37,7 +37,7 @@
         <text class="empty-text">暂无事件记录</text>
       </view>
       <view class="event-card" v-for="item in displayEvents" :key="item.id" @click="goDetail(item)">
-        <view class="event-emoji">🎉</view>
+        <view class="event-emoji">{{ getEventEmoji(item.logType) }}</view>
         <view class="event-body">
           <view class="event-title-row">
             <view class="event-title"><FHBracketText :text="item.title" /></view>
@@ -132,6 +132,24 @@ const displayEvents = computed(() => {
   return list;
 });
 
+const eventTypeEmojiMap: Record<string, string> = {
+  refuel: "⛽",
+  expense: "🧾",
+  vehicle_log: "🚗",
+  consumption: "💰",
+  task: "📋",
+  task_created: "📋",
+  task_completed: "✅",
+  asset_change: "🏠",
+  general: "📝",
+  event: "🎉",
+  milestone: "🏆",
+  memory: "📸",
+};
+function getEventEmoji(type: string) {
+  return eventTypeEmojiMap[type] || "🎉";
+}
+
 const typeEmojiMap: Record<string, string> = { person: "👨", vehicle: "🚗", house: "🏠", pet: "🐾", device: "📱", other: "📦" };
 function getEmoji(type: string) { return typeEmojiMap[type] || "📦"; }
 
@@ -177,7 +195,7 @@ async function loadEntities() {
 
 async function reload(p: number = 1) {
   page.value = p;
-  const params: Record<string, any> = { page: p, size: 20, keyword: keyword.value };
+  const params: Record<string, any> = { page: p, size: 20, keyword: keyword.value, allTypes: true };
   if (filters.value.creatorId !== "") params.creatorId = filters.value.creatorId;
   if (filters.value.entityId !== "") params.associatedEntityId = filters.value.entityId;
   if (filters.value.logType !== "") params.logType = filters.value.logType;

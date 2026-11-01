@@ -7,7 +7,7 @@
         <!-- Title input -->
         <view class="form-item">
           <text class="form-label">标题 *</text>
-          <tm-input v-model="form.title" placeholder="发生了什么？" height="100"></tm-input>
+          <input class="form-input" v-model="form.title" placeholder="发生了什么？" />
         </view>
 
         <!-- Content input -->

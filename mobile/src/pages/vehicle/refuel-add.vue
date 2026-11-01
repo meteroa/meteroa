@@ -41,40 +41,40 @@
         <!-- 当前里程 -->
         <view class="form-item">
           <text class="form-label">当前里程 * (公里)</text>
-          <tm-input v-model="form.mileage" placeholder="请输入公里数" type="number" :margin="[0]"></tm-input>
+          <input class="form-input" v-model="form.mileage" placeholder="请输入公里数" type="number" />
         </view>
 
         <!-- 金额计算网格 -->
         <view class="form-row">
           <view class="form-item flex-1">
             <text class="form-label">单价 ({{ isEV ? '元/度' : '元/升' }})</text>
-            <tm-input v-model="form.unitPrice" type="digit" @input="calcDisplayAmount" :margin="[0]"></tm-input>
+            <input class="form-input" v-model="form.unitPrice" type="digit" @input="calcDisplayAmount" />
           </view>
           <view class="form-item flex-1">
             <text class="form-label">{{ isEV ? '充电量 (度)' : '加油量 (升)' }}</text>
-            <tm-input v-model="form.volume" type="digit" @input="calcDisplayAmount" :margin="[0]"></tm-input>
+            <input class="form-input" v-model="form.volume" type="digit" @input="calcDisplayAmount" />
           </view>
         </view>
 
         <view class="form-row" style="margin-top: 16rpx;">
           <view class="form-item flex-1">
             <text class="form-label">机显总额 (元)</text>
-            <tm-input v-model="form.displayAmount" type="digit" @input="onDisplayAmountInput" :margin="[0]"></tm-input>
+            <input class="form-input" v-model="form.displayAmount" type="digit" @input="onDisplayAmountInput" />
           </view>
           <view class="form-item flex-1">
             <text class="form-label">优惠金额 (元)</text>
-            <tm-input v-model="form.discountAmount" type="digit" @input="calcActualAmount" :margin="[0]"></tm-input>
+            <input class="form-input" v-model="form.discountAmount" type="digit" @input="calcActualAmount" />
           </view>
         </view>
 
         <view class="form-row" style="margin-top: 16rpx;">
           <view class="form-item flex-1">
             <text class="form-label">实付单价 (元)</text>
-            <tm-input v-model="form.actualUnitPrice" type="digit" :margin="[0]"></tm-input>
+            <input class="form-input" v-model="form.actualUnitPrice" type="digit" />
           </view>
           <view class="form-item flex-1">
             <text class="form-label">实付金额 * (元)</text>
-            <tm-input v-model="form.actualAmount" type="digit" :margin="[0]"></tm-input>
+            <input class="form-input" v-model="form.actualAmount" type="digit" />
           </view>
         </view>
 
@@ -102,18 +102,18 @@
         <view class="form-row" style="margin-top: 16rpx;">
           <view class="form-item flex-1">
             <text class="form-label">{{ isEV ? '充电站名称' : '加油站名称' }}</text>
-            <tm-input v-model="form.station" :placeholder="isEV ? '如：特来电充电站' : '如：中石化某站'" :margin="[0]"></tm-input>
+            <input class="form-input" v-model="form.station" :placeholder="isEV ? '如：特来电充电站' : '如：中石化某站'" />
           </view>
           <view class="form-item flex-1">
             <text class="form-label">{{ isEV ? '充电类型' : '燃油标号' }}</text>
-            <tm-input v-model="form.fuelLabel" :placeholder="isEV ? '如：快充、慢充' : '如：92#、95#'" :margin="[0]"></tm-input>
+            <input class="form-input" v-model="form.fuelLabel" :placeholder="isEV ? '如：快充、慢充' : '如：92#、95#'" />
           </view>
         </view>
 
         <!-- 备注 -->
         <view class="form-item" style="margin-top: 16rpx;">
           <text class="form-label">备注说明</text>
-          <tm-input v-model="form.remark" placeholder="补充说明" :margin="[0]"></tm-input>
+          <input class="form-input" v-model="form.remark" placeholder="补充说明" />
         </view>
       </view>
 

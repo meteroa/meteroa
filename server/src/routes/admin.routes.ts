@@ -45,11 +45,17 @@ router.post(
   (req: AdminAuthRequest, res) => {
     if (!req.file) throw new AppError(400, 'No file uploaded');
     const isPdf = req.file.mimetype === 'application/pdf' || /\.pdf$/i.test(req.file.originalname);
+    let originalName = req.file.originalname;
+    try {
+      originalName = Buffer.from(req.file.originalname, 'latin1').toString('utf8');
+    } catch {
+      originalName = req.file.originalname;
+    }
     const fileUrl = `/uploads/${isPdf ? 'files' : 'images'}/${req.file.filename}`;
     res.json(success({
       url: fileUrl,
       filename: req.file.filename,
-      originalName: req.file.originalname,
+      originalName,
       size: req.file.size,
       mimeType: req.file.mimetype,
     }));

@@ -25,22 +25,22 @@
 
           <view style="margin-bottom: 24rpx;">
             <tm-text label="费用金额 *" font-size="26" color="#5f6368" _style="margin-bottom: 12rpx; display: block;"></tm-text>
-            <tm-input v-model="form.amount" placeholder="¥ 0.00" type="digit"></tm-input>
+            <input class="form-input" v-model="form.amount" placeholder="¥ 0.00" type="digit" />
           </view>
 
           <view style="margin-bottom: 24rpx;">
             <tm-text label="费用标题 *" font-size="26" color="#5f6368" _style="margin-bottom: 12rpx; display: block;"></tm-text>
-            <tm-input v-model="form.title" placeholder="如：更换机油、续保等"></tm-input>
+            <input class="form-input" v-model="form.title" placeholder="如：更换机油、续保等" />
           </view>
 
           <view style="margin-bottom: 24rpx;">
             <tm-text label="详细说明（选填）" font-size="26" color="#5f6368" _style="margin-bottom: 12rpx; display: block;"></tm-text>
-            <textarea v-model="form.description" placeholder="更详细的说明..." style="width: 100%; min-height: 120rpx; background: #f5f7f6; border-radius: 12rpx; padding: 20rpx; font-size: 28rpx; box-sizing: border-box;"></textarea>
+            <textarea v-model="form.description" placeholder="更详细的说明..." class="form-textarea" style="width: 100%; min-height: 120rpx; background: #f5f7f6; border-radius: 12rpx; padding: 20rpx; font-size: 28rpx; box-sizing: border-box;"></textarea>
           </view>
 
           <view>
             <tm-text label="当时里程（选填，公里）" font-size="26" color="#5f6368" _style="margin-bottom: 12rpx; display: block;"></tm-text>
-            <tm-input v-model="form.mileage" placeholder="有助于记录保养时的里程" type="number"></tm-input>
+            <input class="form-input" v-model="form.mileage" placeholder="有助于记录保养时的里程" type="number" />
           </view>
         </tm-sheet>
 

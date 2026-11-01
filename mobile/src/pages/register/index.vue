@@ -1,85 +1,105 @@
 <template>
-  <view class="login-container">
-    <!-- Glowing glassmorphism blobs -->
-    <view class="blob blob-1"></view>
-    <view class="blob blob-2"></view>
-    <view class="blob blob-3"></view>
-
-    <!-- Main Content Wrapper -->
-    <view class="login-content">
-      <!-- Header section -->
-      <view class="header-section">
-        <view class="brand-badge">
-          <image class="logo-icon" src="/static/login-logo.png" mode="aspectFit" style="margin-right: 8rpx;" />
-          <text class="brand-text" style="font-weight:700; color:#1a1a1a;"><text style="color:#07c160">觅</text>途家</text>
-        </view>
-        <text class="slogan-title">给家庭建立一个<br/>共享起点</text>
-        <text class="slogan-subtitle">注册后可以创建家庭、共享账本，共享车辆能耗与日志档案。</text>
-      </view>
-
-      <!-- Glassmorphic Card -->
-      <view class="login-card">
-        <text class="card-title">注册账号</text>
-
-        <!-- Nickname input -->
-        <view class="input-group">
-          <view class="input-wrapper">
-            <tm-icon name="user-line" size="34" color="#8f9499" class="input-icon"></tm-icon>
-            <input
-              type="text"
-              v-model="nickname"
-              placeholder="请输入您的昵称"
-              placeholder-class="placeholder-style"
-              class="custom-input"
-            />
-          </view>
-        </view>
-
-        <!-- Phone input -->
-        <view class="input-group">
-          <view class="input-wrapper">
-            <tm-icon name="phone-line" size="34" color="#8f9499" class="input-icon"></tm-icon>
-            <input
-              type="number"
-              v-model="phone"
-              placeholder="请输入手机号码"
-              placeholder-class="placeholder-style"
-              class="custom-input"
-            />
-          </view>
-        </view>
-
-        <!-- Password input -->
-        <view class="input-group">
-          <view class="input-wrapper">
-            <tm-icon name="lock-password-line" size="34" color="#8f9499" class="input-icon"></tm-icon>
-            <input
-              type="text"
-              :password="true"
-              v-model="password"
-              placeholder="请输入密码（至少6位）"
-              placeholder-class="placeholder-style"
-              class="custom-input"
-            />
-          </view>
-        </view>
-
-        <!-- Register Button -->
-        <button class="login-btn" :disabled="loading" @click="handleRegister">
-          <view v-if="loading" class="btn-loader"></view>
-          <view v-else class="btn-content">
-            <tm-icon name="user-add-line" size="36" color="#ffffff"></tm-icon>
-            <text class="btn-text">创建账号</text>
-          </view>
-        </button>
-
-        <!-- Login Link -->
-        <view class="footer-links">
-          <text class="link-label">已有账号？</text>
-          <view class="link-action" @click="goToLogin">去登录</view>
-        </view>
+  <view class="register-page">
+    <!-- Top Nav / Back -->
+    <view class="top-nav">
+      <view class="nav-back-btn" @click="goToLogin">
+        <text class="back-arrow">←</text>
+        <text class="back-text">返回登录</text>
       </view>
     </view>
+
+    <!-- Scrollable Content -->
+    <scroll-view scroll-y class="scroll-body" :show-scrollbar="false">
+      <view class="content-wrap">
+        <!-- Brand Hero Header -->
+        <view class="brand-hero">
+          <view class="brand-logo-wrap">
+            <image class="brand-logo-img" src="/static/login-logo.png" mode="aspectFit" />
+          </view>
+          <view class="brand-badge">
+            <text class="brand-en">METEROA</text>
+            <view class="brand-title">
+              <text class="char-m">觅</text>
+              <text class="char-t">途</text>
+              <text class="char-j">家</text>
+            </view>
+          </view>
+          <text class="hero-title">给家庭建立一个共享起点</text>
+          <text class="hero-desc">注册后即可创建家庭、共享账本、车辆能耗与智能档案。</text>
+        </view>
+
+        <!-- Form Card -->
+        <view class="form-card">
+          <view class="card-header">
+            <text class="card-title">新用户注册</text>
+            <text class="card-sub">开启专属家庭协同空间</text>
+          </view>
+
+          <!-- Nickname input -->
+          <view class="input-group">
+            <text class="input-label">用户昵称 / 用户名</text>
+            <view class="input-field">
+              <tm-icon name="user-line" size="34" color="#8f9499" class="field-icon"></tm-icon>
+              <input
+                type="text"
+                v-model="nickname"
+                placeholder="请输入您的昵称（可作为登录名）"
+                placeholder-class="placeholder-style"
+                class="custom-input"
+              />
+            </view>
+          </view>
+
+          <!-- Phone input -->
+          <view class="input-group">
+            <text class="input-label">手机号码</text>
+            <view class="input-field">
+              <tm-icon name="phone-line" size="34" color="#8f9499" class="field-icon"></tm-icon>
+              <input
+                type="number"
+                v-model="phone"
+                placeholder="请输入手机号码"
+                placeholder-class="placeholder-style"
+                class="custom-input"
+              />
+            </view>
+          </view>
+
+          <!-- Password input -->
+          <view class="input-group">
+            <text class="input-label">登录密码</text>
+            <view class="input-field">
+              <tm-icon name="lock-password-line" size="34" color="#8f9499" class="field-icon"></tm-icon>
+              <input
+                :password="!showPassword"
+                v-model="password"
+                placeholder="请输入密码（至少6位）"
+                placeholder-class="placeholder-style"
+                class="custom-input"
+              />
+              <text class="pwd-toggle" @click="showPassword = !showPassword">
+                {{ showPassword ? '👁‍🗨' : '👁' }}
+              </text>
+            </view>
+          </view>
+
+          <!-- Submit Button -->
+          <button class="submit-btn" :disabled="loading" @click="handleRegister">
+            <view v-if="loading" class="spinner"></view>
+            <view v-else class="btn-inner">
+              <tm-icon name="user-add-line" size="34" color="#ffffff"></tm-icon>
+              <text class="btn-text">立即创建账号</text>
+            </view>
+          </button>
+
+          <!-- Footer Switch to Login -->
+          <view class="card-footer">
+            <text class="footer-hint">已有账号？</text>
+            <text class="login-link" @click="goToLogin">去登录</text>
+          </view>
+        </view>
+      </view>
+    </scroll-view>
   </view>
 </template>
 
@@ -90,39 +110,59 @@ import { api } from "../../utils/api";
 const nickname = ref("");
 const phone = ref("");
 const password = ref("");
+const showPassword = ref(false);
 const loading = ref(false);
 
 function goToLogin() {
-  uni.navigateTo({ url: "/pages/login/index" });
+  const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+  if (pages.length > 1) {
+    uni.navigateBack();
+  } else {
+    uni.navigateTo({ url: "/pages/login/index" });
+  }
 }
 
 async function handleRegister() {
-  if (!nickname.value || !phone.value || !password.value) {
-    uni.showToast({ title: "请填写所有字段", icon: "none" });
+  const nick = nickname.value.trim();
+  const tel = phone.value.trim();
+  const pwd = password.value;
+
+  if (!nick) {
+    uni.showToast({ title: "请输入用户昵称", icon: "none" });
     return;
   }
-  if (password.value.length < 6) {
+  if (!tel) {
+    uni.showToast({ title: "请输入手机号码", icon: "none" });
+    return;
+  }
+  if (!pwd) {
+    uni.showToast({ title: "请输入密码", icon: "none" });
+    return;
+  }
+  if (pwd.length < 6) {
     uni.showToast({ title: "密码至少6位", icon: "none" });
     return;
   }
+
   if (loading.value) return;
   loading.value = true;
+
   try {
     const res = await api.register({
-      nickname: nickname.value,
-      phone: phone.value,
-      password: password.value,
+      nickname: nick,
+      phone: tel,
+      password: pwd,
     });
     if (res.code === 200) {
       uni.showToast({ title: "注册成功，请登录", icon: "success" });
       setTimeout(() => {
         uni.navigateTo({ url: "/pages/login/index" });
-      }, 800);
+      }, 900);
     } else {
       uni.showToast({ title: res.msg || "注册失败", icon: "none" });
     }
-  } catch {
-    uni.showToast({ title: "网络异常，请重试", icon: "none" });
+  } catch (err: any) {
+    uni.showToast({ title: err?.message || "网络异常，请重试", icon: "none" });
   } finally {
     loading.value = false;
   }
@@ -130,205 +170,333 @@ async function handleRegister() {
 </script>
 
 <style scoped>
-.login-container {
-  position: relative;
+.register-page {
+  --accent: #07c160;
+  --accent-hover: #10b160;
+  --accent-active: #059050;
+  --bg: #f6f7f8;
+  --surface: #ffffff;
+  --fg: #1a1a1a;
+  --muted: #555555;
+  --meta: #888888;
+  --border: #e0e0e0;
+  --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Helvetica Neue", Helvetica, Arial, sans-serif;
+
+  display: flex;
+  flex-direction: column;
   width: 100vw;
   height: 100vh;
-  overflow: hidden;
-  background: linear-gradient(135deg, #eefcf3 0%, #e0f2fe 50%, #f5f3ff 100%);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.blob {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(80px);
-  opacity: 0.7;
-  z-index: 1;
-}
-.blob-1 {
-  top: -50rpx;
-  right: -50rpx;
-  width: 400rpx;
-  height: 400rpx;
-  background: radial-gradient(circle, rgba(31, 190, 107, 0.4) 0%, rgba(31, 190, 107, 0) 70%);
-}
-.blob-2 {
-  bottom: -100rpx;
-  left: -100rpx;
-  width: 500rpx;
-  height: 500rpx;
-  background: radial-gradient(circle, rgba(76, 141, 246, 0.35) 0%, rgba(76, 141, 246, 0) 70%);
-}
-.blob-3 {
-  top: 40%;
-  right: -150rpx;
-  width: 350rpx;
-  height: 350rpx;
-  background: radial-gradient(circle, rgba(139, 92, 246, 0.3) 0%, rgba(139, 92, 246, 0) 70%);
-}
-
-.login-content {
   position: relative;
-  z-index: 2;
-  width: 100%;
-  max-width: 650rpx;
-  padding: 0 40rpx;
-  display: flex;
-  flex-direction: column;
-  gap: 48rpx;
-  margin-top: -60rpx;
+  overflow: hidden;
+  font-family: var(--font);
+  background: linear-gradient(180deg, #eefcf3 0%, #f6f7f8 35%, #f6f7f8 100%);
+  color: var(--fg);
+  -webkit-font-smoothing: antialiased;
+  box-sizing: border-box;
 }
 
-.header-section {
+.top-nav {
+  height: 44px;
   display: flex;
-  flex-direction: column;
-  gap: 16rpx;
-  padding: 0 8rpx;
+  align-items: center;
+  padding: 0 16px;
+  padding-top: env(safe-area-inset-top);
+  box-sizing: content-box;
+  z-index: 10;
 }
-.brand-badge {
+
+.nav-back-btn {
   display: inline-flex;
   align-items: center;
-  gap: 10rpx;
-  align-self: flex-start;
-  background: rgba(255, 255, 255, 0.6);
-  padding: 8rpx 24rpx;
-  border-radius: 30rpx;
-  border: 1rpx solid rgba(255, 255, 255, 0.8);
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  cursor: pointer;
 }
-.brand-text {
-  font-size: 26rpx;
-  font-weight: 600;
-  color: #07c160;
-  letter-spacing: 0.5px;
+.back-arrow {
+  font-size: 16px;
+  color: var(--fg);
+  line-height: 1;
 }
-.slogan-title {
-  font-size: 54rpx;
-  font-weight: 800;
-  color: #1a1a1a;
-  line-height: 1.25;
-}
-.slogan-subtitle {
-  font-size: 26rpx;
-  color: #555555;
-  line-height: 1.5;
+.back-text {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 500;
 }
 
-.login-card {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border-radius: 40rpx;
-  border: 1rpx solid #e0e0e0;
-  box-shadow: 0 20rpx 50rpx rgba(7, 193, 96, 0.06), 0 4rpx 12rpx rgba(0, 0, 0, 0.01);
-  padding: 48rpx 40rpx;
+.scroll-body {
+  flex: 1;
+  width: 100%;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.content-wrap {
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 8px 20px calc(36px + env(safe-area-inset-bottom));
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 28rpx;
+  gap: 20px;
 }
 
-.card-title {
-  font-size: 32rpx;
+/* Brand Hero */
+.brand-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 4px 12px 12px;
+  animation: fadeUp .35s ease;
+}
+
+.brand-logo-wrap {
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgba(7, 193, 96, 0.16);
+  padding: 6px;
+  box-sizing: border-box;
+}
+
+.brand-logo-img {
+  width: 48px;
+  height: 48px;
+}
+
+.brand-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.brand-en {
+  font-size: 11px;
+  color: var(--meta);
+  letter-spacing: 0.15em;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.brand-title {
+  display: flex;
+  align-items: center;
+  font-size: 18px;
   font-weight: 700;
-  color: #1a1a1a;
-  margin-bottom: 8rpx;
+}
+.brand-title .char-m { color: var(--accent); }
+.brand-title .char-t { color: #f5a623; }
+.brand-title .char-j { color: var(--fg); }
+
+.hero-title {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--fg);
+  line-height: 1.3;
+  margin-bottom: 6px;
+  letter-spacing: -0.02em;
+}
+
+.hero-desc {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.5;
+  max-width: 320px;
+}
+
+/* Form Card */
+.form-card {
+  background: var(--surface);
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.04);
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+  animation: fadeUp .4s ease .08s both;
+}
+
+.card-header {
+  border-bottom: 1px solid #f0f0f0;
+  padding-bottom: 14px;
+  margin-bottom: 4px;
+}
+.card-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--fg);
+  display: block;
+}
+.card-sub {
+  font-size: 12px;
+  color: var(--meta);
+  margin-top: 3px;
+  display: block;
 }
 
 .input-group {
-  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
-.input-wrapper {
+.input-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.input-field {
   display: flex;
   align-items: center;
-  gap: 16rpx;
-  background: #ffffff;
-  border: 1rpx solid #e0e0e0;
-  border-radius: 24rpx;
-  padding: 0 24rpx;
-  height: 96rpx;
-  transition: all 0.25s ease;
+  background: #fafafa;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 0 14px;
+  height: 48px;
+  transition: all .2s ease;
+  box-sizing: border-box;
 }
-.input-wrapper:focus-within {
-  border-color: #07c160;
+.input-field:focus-within {
+  border-color: var(--accent);
   background: #ffffff;
-  box-shadow: 0 0 0 4rpx rgba(7, 193, 96, 0.15);
+  box-shadow: 0 0 0 3px rgba(7, 193, 96, 0.12);
 }
-.input-icon {
+
+.field-icon {
+  margin-right: 10px;
   flex-shrink: 0;
 }
+
 .custom-input {
   flex: 1;
   height: 100%;
-  font-size: 28rpx;
-  color: #1a1a1a;
+  border: none;
+  background: transparent;
+  font-size: 15px;
+  color: var(--fg);
 }
 .placeholder-style {
-  color: #888888;
+  color: var(--meta);
+  font-size: 14px;
 }
 
-.login-btn {
+.pwd-toggle {
+  font-size: 15px;
+  color: var(--meta);
+  padding: 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.submit-btn {
   width: 100%;
-  height: 96rpx;
-  background: linear-gradient(135deg, #07c160 0%, #059050 100%);
-  border-radius: 24rpx;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  box-shadow: 0 10rpx 20rpx rgba(7, 193, 96, 0.25);
+  height: 50px;
+  background: var(--accent);
+  border-radius: 12px;
   border: none;
   cursor: pointer;
-  transition: all 0.2s ease;
-  margin-top: 10rpx;
-  padding: 0;
-}
-.login-btn:active {
-  transform: scale(0.975);
-  box-shadow: 0 4rpx 10rpx rgba(7, 193, 96, 0.15);
-}
-.btn-content {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12rpx;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 600;
+  box-shadow: 0 6px 18px rgba(7, 193, 96, 0.28);
+  margin-top: 8px;
+  transition: all .15s ease;
+  padding: 0;
+  line-height: normal;
+}
+.submit-btn::after {
+  border: none;
+}
+.submit-btn:active {
+  background: var(--accent-hover);
+  transform: scale(0.985);
+}
+.submit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 .btn-text {
-  font-size: 30rpx;
+  font-size: 16px;
   font-weight: 600;
   color: #ffffff;
 }
 
-.btn-loader {
-  width: 36rpx;
-  height: 36rpx;
-  border: 3rpx solid rgba(255, 255, 255, 0.3);
-  border-top-color: #ffffff;
+.spinner {
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  border: 2.5px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  animation: spin .8s linear infinite;
 }
+
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
 
-.footer-links {
+.card-footer {
   display: flex;
-  justify-content: center;
   align-items: center;
-  gap: 12rpx;
-  margin-top: 8rpx;
+  justify-content: center;
+  gap: 6px;
+  padding-top: 4px;
 }
-.link-label {
-  font-size: 24rpx;
-  color: #888888;
+.footer-hint {
+  font-size: 13px;
+  color: var(--meta);
 }
-.link-action {
-  font-size: 24rpx;
+.login-link {
+  font-size: 13px;
   font-weight: 600;
-  color: #576b95;
+  color: var(--accent);
   cursor: pointer;
 }
-.link-action:active {
-  opacity: 0.7;
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-color-scheme: dark) {
+  .register-page {
+    --bg: #111214;
+    --surface: #1c1e22;
+    --fg: #e8eaed;
+    --muted: #9aa0a6;
+    --meta: #6b7278;
+    --border: #2d2f34;
+    background: #111214;
+  }
+  .input-field {
+    background: #16181b;
+  }
+  .nav-back-btn {
+    background: rgba(28, 30, 34, 0.85);
+    border-color: #2d2f34;
+  }
+  .brand-logo-wrap {
+    background: #1c1e22;
+  }
 }
 </style>

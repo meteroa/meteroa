@@ -33,9 +33,10 @@ export const useAuthStore = defineStore('auth', () => {
         error.value = res.msg || '登录失败'
       }
       return res
-    } catch {
-      error.value = '网络错误，请重试'
-      throw error.value
+    } catch (err: any) {
+      const msg = err.response?.data?.msg || err.response?.data?.message || err.message || '网络错误，请重试'
+      error.value = msg
+      return { code: err.response?.status || 500, msg, data: null }
     } finally {
       loading.value = false
     }

@@ -103,13 +103,28 @@
               <image v-for="(pic, idx) in item.pics.split(',')" :key="idx" :src="getAbsoluteUrl(pic)" mode="aspectFill" style="width: 140rpx; height: 140rpx; border-radius: 12rpx; border: 1rpx solid #eee;" @click="previewImage(item.pics.split(','), idx)"></image>
             </view>
           </view>
-          <view v-if="item._changes && item._changes.length > 0" class="expanded-row" style="flex-direction: column; align-items: flex-start; gap: 16rpx; border-top: 1rpx solid #eee; padding-top: 16rpx; margin-top: 8rpx;">
-            <text class="expanded-lbl">价值变更记录</text>
-            <view v-for="ch in item._changes" :key="ch.id" style="font-size: 24rpx; color: #5f6368; background: #f6f7f8; padding: 12rpx; border-radius: 8rpx; width: 100%; box-sizing: border-box;">
-              <text v-if="ch.changeType === 'value_change'">{{ ch.createdAt.substring(0, 10) }}: 价值变更为 ¥{{ ch.newValue }}</text>
-              <text v-else-if="ch.remark">{{ ch.createdAt.substring(0, 10) }}: {{ ch.remark }}</text>
-              <text v-else>{{ ch.createdAt.substring(0, 10) }}: 属性更新</text>
+          <view class="expanded-row" style="flex-direction: column; align-items: flex-start; gap: 16rpx; border-top: 1rpx solid #eee; padding-top: 16rpx; margin-top: 8rpx;">
+            <view style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+              <text class="expanded-lbl">价值变更记录</text>
+              <view class="ai-estimate-btn-mini" @click.stop="openAddChangeForAsset(item)">
+                <text>+ 登记价值变更</text>
+              </view>
             </view>
+            <view v-if="item._changes && item._changes.length > 0" style="display: flex; flex-direction: column; gap: 8rpx; width: 100%;">
+              <view v-for="ch in item._changes" :key="ch.id" style="font-size: 24rpx; color: #5f6368; background: #f6f7f8; padding: 12rpx 16rpx; border-radius: 8rpx; width: 100%; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center;">
+                <view style="flex: 1; min-width: 0;">
+                  <text v-if="ch.changeType === 'value_change'" style="font-weight: 500; color: #1a1a1a;">
+                    {{ ch.createdAt ? ch.createdAt.substring(0, 10) : '' }}: 价值变更为 ¥{{ ch.newValue }}
+                  </text>
+                  <text v-else style="font-weight: 500; color: #1a1a1a;">
+                    {{ ch.createdAt ? ch.createdAt.substring(0, 10) : '' }}: {{ ch.remark || '属性更新' }}
+                  </text>
+                  <text v-if="ch.remark && ch.changeType === 'value_change'" style="display: block; font-size: 22rpx; color: #888; margin-top: 2rpx;">{{ ch.remark }}</text>
+                </view>
+                <view style="color: #ea5b5b; padding: 4rpx 12rpx; font-size: 22rpx; cursor: pointer;" @click.stop="deleteChangeRecordDirect(item, ch.id)">删除</view>
+              </view>
+            </view>
+            <view v-else style="font-size: 22rpx; color: #999; padding: 4rpx 0;">暂无变更记录</view>
           </view>
           <view v-if="!item.location && !item.description && !item.pics && (!item._changes || item._changes.length === 0) && (!item.entityIds || item.entityIds.length === 0)" class="expanded-row">
             <text class="expanded-lbl" style="width: 100%; text-align: center;">无更多详细信息</text>
@@ -144,9 +159,59 @@
           :cols="4"
         />
       </view>
+
+      <!-- 实物资产与车辆管理联动选项 -->
+      <view v-if="form.assetType === 'physical' && !editId" class="form-group vehicle-link-card">
+        <view class="vehicle-toggle-row">
+          <view class="vehicle-toggle-info">
+            <text class="vehicle-toggle-title">🚗 此实物为机动车辆</text>
+            <text class="vehicle-toggle-desc">开启后将同步登记至车辆管理，支持里程与充能追踪</text>
+          </view>
+          <switch :checked="form.isVehicle" @change="form.isVehicle = $event.detail.value" color="#1fbe6b" style="transform: scale(0.85);" />
+        </view>
+
+        <view v-if="form.isVehicle" class="vehicle-fields-box">
+          <view class="form-group" style="margin-bottom: 16rpx;">
+            <text class="form-label">车牌号</text>
+            <input class="form-input" v-model="form.plate" placeholder="如：京A88888（未上牌可留空）" />
+          </view>
+          <view style="display: flex; gap: 16rpx; margin-bottom: 16rpx;">
+            <view class="form-group" style="flex: 1; margin: 0;">
+              <text class="form-label">品牌</text>
+              <input class="form-input" v-model="form.brand" placeholder="如：特斯拉" />
+            </view>
+            <view class="form-group" style="flex: 1; margin: 0;">
+              <text class="form-label">车系型号</text>
+              <input class="form-input" v-model="form.series" placeholder="如：Model Y" />
+            </view>
+          </view>
+          <view style="display: flex; gap: 16rpx; margin-bottom: 8rpx;">
+            <view class="form-group" style="flex: 1; margin: 0;">
+              <text class="form-label">当前里程 (km)</text>
+              <input class="form-input" type="number" v-model="form.currentMileage" placeholder="如：15000" />
+            </view>
+            <view class="form-group" style="flex: 1; margin: 0;">
+              <text class="form-label">能源类型</text>
+              <picker :range="fuelTypeOptions" :value="fuelTypeIndex" @change="onFuelTypeChange">
+                <view class="form-input" style="display: flex; align-items: center; justify-content: space-between;">
+                  <text :style="{ color: form.fuelType ? '#1a1a1a' : '#8f9499' }">{{ form.fuelType || '请选择能源类型' }}</text>
+                  <text style="color: #999; font-size: 20rpx;">▼</text>
+                </view>
+              </picker>
+            </view>
+          </view>
+        </view>
+      </view>
+
       <view class="form-group">
-        <text class="form-label">估算价值（元）</text>
-        <input class="form-input" type="digit" v-model="form.value" placeholder="请输入价值" />
+        <view style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12rpx;">
+          <text class="form-label" style="margin: 0;">估算价值（元）</text>
+          <view class="ai-estimate-btn" @click="handleAiEstimate">
+            <text class="ai-estimate-icon">✨</text>
+            <text class="ai-estimate-text">AI 估算价值</text>
+          </view>
+        </view>
+        <input class="form-input" type="digit" v-model="form.value" placeholder="请输入价值或点击 AI 智能估算" />
       </view>
       <view class="form-group">
         <text class="form-label">购入成本</text>
@@ -178,7 +243,7 @@
         <text class="form-label">资产图片</text>
         <view class="image-uploader">
           <view v-for="(img, idx) in images" :key="idx" class="uploaded-img-box">
-            <image :src="getAbsoluteUrl(img)" class="uploaded-img" mode="aspectFill"></image>
+            <image :src="getImageSrc(img)" class="uploaded-img" mode="aspectFill"></image>
             <view class="del-img-btn" @click.stop="deleteImage(idx)">×</view>
           </view>
           <view v-if="images.length < 3" class="upload-btn" @click="chooseImage">+</view>
@@ -187,20 +252,29 @@
       <view class="form-group" style="margin-top: 16rpx;">
         <view style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12rpx;">
           <text class="form-label" style="margin: 0;">价值变更记录</text>
-          <view style="color: #1fbe6b; font-size: 24rpx;" @click="addManualChange">+ 添加记录</view>
+          <view style="color: #1fbe6b; font-size: 26rpx; font-weight: 500;" @click="addManualChange">+ 添加记录</view>
         </view>
-        <view v-for="(ch, idx) in pendingChanges" :key="'p'+idx" style="background: #f6f7f8; border-radius: 12rpx; padding: 16rpx; margin-bottom: 12rpx; position: relative;">
-          <view class="del-img-btn" style="right: 8rpx; top: 8rpx;" @click="removePendingChange(idx)">✕</view>
-          <view class="form-row" style="margin-bottom: 8rpx;">
-            <view class="form-group" style="flex: 1; margin: 0; padding-right: 8rpx;">
-              <input class="form-input" style="background: #fff;" v-model="ch.createdAt" placeholder="日期 (YYYY-MM-DD)" />
+        <view v-for="(ch, idx) in pendingChanges" :key="'p'+idx" class="value-change-item-card">
+          <view class="value-change-card-top">
+            <text class="value-change-badge">变更记录 #{{ idx + 1 }}</text>
+            <view class="value-change-del-btn" @click="removePendingChange(idx)">✕ 删除</view>
+          </view>
+          <view class="value-change-grid">
+            <view class="value-change-field">
+              <text class="value-change-label">生效日期</text>
+              <input class="value-change-input" v-model="ch.createdAt" placeholder="YYYY-MM-DD" />
             </view>
-            <view class="form-group" style="flex: 1; margin: 0; padding-left: 8rpx;">
-              <input class="form-input" style="background: #fff;" type="digit" v-model="ch.newValue" placeholder="变更为价值" />
+            <view class="value-change-field">
+              <text class="value-change-label">变更为价值 (元)</text>
+              <input class="value-change-input" type="digit" v-model="ch.newValue" placeholder="例如 150000" />
+            </view>
+            <view class="ai-estimate-btn-mini" @click="handleEstimateForPendingChange(ch)">
+              <text>✨ AI估值</text>
             </view>
           </view>
-          <view class="form-group" style="margin: 0;">
-            <input class="form-input" style="background: #fff;" v-model="ch.remark" placeholder="备注说明" />
+          <view class="value-change-field" style="margin-top: 14rpx;">
+            <text class="value-change-label">变更原因 / 评估依据</text>
+            <input class="value-change-input" v-model="ch.remark" placeholder="如：自然折旧、二手车行情变化、部件维护等" />
           </view>
         </view>
         <view v-for="ch in existingChanges" :key="ch.id" style="background: #f6f7f8; border-radius: 12rpx; padding: 16rpx; margin-bottom: 12rpx; font-size: 24rpx; color: #5f6368; position: relative;">
@@ -212,11 +286,43 @@
       </view>
     </FHInputModal>
 
+    <!-- 独立资产变更弹窗 -->
+    <FHInputModal
+      v-model:visible="showChangeModal"
+      title="登记资产价值变更"
+      @confirm="submitSingleAssetChange"
+    >
+      <view style="margin-bottom: 20rpx; padding: 16rpx; background: #f6f7f8; border-radius: 16rpx;">
+        <text style="font-size: 26rpx; font-weight: 600; color: #1a1a1a;">{{ activeChangeAsset?.name || '资产' }}</text>
+        <text style="display: block; font-size: 22rpx; color: #888; margin-top: 4rpx;">
+          当前估值：¥{{ activeChangeAsset?.value || 0 }} · 购入成本：¥{{ activeChangeAsset?.cost || '未填写' }}
+        </text>
+      </view>
+      <view class="form-group">
+        <text class="form-label">变更日期</text>
+        <FHWheelDatePicker v-model="singleChangeForm.createdAt" placeholder="请选择变更生效日期" />
+      </view>
+      <view class="form-group">
+        <view style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12rpx;">
+          <text class="form-label" style="margin: 0;">变更为价值（元） *</text>
+          <view class="ai-estimate-btn" @click="handleEstimateForSingleChangeModal">
+            <text class="ai-estimate-icon">✨</text>
+            <text class="ai-estimate-text">AI 估算价值</text>
+          </view>
+        </view>
+        <input class="form-input" type="digit" v-model="singleChangeForm.newValue" placeholder="请输入调整后的资产公允估值" />
+      </view>
+      <view class="form-group">
+        <text class="form-label">变更备注说明</text>
+        <input class="form-input" v-model="singleChangeForm.remark" placeholder="如：年度折旧调整、二手市场重新评估等" />
+      </view>
+    </FHInputModal>
+
   </view>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, nextTick, getCurrentInstance } from 'vue';
+import { ref, computed, onMounted, nextTick, getCurrentInstance } from 'vue';
 import { api } from '../../../utils/api';
 import FHInputModal from '../../../components/FHInputModal.vue';
 import FHPickerGrid from '../../../components/FHPickerGrid.vue';
@@ -239,7 +345,16 @@ const images = ref<string[]>([]);
 const pendingChanges = ref<any[]>([]);
 const existingChanges = ref<any[]>([]);
 
-defineExpose({ openAddDialog });
+// 独立资产变更弹窗状态
+const showChangeModal = ref(false);
+const activeChangeAsset = ref<any>(null);
+const singleChangeForm = ref({
+  createdAt: new Date().toISOString().substring(0, 10),
+  newValue: '',
+  remark: ''
+});
+
+defineExpose({ openAddDialog, loadAll });
 
 // No swipe needed anymore
 
@@ -277,14 +392,22 @@ function formatShortMoney(val: any) {
   return num.toLocaleString();
 }
 
+const localPreviews = ref<Record<string, string>>({});
+
 function getAbsoluteUrl(url: string) {
   if (!url) return '';
-  if (url.startsWith('http')) return url;
-  return `${config.baseUrl.replace(/\/api$/, '')}${url.startsWith('/') ? '' : '/'}${url}`;
+  if (url.startsWith('http') || url.startsWith('blob:') || url.startsWith('file:') || url.startsWith('data:')) return url;
+  const base = config.baseUrl.replace(/\/api\/?$/, '');
+  return `${base}${url.startsWith('/') ? '' : '/'}${url}`;
+}
+
+function getImageSrc(url: string) {
+  if (localPreviews.value[url]) return localPreviews.value[url];
+  return getAbsoluteUrl(url);
 }
 
 function previewImage(pics: string[], currentIdx: number) {
-  const urls = pics.map(p => getAbsoluteUrl(p));
+  const urls = pics.map(p => getImageSrc(p));
   uni.previewImage({ urls, current: currentIdx });
 }
 
@@ -294,11 +417,17 @@ function chooseImage() {
     success: async (res) => {
       for (const tempPath of res.tempFilePaths) {
         try {
+          uni.showLoading({ title: '图片上传中...' });
           const uploadRes = await api.upload(tempPath);
+          uni.hideLoading();
           if (uploadRes.code === 200 && uploadRes.data?.url) {
+            localPreviews.value[uploadRes.data.url] = tempPath;
             images.value.push(uploadRes.data.url);
+          } else {
+            uni.showToast({ title: uploadRes.msg || '上传失败', icon: 'none' });
           }
         } catch (e) {
+          uni.hideLoading();
           uni.showToast({ title: '图片上传失败', icon: 'none' });
         }
       }
@@ -314,6 +443,14 @@ function getOwnerNameByEntity(id: number | null) {
   if (!id) return '';
   const e = personEntities.value.find((x: any) => x.id === id);
   return e ? e.name : '';
+}
+
+function getOwnerName(ownerId: number | null) {
+  if (!ownerId) return '';
+  const p = personEntities.value.find((x: any) => x.ownerId === ownerId);
+  if (p) return p.name;
+  const m = familyMembers.value.find((x: any) => x.userId === ownerId || x.id === ownerId);
+  return m ? (m.nickname || m.name) : '';
 }
 
 function addManualChange() {
@@ -464,52 +601,257 @@ async function loadChart() {
 function drawPieChart() {
   if (chartData.value.length === 0) return;
 
-  const ctx = uni.createCanvasContext('assetPieChart', instance?.proxy);
-  const query = uni.createSelectorQuery().in(instance?.proxy);
-  query.select('.pie-canvas').boundingClientRect((rect: any) => {
-    if (!rect) return;
-    const w = rect.width;
-    const h = rect.height;
-    const cx = w / 2;
-    const cy = h / 2;
-    const r = Math.min(cx, cy) - 10;
+  try {
+    const ctx = uni.createCanvasContext('assetPieChart', instance?.proxy);
+    if (!ctx) return;
+    const query = uni.createSelectorQuery().in(instance?.proxy);
+    query.select('.pie-canvas').boundingClientRect((rect: any) => {
+      try {
+        if (!rect || !rect.width || !rect.height) return;
+        const w = rect.width;
+        const h = rect.height;
+        const cx = w / 2;
+        const cy = h / 2;
+        const r = Math.min(cx, cy) - 10;
 
-    ctx.clearRect(0, 0, w, h);
-    let startAngle = 0;
+        if (typeof ctx.clearRect === 'function') {
+          ctx.clearRect(0, 0, w, h);
+        }
+        let startAngle = 0;
 
-    for (const item of chartData.value) {
-      const sliceAngle = (item.percent / 100) * 2 * Math.PI;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.arc(cx, cy, r, startAngle, startAngle + sliceAngle);
-      ctx.closePath();
-      ctx.setFillStyle(item.color);
-      ctx.fill();
-      startAngle += sliceAngle;
-    }
+        for (const item of chartData.value) {
+          const sliceAngle = (item.percent / 100) * 2 * Math.PI;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, r, startAngle, startAngle + sliceAngle);
+          ctx.closePath();
+          if (typeof ctx.setFillStyle === 'function') {
+            ctx.setFillStyle(item.color);
+          }
+          ctx.fill();
+          startAngle += sliceAngle;
+        }
 
-    ctx.beginPath();
-    ctx.arc(cx, cy, r * 0.5, 0, 2 * Math.PI);
-    ctx.setFillStyle('#fff');
-    ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 0.5, 0, 2 * Math.PI);
+        if (typeof ctx.setFillStyle === 'function') {
+          ctx.setFillStyle('#fff');
+        }
+        ctx.fill();
 
-    ctx.setFontSize(14);
-    ctx.setFillStyle('#333');
-    ctx.setTextAlign('center');
-    ctx.fillText(formatMoney(stats.value.totalValue), cx, cy + 5);
+        if (typeof ctx.setFontSize === 'function') ctx.setFontSize(14);
+        if (typeof ctx.setFillStyle === 'function') ctx.setFillStyle('#333');
+        if (typeof ctx.setTextAlign === 'function') ctx.setTextAlign('center');
+        if (typeof ctx.fillText === 'function') {
+          ctx.fillText(formatMoney(stats.value.totalValue), cx, cy + 5);
+        }
 
-    ctx.draw();
-  }).exec();
+        ctx.draw();
+      } catch (err) {
+        console.error('drawPieChart bounding rect error:', err);
+      }
+    }).exec();
+  } catch (e) {
+    console.error('drawPieChart error:', e);
+  }
 }
 
 function openAddDialog() {
   editId.value = null;
   images.value = [];
-  form.value = { name: '', assetType: 'property', value: '', cost: '', purchaseDate: '', location: '', description: '', ownerEntityId: [] as number[] };
+  localPreviews.value = {};
+  form.value = {
+    name: '',
+    assetType: 'financial',
+    value: '',
+    cost: '',
+    purchaseDate: '',
+    location: '',
+    description: '',
+    ownerEntityId: [] as number[],
+    isVehicle: false,
+    plate: '',
+    brand: '',
+    series: '',
+    currentMileage: '',
+    fuelType: '汽油',
+  };
   typeIndex.value = 0;
   pendingChanges.value = [];
   existingChanges.value = [];
   showAddDialog.value = true;
+}
+
+const fuelTypeOptions = ['汽油', '柴油', '纯电', '混动'];
+const fuelTypeIndex = computed(() => {
+  const idx = fuelTypeOptions.indexOf(form.value.fuelType);
+  return idx >= 0 ? idx : 0;
+});
+
+function onFuelTypeChange(e: any) {
+  form.value.fuelType = fuelTypeOptions[e.detail.value];
+}
+
+const isEstimating = ref(false);
+
+async function handleAiEstimate() {
+  if (isEstimating.value) return;
+  isEstimating.value = true;
+  uni.showLoading({ title: 'AI 估算中...' });
+  try {
+    const payload = {
+      assetName: form.value.name,
+      assetType: form.value.assetType,
+      cost: form.value.cost,
+      purchaseDate: form.value.purchaseDate,
+      brand: form.value.brand,
+      series: form.value.series,
+      fuelType: form.value.fuelType,
+      currentMileage: form.value.currentMileage,
+      description: form.value.description,
+      location: form.value.location,
+    };
+    const res = await api.estimateAssetValue(payload);
+    if (res.code === 200 && res.data) {
+      form.value.value = String(res.data.estimatedValue);
+      uni.showModal({
+        title: '✨ AI 估值结果',
+        content: `预估当前价值：¥${res.data.estimatedValue.toLocaleString()}\n折旧比例：${res.data.depreciationRate || '正常'}\n\n评估依据：\n${res.data.reasoning}`,
+        showCancel: false,
+        confirmText: '采纳此估值'
+      });
+    } else {
+      uni.showToast({ title: res.msg || '估算失败', icon: 'none' });
+    }
+  } catch (err: any) {
+    uni.showToast({ title: err?.message || '网络异常', icon: 'none' });
+  } finally {
+    isEstimating.value = false;
+    uni.hideLoading();
+  }
+}
+
+// 变更记录列表中的单条 AI 估算
+async function handleEstimateForPendingChange(ch: any) {
+  uni.showLoading({ title: 'AI 估算中...' });
+  try {
+    const payload = {
+      assetName: form.value.name,
+      assetType: form.value.assetType,
+      cost: form.value.cost,
+      purchaseDate: form.value.purchaseDate,
+      brand: form.value.brand,
+      series: form.value.series,
+      fuelType: form.value.fuelType,
+      currentMileage: form.value.currentMileage,
+      description: form.value.description,
+      location: form.value.location,
+    };
+    const res = await api.estimateAssetValue(payload);
+    if (res.code === 200 && res.data) {
+      ch.newValue = String(res.data.estimatedValue);
+      ch.remark = `AI智能估算（折旧率: ${res.data.depreciationRate || '正常'}）`;
+      uni.showToast({ title: '已回填估值', icon: 'success' });
+    } else {
+      uni.showToast({ title: res.msg || '估算失败', icon: 'none' });
+    }
+  } catch {
+    uni.showToast({ title: '网络异常', icon: 'none' });
+  } finally {
+    uni.hideLoading();
+  }
+}
+
+function openAddChangeForAsset(item: any) {
+  activeChangeAsset.value = item;
+  singleChangeForm.value = {
+    createdAt: new Date().toISOString().substring(0, 10),
+    newValue: '',
+    remark: ''
+  };
+  showChangeModal.value = true;
+}
+
+async function handleEstimateForSingleChangeModal() {
+  if (!activeChangeAsset.value) return;
+  uni.showLoading({ title: 'AI 估算中...' });
+  try {
+    const item = activeChangeAsset.value;
+    const payload = {
+      assetName: item.name,
+      assetType: item.assetType,
+      cost: item.cost,
+      purchaseDate: item.purchaseDate,
+      description: item.description,
+      location: item.location,
+    };
+    const res = await api.estimateAssetValue(payload);
+    if (res.code === 200 && res.data) {
+      singleChangeForm.value.newValue = String(res.data.estimatedValue);
+      singleChangeForm.value.remark = `AI估算（折旧率: ${res.data.depreciationRate || '正常'}）`;
+      uni.showToast({ title: '已回填估值', icon: 'success' });
+    } else {
+      uni.showToast({ title: res.msg || '估算失败', icon: 'none' });
+    }
+  } catch {
+    uni.showToast({ title: '网络异常', icon: 'none' });
+  } finally {
+    uni.hideLoading();
+  }
+}
+
+async function submitSingleAssetChange() {
+  if (!activeChangeAsset.value?.id) return;
+  if (!singleChangeForm.value.newValue) {
+    uni.showToast({ title: '请输入调整后价值', icon: 'none' });
+    return;
+  }
+  try {
+    uni.showLoading({ title: '保存中...' });
+    const res = await api.createAssetChange(activeChangeAsset.value.id, {
+      changeType: 'value_change',
+      newValue: String(singleChangeForm.value.newValue),
+      remark: singleChangeForm.value.remark || '手动更新资产价值',
+      createdAt: singleChangeForm.value.createdAt ? new Date(singleChangeForm.value.createdAt).toISOString() : new Date().toISOString()
+    });
+    uni.hideLoading();
+    if (res.code === 200) {
+      uni.showToast({ title: '变更记录已添加', icon: 'success' });
+      showChangeModal.value = false;
+      // 刷新当前 asset 的 changes 与资产列表
+      const changesRes = await api.getAssetChanges(activeChangeAsset.value.id);
+      if (changesRes.code === 200) {
+        activeChangeAsset.value._changes = changesRes.data;
+      }
+      loadAll();
+    } else {
+      uni.showToast({ title: res.msg || '保存失败', icon: 'none' });
+    }
+  } catch (err: any) {
+    uni.hideLoading();
+    uni.showToast({ title: err?.message || '保存失败', icon: 'none' });
+  }
+}
+
+function deleteChangeRecordDirect(item: any, changeId: number) {
+  uni.showModal({
+    title: '删除确认',
+    content: '确定要删除这条价值变更记录吗？',
+    success: async (res) => {
+      if (res.confirm) {
+        try {
+          const r = await api.deleteAssetChange(item.id, changeId);
+          if (r.code === 200) {
+            uni.showToast({ title: '已删除', icon: 'success' });
+            item._changes = (item._changes || []).filter((c: any) => c.id !== changeId);
+            loadAll();
+          }
+        } catch {
+          uni.showToast({ title: '操作失败', icon: 'none' });
+        }
+      }
+    }
+  });
 }
 
 function onTypeChange(e: any) {
@@ -537,40 +879,82 @@ async function submitForm() {
     const e = personEntities.value.find(x => x.id === form.value.ownerEntityId[0]);
     const ownerId = e ? e.ownerId : null;
 
-    const payload: any = {
-      ...form.value,
-      value: parseFloat(form.value.value),
-      cost: form.value.cost ? parseFloat(form.value.cost) : null,
-      pics: images.value.join(','),
-      ownerId
-    };
-    delete payload.ownerEntityId;
+    // 如果是新添实物资产且勾选了“机动车辆”，联动调用 createVehicle
+    if (!editId.value && form.value.assetType === 'physical' && form.value.isVehicle) {
+      uni.showLoading({ title: '保存中...' });
+      const vehiclePayload = {
+        name: form.value.name,
+        plate: form.value.plate || '',
+        brand: form.value.brand || form.value.name,
+        series: form.value.series || '',
+        currentMileage: Number(form.value.currentMileage) || 0,
+        fuelType: form.value.fuelType || '92#',
+        value: String(form.value.value),
+        cost: form.value.cost ? String(form.value.cost) : null,
+        purchaseAmount: form.value.cost ? String(form.value.cost) : String(form.value.value),
+        purchaseDate: form.value.purchaseDate || null,
+        location: form.value.location || null,
+        description: form.value.description || null,
+        pics: images.value.join(','),
+        parentId: form.value.ownerEntityId[0] || null,
+      };
+      const vRes = await api.createVehicle(vehiclePayload);
+      uni.hideLoading();
+      if (vRes.code === 200) {
+        uni.showToast({ title: '已同步创建车辆及资产', icon: 'success' });
+        showAddDialog.value = false;
+        loadAll();
+        return;
+      } else {
+        uni.showToast({ title: vRes.msg || '创建车辆失败', icon: 'none' });
+        return;
+      }
+    }
 
+    const payload: any = {
+      name: form.value.name,
+      assetType: form.value.assetType,
+      value: String(form.value.value),
+      cost: form.value.cost ? String(form.value.cost) : null,
+      purchaseDate: form.value.purchaseDate || null,
+      location: form.value.location || null,
+      description: form.value.description || null,
+      pics: images.value.join(','),
+      ownerId: ownerId ? Number(ownerId) : null
+    };
+
+    uni.showLoading({ title: '保存中...' });
     const res = editId.value 
       ? await api.updateFamilyAsset(editId.value, payload)
       : await api.createFamilyAsset(payload);
+    uni.hideLoading();
       
     if (res.code === 200) {
-      const savedAssetId = editId.value || res.data.id;
-      for (const ch of pendingChanges.value) {
-        if (ch.newValue || ch.remark) {
-          try {
-             await api.createAssetChange(savedAssetId, {
-               changeType: ch.newValue ? 'value_change' : 'remark',
-               newValue: ch.newValue || null,
-               remark: ch.remark || '',
-               createdAt: ch.createdAt ? new Date(ch.createdAt).toISOString() : new Date().toISOString()
-             });
-          } catch(e) {}
+      const savedAssetId = editId.value || res.data?.id;
+      if (savedAssetId) {
+        for (const ch of pendingChanges.value) {
+          if (ch.newValue || ch.remark) {
+            try {
+               await api.createAssetChange(savedAssetId, {
+                 changeType: ch.newValue ? 'value_change' : 'remark',
+                 newValue: ch.newValue ? String(ch.newValue) : null,
+                 remark: ch.remark || '',
+                 createdAt: ch.createdAt ? new Date(ch.createdAt).toISOString() : new Date().toISOString()
+               });
+            } catch(e) {}
+          }
         }
       }
 
       uni.showToast({ title: editId.value ? '修改成功' : '添加成功', icon: 'success' });
       showAddDialog.value = false;
       loadAll();
+    } else {
+      uni.showToast({ title: res.msg || '保存失败', icon: 'none' });
     }
-  } catch (e) {
-    uni.showToast({ title: '保存失败', icon: 'none' });
+  } catch (e: any) {
+    uni.hideLoading();
+    uni.showToast({ title: e?.message || '保存失败', icon: 'none' });
   }
 }
 
@@ -731,5 +1115,143 @@ onMounted(() => loadAll());
 }
 :deep(.picker-option .picker-label) {
   font-size: 22rpx;
+}
+
+.vehicle-link-card {
+  background: #f0faf4;
+  border: 1rpx solid #bbf7d0;
+  border-radius: 20rpx;
+  padding: 20rpx;
+  box-sizing: border-box;
+  margin-bottom: 24rpx;
+}
+.vehicle-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.vehicle-toggle-info {
+  flex: 1;
+  padding-right: 16rpx;
+}
+.vehicle-toggle-title {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #166534;
+  display: block;
+}
+.vehicle-toggle-desc {
+  font-size: 22rpx;
+  color: #15803d;
+  display: block;
+  margin-top: 4rpx;
+}
+.vehicle-fields-box {
+  margin-top: 16rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx dashed #86efac;
+}
+
+.ai-estimate-btn {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  background: linear-gradient(135deg, #e6f8ef 0%, #d1f2e2 100%);
+  border: 1rpx solid #a3e6c5;
+  padding: 6rpx 18rpx;
+  border-radius: 24rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #059050;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.ai-estimate-btn:active {
+  transform: scale(0.96);
+  background: #c2ebd6;
+}
+.ai-estimate-icon {
+  font-size: 22rpx;
+}
+.ai-estimate-text {
+  font-size: 22rpx;
+}
+
+.ai-estimate-btn-mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #f0faf4;
+  border: 1rpx solid #a3e6c5;
+  color: #059050;
+  font-size: 24rpx;
+  font-weight: 600;
+  padding: 0 16rpx;
+  height: 72rpx;
+  border-radius: 12rpx;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+.ai-estimate-btn-mini:active {
+  background: #dcfce7;
+}
+
+.value-change-item-card {
+  background: #f8fafc;
+  border: 2rpx solid #e2e8f0;
+  border-radius: 16rpx;
+  padding: 20rpx;
+  margin-bottom: 16rpx;
+  position: relative;
+}
+.value-change-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14rpx;
+}
+.value-change-badge {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #1fbe6b;
+  background: #e8f8f0;
+  padding: 4rpx 14rpx;
+  border-radius: 8rpx;
+}
+.value-change-del-btn {
+  font-size: 24rpx;
+  color: #94a3b8;
+  padding: 4rpx 8rpx;
+}
+.value-change-del-btn:active {
+  color: #ef4444;
+}
+.value-change-grid {
+  display: flex;
+  gap: 12rpx;
+  align-items: flex-end;
+}
+.value-change-field {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.value-change-label {
+  font-size: 24rpx;
+  font-weight: 500;
+  color: #64748b;
+  margin-bottom: 8rpx;
+}
+.value-change-input {
+  background: #ffffff;
+  border: 2rpx solid #cbd5e1;
+  border-radius: 12rpx;
+  padding: 0 16rpx;
+  height: 72rpx;
+  font-size: 28rpx;
+  color: #1e293b;
+  box-sizing: border-box;
 }
 </style>

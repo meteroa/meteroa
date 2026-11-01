@@ -161,7 +161,7 @@ router.post(
   '',
   authMiddleware,
   asyncHandler(async (req: AuthRequest, res) => {
-    const { title, description, assigneeId, dueDate, entityId, reminderTime, priority } = req.body;
+    const { title, description, assigneeId, dueDate, entityId, entityIds, reminderTime, priority } = req.body;
     const user = req.user!;
     const familyId = await requireFamilyId(user.id, user.currentFamilyId);
 
@@ -169,45 +169,73 @@ router.post(
       throw new AppError(422, 'Todo title is required');
     }
 
-    if (entityId) {
+    // 解析并验证关联实体
+    let resolvedEntityId: number | null = entityId ? parseInt(String(entityId)) : null;
+    if (!resolvedEntityId && Array.isArray(entityIds) && entityIds.length > 0) {
+      resolvedEntityId = parseInt(String(entityIds[0])) || null;
+    }
+    if (resolvedEntityId) {
       const entity = await prisma.entity.findFirst({
-        where: { id: entityId, familyId, status: 1 },
+        where: { id: resolvedEntityId, familyId, status: 1 },
       });
       if (!entity) {
-        throw new AppError(404, 'Entity not found');
+        resolvedEntityId = null;
       }
     }
+
+    // 解析并容错 assigneeId (支持 User.id 或 FamilyMember.id)
+    let resolvedAssigneeId: number | null = null;
+    if (assigneeId !== undefined && assigneeId !== null && assigneeId !== '') {
+      const parsedAssignee = parseInt(String(assigneeId));
+      if (!isNaN(parsedAssignee)) {
+        const targetUser = await prisma.user.findUnique({ where: { id: parsedAssignee } });
+        if (targetUser) {
+          resolvedAssigneeId = targetUser.id;
+        } else {
+          const member = await prisma.familyMember.findFirst({ where: { id: parsedAssignee, familyId } });
+          if (member) {
+            resolvedAssigneeId = member.userId;
+          }
+        }
+      }
+    }
+
+    const numericPriority = typeof priority === 'number' ? priority : (parseInt(String(priority)) || 0);
 
     const todo = await prisma.familyTodo.create({
       data: {
         familyId,
         creatorId: user.id,
-        assigneeId: assigneeId ? parseInt(assigneeId) : null,
-        title,
-        description,
-        dueDate,
+        assigneeId: resolvedAssigneeId,
+        title: title.trim(),
+        description: description || null,
+        dueDate: dueDate || null,
         status: 0,
-        entityId: entityId ?? null,
+        entityId: resolvedEntityId,
         reminderTime: reminderTime || null,
-        priority: priority || 0,
+        priority: numericPriority,
       },
     });
 
     // 通知负责人
-    if (assigneeId && parseInt(assigneeId) !== user.id) {
-      const content = reminderTime
-        ? `${user.nickname} 给您分配了新任务: ${title}，提醒时间: ${reminderTime}`
-        : `${user.nickname} 给您分配了新任务: ${title}`;
-      await prisma.notification.create({
-        data: {
-          familyId,
-          userId: parseInt(assigneeId),
-          title: '新待办任务',
-          content,
-          type: 'todo',
-          entityId: entityId ?? null,
-        }
-      });
+    if (resolvedAssigneeId && resolvedAssigneeId !== user.id) {
+      try {
+        const content = reminderTime
+          ? `${user.nickname} 给您分配了新任务: ${title}，提醒时间: ${reminderTime}`
+          : `${user.nickname} 给您分配了新任务: ${title}`;
+        await prisma.notification.create({
+          data: {
+            familyId,
+            userId: resolvedAssigneeId,
+            title: '新待办任务',
+            content,
+            type: 'todo',
+            entityId: resolvedEntityId,
+          }
+        });
+      } catch (err) {
+        console.error('Failed to send todo notification:', err);
+      }
     }
 
     res.json(success({ id: todo.id }));

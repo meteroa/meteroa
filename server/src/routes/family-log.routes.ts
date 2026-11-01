@@ -38,6 +38,8 @@ router.get(
     const page = parseInt(req.query.page as string) || 1;
     const size = parseInt(req.query.size as string) || 20;
 
+    const allTypes = req.query.allTypes === 'true' || req.query.includeSystem === 'true' || req.query.allTypes === '1';
+
     // 事件内容类型筛选（消费/待办/资产/加油/费用/车辆日志/生活事件）
     const where: any = { familyId };
     if (logType) {
@@ -48,7 +50,7 @@ router.get(
       } else {
         where.logType = logType;
       }
-    } else {
+    } else if (!allTypes) {
       where.logType = { notIn: SYSTEM_LOG_TYPES };
     }
     if (logDate) where.logDate = logDate;

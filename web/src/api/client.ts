@@ -32,7 +32,16 @@ client.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       localStorage.removeItem(ADMIN_TOKEN_KEY)
-      window.location.href = '/login'
+      const reqUrl = error.config?.url || ''
+      const isLoginReq = reqUrl.includes('/login')
+      const isLoginPage = typeof window !== 'undefined' && (
+        window.location.pathname === '/login' ||
+        window.location.pathname.endsWith('/login') ||
+        window.location.hash.includes('/login')
+      )
+      if (!isLoginReq && !isLoginPage) {
+        window.location.href = '/login'
+      }
     }
     return Promise.reject(error)
   }

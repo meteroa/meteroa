@@ -57,9 +57,15 @@ router.post(
 
     const isPdfFile = isPdf(req.file);
     const fileUrl = `/uploads/${isPdfFile ? 'files' : 'images'}/${req.file.filename}`;
+    let originalName = req.file.originalname;
+    try {
+      originalName = Buffer.from(req.file.originalname, 'latin1').toString('utf8');
+    } catch {
+      originalName = req.file.originalname;
+    }
     res.json(success({
       url: fileUrl,
-      name: req.file.originalname,
+      name: originalName,
       size: req.file.size,
       type: isPdfFile ? 'pdf' : 'image',
     }));

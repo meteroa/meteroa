@@ -6,11 +6,13 @@
     @close="onClose"
     @cancel="onClose"
   >
-    <view class="form-group" v-if="vehicles.length > 1">
-      <text class="form-label">选择车辆</text>
-      <picker @change="onVehicleChange" :value="vehicleIndex" :range="vehicles" range-key="label">
+    <view class="form-group" v-if="vehicles.length > 0">
+      <text class="form-label">所属车辆</text>
+      <picker @change="onVehicleChange" :value="vehicleIndex" :range="vehicleOptions" range-key="label">
         <view class="picker-value" style="height: 84rpx; padding: 0 24rpx; display: flex; align-items: center; border: 2rpx solid #e5e5e5; border-radius: 20rpx; justify-content: space-between;">
-          <text>{{ vehicles[vehicleIndex]?.label }}</text>
+          <text :style="{ color: vehicles[vehicleIndex] ? '#1a1a1a' : '#888', fontWeight: '500' }">
+            {{ vehicleOptions[vehicleIndex]?.label || '请选择车辆' }}
+          </text>
           <tm-icon name="arrow-down-s-line" size="16" color="#666"></tm-icon>
         </view>
       </picker>
@@ -62,7 +64,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted } from "vue";
+import { ref, computed, watch, onMounted } from "vue";
 import { api } from "../../utils/api";
 import FHInputModal from "../FHInputModal.vue";
 import FHPickerGrid from "../FHPickerGrid.vue";
@@ -111,9 +113,23 @@ const vehicles = ref<any[]>([]);
 const vehicleIndex = ref(0);
 const vehicleId = ref<number | null>(null);
 
+const vehicleOptions = computed(() => {
+  return vehicles.value.map((v: any) => ({
+    value: v.id,
+    label: `${v.brand || ''} ${v.series || ''} (${v.plate || '未上牌'})`.trim() || v.name || '车辆'
+  }));
+});
+
 function onVehicleChange(e: any) {
-  vehicleIndex.value = e.detail.value;
-  vehicleId.value = vehicles.value[vehicleIndex.value].id;
+  vehicleIndex.value = Number(e.detail.value);
+  const selected = vehicles.value[vehicleIndex.value];
+  if (selected) {
+    vehicleId.value = selected.id;
+    const selectedIsEV = ['纯电动', '插电混动', '增程式', '电', 'ev', 'battery'].some(t =>
+      (selected.fuelType || '').toLowerCase().includes(t)
+    );
+    form.value.fuelLabel = selectedIsEV ? '充电' : '汽油';
+  }
 }
 
 async function loadVehicles() {
@@ -123,6 +139,11 @@ async function loadVehicles() {
       vehicles.value = res.data;
       vehicleIndex.value = 0;
       vehicleId.value = res.data[0].id;
+      const selected = res.data[0];
+      const selectedIsEV = ['纯电动', '插电混动', '增程式', '电', 'ev', 'battery'].some(t =>
+        (selected.fuelType || '').toLowerCase().includes(t)
+      );
+      form.value.fuelLabel = selectedIsEV ? '充电' : '汽油';
     }
   } catch (e) {
     console.error(e);

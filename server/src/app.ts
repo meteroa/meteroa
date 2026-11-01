@@ -7,6 +7,8 @@ import { requestLogger } from './middleware/request-logger';
 import { swaggerSpec } from './docs/swagger';
 import routes from './routes';
 
+import path from 'path';
+
 const app = express();
 
 app.use(
@@ -18,7 +20,10 @@ app.use(
 app.use(requestLogger);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use('/uploads', express.static('uploads'));
+
+const uploadsDir = path.resolve(process.cwd(), 'uploads');
+app.use('/uploads', express.static(uploadsDir));
+app.use('/api/uploads', express.static(uploadsDir));
 app.set('etag', false);
 
 // 业务 API 全局禁用客户端与代理/CDN 缓存，保障管理数据实时强一致性

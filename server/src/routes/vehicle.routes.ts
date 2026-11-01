@@ -4,6 +4,7 @@ import { AuthRequest } from '../middleware/auth';
 import { authMiddleware } from '../middleware/auth';
 import { success } from '../utils/response';
 import { asyncHandler, AppError } from '../middleware/error';
+import { createSystemLog } from '../utils/timeline';
 
 const router = Router();
 
@@ -463,6 +464,28 @@ router.post(
       }
     }
 
+    // 同步到家庭动态流 (FamilyFeed / family_logs)
+    try {
+      const vehicleLabel = detail.plate || detail.brand || '车辆';
+      const isElectric = detail.fuelType === '纯电';
+      const actionName = isElectric ? '充电' : '加油';
+      const volUnit = isElectric ? '度' : '升';
+      const volText = volume ? ` ${volume}${volUnit}` : '';
+      const labelText = fuelLabel ? ` [${fuelLabel}]` : '';
+      const actionText = `登记了${actionName}记录 [${vehicleLabel}${labelText}${volText}，支出: ¥${actualAmount}元]`;
+      await createSystemLog({
+        userId: user.id,
+        familyId,
+        action: actionText,
+        entityId,
+        logType: 'refuel',
+        content: remark || null,
+        relatedIds: `fuelRecord:${fuelRecord.id}`,
+      });
+    } catch (e) {
+      console.error('Failed to create timeline log for refuel record:', e);
+    }
+
     res.json(success({ id: fuelRecord.id, consumption, accountingRecordId }));
   })
 );
@@ -838,9 +861,11 @@ router.get(
     } else {
       // Default time sort
       combined.sort((a, b) => {
-        const dateA = new Date(`${a.date}T${a.time}`);
-        const dateB = new Date(`${b.date}T${b.time}`);
-        return dateB.getTime() - dateA.getTime();
+        const timeA = (a.time || '00:00').length === 5 ? `${a.time || '00:00'}:00` : (a.time || '00:00:00');
+        const timeB = (b.time || '00:00').length === 5 ? `${b.time || '00:00'}:00` : (b.time || '00:00:00');
+        const timeValA = new Date(`${a.date}T${timeA}`).getTime() || 0;
+        const timeValB = new Date(`${b.date}T${timeB}`).getTime() || 0;
+        return timeValB - timeValA;
       });
     }
 
