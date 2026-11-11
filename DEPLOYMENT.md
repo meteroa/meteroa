@@ -207,7 +207,7 @@ chmod +x deploy.sh
 #### 方式 B：原生 Docker Compose 命令
 
 ```bash
-# 纯镜像生产运行（自动挂载本地 ./data 目录）
+# 纯镜像生产运行（自动挂载 DATA_DIR 目录，默认 /opt/meteroa/data，必须是绝对路径）
 sudo docker compose -f docker-compose.prod.yml up -d
 
 # 验证服务状态
@@ -217,13 +217,17 @@ sudo docker compose -f docker-compose.prod.yml ps
 sudo docker compose -f docker-compose.prod.yml logs -f
 ```
 
+> ⚠ **`DATA_DIR` 必须是绝对路径**。用 `docker compose` 命令行部署时相对路径也能工作（CLI 会展开成绝对路径），但 **Portainer / OpenShip / 群晖 Container Manager 等面板是通过 Docker API 原样提交 compose 原文的**，守护进程收到相对路径后会改按**命名卷**解析，卷名不允许 `.` 与 `/`，于是直接报 `includes invalid characters for a local volume name ... If you intended to pass a host directory, use absolute path`。按平台设置：Linux / NAS 如 `DATA_DIR=/volume1/docker/meteroa/data`，Windows 如 `DATA_DIR=C:\Users\<用户名>\meteroa\data`。
+>
+> `DATA_DIR` 需指向 `database/` 与 `uploads/` 的**父目录**；若历史数据落在「部署目录/data/」下，务必保留末尾的 `/data`，否则容器会看到空目录并按新部署初始化。
+
 ### 3.3 数据库自动建表与文件覆盖迁移说明
 
 1. **自动创建（全新安装）**：
-   - 当 `./data/database/` 为空或没有 `meteroa.db` 时，后端容器启动时会自动执行 `npx prisma db push --skip-generate`，全自动创建所有数据表并初始化默认管理员（`admin` / `admin123456`）及分类字典，无需任何手动 SQL 操作。
+   - 当 `<DATA_DIR>/database/`（默认 `/opt/meteroa/data/database/`）为空或没有 `meteroa.db` 时，后端容器启动时会自动执行 `npx prisma db push --skip-generate`，全自动创建所有数据表并初始化默认管理员（`admin` / `admin123456`）及分类字典，无需任何手动 SQL 操作。
 2. **后期数据库文件覆盖（数据迁移与恢复）**：
    - 支持随时用备份或本地的 SQLite 数据库覆盖生产库；
-   - 操作方法：直接将你的 `meteroa.db` 文件复制并替换到 `./data/database/meteroa.db`；
+   - 操作方法：直接将你的 `meteroa.db` 文件复制并替换到 `<DATA_DIR>/database/meteroa.db`；
    - 替换完成后，执行 `./deploy.sh restart`（或 `sudo docker compose -f docker-compose.prod.yml restart server`）；
    - 系统会自动校验表结构完整性并平滑加载既有数据，绝不冲刷、清空或损坏你的业务数据。
 

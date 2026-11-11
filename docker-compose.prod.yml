@@ -14,9 +14,13 @@ services:
       - JWT_ALGORITHM=HS256
       - JWT_EXPIRE_DAYS=7
       - API_PREFIX=/api
+    # 数据目录必须写成【绝对路径】。相对路径只有 docker compose CLI 会展开成绝对
+    # 路径；Portainer / OpenShip 等面板经 Docker API 原样提交，非绝对路径会被当作
+    # 【命名卷】解析而报 includes invalid characters for a local volume name。
+    # 可用环境变量 DATA_DIR 覆盖，例：DATA_DIR=/volume1/docker/meteroa/data
     volumes:
-      - ./data/database:/app/database
-      - ./data/uploads:/app/uploads
+      - ${DATA_DIR:-/opt/meteroa/data}/database:/app/database
+      - ${DATA_DIR:-/opt/meteroa/data}/uploads:/app/uploads
     networks:
       - meteroa-network
 

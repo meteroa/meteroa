@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- **数据卷挂载改为绝对路径，修复面板部署被拒（`includes invalid characters for a local volume name`）**：`docker-compose.build.yml` 与 `docker-compose.prod.yml` 的 `server` 服务原以相对路径 `./data/{database,uploads}` 做宿主机目录映射。相对路径只有 `docker compose` CLI 会以 compose 文件所在目录为基准**展开成绝对路径**后提交，因此命令行部署一直正常；而 Portainer / OpenShip / 群晖 Container Manager 等面板是**通过 Docker API 原样提交 compose 原文**的，守护进程收到非绝对路径后改按**命名卷**解析，卷名又不允许 `.` 与 `/`，直接报 `includes invalid characters for a local volume name, only "[a-zA-Z0-9][a-zA-Z0-9_.-]" are allowed. If you intended to pass a host directory, use absolute path`。现已改为 `${DATA_DIR:-/opt/meteroa/data}/...`，并在 compose 中写入注释说明原委，防止后人改回相对路径。部署时按平台设置 `DATA_DIR`（Linux/NAS 如 `/volume1/docker/meteroa/data`，Windows 如 `C:\Users\<user>\meteroa\data`）。
+  - **存量数据迁移注意**：`DATA_DIR` 应指向既有数据的父目录，若历史数据在「部署目录/data/」下，务必保留末尾的 `/data`，否则容器会看到空目录并按新部署初始化。
+
 ### Added
 - **家庭“事件”中心全面纳入加油与车辆记录并支持动态图标 (`server/src/routes/family-log.routes.ts`, `mobile/src/pages/events/index.vue`)**:
   - 消除事件列表“全部类型”下默认排除系统与车辆事件的旧逻辑，当查看全部事件时全面呈现包括加油充能（`refuel`）、车辆维保费用（`expense`）、车辆日志（`vehicle_log`）、日常记事等全量家庭事件；

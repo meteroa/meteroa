@@ -16,9 +16,19 @@ services:
       - JWT_ALGORITHM=HS256
       - JWT_EXPIRE_DAYS=7
       - API_PREFIX=/api
+    # 数据目录必须写成【绝对路径】。相对路径（./data）只有 docker compose CLI 会
+    # 以 compose 文件所在目录为基准展开；Portainer / OpenShip / 群晖 Container Manager
+    # 等面板通过 Docker API 原样提交，守护进程因收到非绝对路径而改按【命名卷】解析，
+    # 卷名又不允许 "." 与 "/"，直接报错：
+    #   "./data/database" includes invalid characters for a local volume name,
+    #   only "[a-zA-Z0-9][a-zA-Z0-9_.-]" are allowed.
+    #   If you intended to pass a host directory, use absolute path
+    # 可用环境变量 DATA_DIR 覆盖，例：
+    #   Linux / 群晖 NAS:  DATA_DIR=/volume1/docker/meteroa/data
+    #   Windows:           DATA_DIR=C:\Users\YourName\meteroa\data
     volumes:
-      - ./data/database:/app/database
-      - ./data/uploads:/app/uploads
+      - ${DATA_DIR:-/opt/meteroa/data}/database:/app/database
+      - ${DATA_DIR:-/opt/meteroa/data}/uploads:/app/uploads
     networks:
       - meteroa-network
 
