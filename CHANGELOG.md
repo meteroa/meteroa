@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Fixed
+- **端口映射显式绑定 `0.0.0.0`，修复面板部署后局域网无法访问**：`web` 服务的端口原写作 `"89:80"` 简写形式。这种写法只给了「宿主端口:容器端口」，**绑定地址是隐式的**——`docker compose` CLI 会绑到 `0.0.0.0`（所有网卡），而 Portainer / OpenShip 等面板经 Docker API 部署时会**收窄成 `127.0.0.1`（仅本机回环）**，`docker ps` 显示为 `127.0.0.1:89->80/tcp`。结果是**在服务器本机 `curl 127.0.0.1:89` 能通，但从局域网访问 `http://<服务器IP>:89` 被拒绝**，且容器状态显示 `Up`、日志无任何报错，极易误判为防火墙问题。两个 compose 均改为 **`"0.0.0.0:89:80"`**，并补注释说明原因。
+  - 这是「面板与 CLI 行为差异」在本项目上的第三次出现（前两次为 `./data` 相对路径被拒、`networks.ipam` 固定 IP 落空导致 504）。共同教训：**凡 compose 语义留有自由度的字段，面板都可能替你做出与 CLI 不同的决定。**
+
 - **数据卷挂载改为绝对路径，修复面板部署被拒（`includes invalid characters for a local volume name`）**：`docker-compose.build.yml` 与 `docker-compose.prod.yml` 的 `server` 服务原以相对路径 `./data/{database,uploads}` 做宿主机目录映射。相对路径只有 `docker compose` CLI 会以 compose 文件所在目录为基准**展开成绝对路径**后提交，因此命令行部署一直正常；而 Portainer / OpenShip / 群晖 Container Manager 等面板是**通过 Docker API 原样提交 compose 原文**的，守护进程收到非绝对路径后改按**命名卷**解析，卷名又不允许 `.` 与 `/`，直接报 `includes invalid characters for a local volume name, only "[a-zA-Z0-9][a-zA-Z0-9_.-]" are allowed. If you intended to pass a host directory, use absolute path`。现已改为 `${DATA_DIR:-/opt/meteroa/data}/...`，并在 compose 中写入注释说明原委，防止后人改回相对路径。部署时按平台设置 `DATA_DIR`（Linux/NAS 如 `/volume1/docker/meteroa/data`，Windows 如 `C:\Users\<user>\meteroa\data`）。
   - **存量数据迁移注意**：`DATA_DIR` 应指向既有数据的父目录，若历史数据在「部署目录/data/」下，务必保留末尾的 `/data`，否则容器会看到空目录并按新部署初始化。
 

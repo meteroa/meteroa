@@ -30,7 +30,9 @@ services:
     container_name: meteroa-adminweb
     restart: unless-stopped
     ports:
-      - "89:80"
+      # 显式写出绑定地址 0.0.0.0，不要只写 "89:80"（原因见 docker-compose.build.yml 同处注释：
+      # 简写形式的绑定地址是隐式的，面板部署时会收窄成 127.0.0.1 导致局域网无法访问）。
+      - "0.0.0.0:89:80"
     depends_on:
       - server
     networks:

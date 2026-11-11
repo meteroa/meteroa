@@ -40,7 +40,12 @@ services:
     container_name: meteroa-adminweb
     restart: unless-stopped
     ports:
-      - "89:80"
+      # 显式写出绑定地址 0.0.0.0，不要只写 "89:80"。
+      # 简写形式只给了「宿主端口:容器端口」，绑定地址是隐式的：docker compose CLI 会
+      # 绑到 0.0.0.0（所有网卡），但 Portainer / OpenShip 等面板部署时会收窄成
+      # 127.0.0.1（仅本机回环），表现为 docker ps 显示 127.0.0.1:89->80/tcp ——
+      # 本机 curl 通，局域网访问 http://<NAS_IP>:89 却被拒绝。
+      - "0.0.0.0:89:80"
     depends_on:
       - server
     networks:
