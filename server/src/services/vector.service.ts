@@ -108,6 +108,56 @@ export async function indexDocument(doc: KnowledgeDocument): Promise<void> {
 }
 
 /**
+ * 批量索引：分批并发嵌入 + 单条失败容错（跳过失败文档继续同步）
+ * 返回成功索引的文档 ID 列表
+ */
+async function indexDocumentsBatch(docs: KnowledgeDocument[], batchSize = 5): Promise<{ ok: number; failed: number }> {
+  let ok = 0;
+  let failed = 0;
+  const col = getVectorCollection();
+
+  for (let i = 0; i < docs.length; i += batchSize) {
+    const batch = docs.slice(i, i + batchSize);
+    // 同批并发取嵌入（未配置云嵌入时退化为本地嵌入，开销极小）
+    const results = await Promise.allSettled(
+      batch.map(async (doc) => {
+        const textToEmbed = `${doc.title}\n${doc.content}`.trim();
+        const { vector } = await getEmbedding(textToEmbed);
+        return { doc, vector };
+      })
+    );
+    for (let j = 0; j < results.length; j++) {
+      const r = results[j];
+      if (r.status === 'fulfilled') {
+        try {
+          const { doc, vector } = r.value;
+          col.upsertSync({
+            id: doc.id,
+            vectors: { embedding: vector },
+            fields: {
+              familyId: doc.familyId,
+              docType: doc.docType,
+              sourceId: doc.sourceId,
+              title: (doc.title || '').slice(0, 200),
+              content: (doc.content || '').slice(0, 2000),
+              date: doc.date || '',
+            },
+          });
+          ok++;
+        } catch (err) {
+          console.warn('[Zvec] upsert 失败，跳过该文档:', batch[j].id, err);
+          failed++;
+        }
+      } else {
+        console.warn('[Zvec] 嵌入失败，跳过该文档:', batch[j].id, r.reason);
+        failed++;
+      }
+    }
+  }
+  return { ok, failed };
+}
+
+/**
  * 删除单个文档
  */
 export function removeDocument(id: string): void {
@@ -173,12 +223,15 @@ export async function syncFamilyKnowledge(familyId: number): Promise<{
     assets: 0,
   };
 
+  // 收集全部待索引文档，统一交给批量并发同步器
+  const docs: KnowledgeDocument[] = [];
+
   // 1. 同步家庭日志 (FamilyLog)
   const logs = await prisma.familyLog.findMany({
     where: { familyId },
   });
   for (const log of logs) {
-    await indexDocument({
+    docs.push({
       id: `log_${log.id}`,
       familyId,
       docType: 'log',
@@ -195,7 +248,7 @@ export async function syncFamilyKnowledge(familyId: number): Promise<{
     where: { familyId },
   });
   for (const note of notes) {
-    await indexDocument({
+    docs.push({
       id: `note_${note.id}`,
       familyId,
       docType: 'note',
@@ -220,7 +273,7 @@ export async function syncFamilyKnowledge(familyId: number): Promise<{
       ingStr = r.ingredients;
     }
     const fullText = `难度:${r.difficulty || '常规'} | 耗时:${r.cookingTime || '未知'}\n食材:${ingStr}\n技巧:${r.tips || ''}`;
-    await indexDocument({
+    docs.push({
       id: `recipe_${r.id}`,
       familyId,
       docType: 'recipe',
@@ -241,7 +294,7 @@ export async function syncFamilyKnowledge(familyId: number): Promise<{
     const personName = g.person ? `${g.person.name}(${g.person.relationship})` : '亲友';
     const directionStr = g.direction === 'give' ? '随礼支出(对方办)' : '收礼进账(我方办)';
     const text = `${personName} · ${g.eventType} · ${directionStr}\n金额: ¥${g.amount}元${g.giftItem ? '，随礼礼物:' + g.giftItem : ''}${g.returnItem ? '，回礼:' + g.returnItem : ''}${g.notes ? '。备注:' + g.notes : ''}`;
-    await indexDocument({
+    docs.push({
       id: `gift_${g.id}`,
       familyId,
       docType: 'gift',
@@ -259,7 +312,7 @@ export async function syncFamilyKnowledge(familyId: number): Promise<{
   });
   for (const a of assets) {
     const text = `分类:${a.assetType} | 存放位置:${a.location || '家庭'} | 估值:¥${a.value}元\n说明:${a.description || ''}`;
-    await indexDocument({
+    docs.push({
       id: `asset_${a.id}`,
       familyId,
       docType: 'asset',
@@ -271,7 +324,8 @@ export async function syncFamilyKnowledge(familyId: number): Promise<{
     types.assets++;
   }
 
-  const total = Object.values(types).reduce((a, b) => a + b, 0);
+  const { ok } = await indexDocumentsBatch(docs);
+  const total = ok;
   return { indexedCount: total, types };
 }
 

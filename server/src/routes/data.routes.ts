@@ -197,10 +197,14 @@ router.get(
         orderBy: { recordDate: 'desc' },
       });
 
-      // Generate CSV
+      // Generate CSV（防公式注入：以 =+-@ 开头的单元格前置单引号，避免在 Excel 中被执行）
+      const sanitizeCsvCell = (v: unknown): string => {
+        const s = String(v ?? '');
+        return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      };
       const header = '日期,类型,分类,金额,备注,创建时间';
       const rows = records.map(r =>
-        `${r.recordDate},${r.type === 1 ? '收入' : '支出'},${r.category?.name || ''},${r.amount},"${(r.remark || '').replace(/"/g, '""')}",${r.createdAt}`
+        `${r.recordDate},${r.type === 1 ? '收入' : '支出'},${sanitizeCsvCell(r.category?.name || '')},${r.amount},"${(r.remark || '').replace(/"/g, '""')}",${r.createdAt}`
       );
       const csv = [header, ...rows].join('\n');
 

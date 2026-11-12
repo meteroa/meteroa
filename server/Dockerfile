@@ -8,8 +8,8 @@ WORKDIR /app
 # Copy dependency manifests
 COPY package*.json ./
 
-# Install dependencies
-RUN npm install
+# Install dependencies（npm ci 严格按 package-lock 安装，保证构建可复现）
+RUN npm ci
 
 # Copy prisma schema
 COPY prisma ./prisma/
@@ -32,5 +32,8 @@ EXPOSE 8001
 
 ENV NODE_ENV=production
 ENV PORT=8001
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=5 \
+  CMD wget -qO- http://localhost:8001/health || exit 1
 
 CMD ["sh", "-c", "npx prisma db push --skip-generate && node dist/index.js"]

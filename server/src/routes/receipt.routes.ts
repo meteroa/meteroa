@@ -467,10 +467,16 @@ router.post(
       });
 
       if (item.receiptItemId) {
-        await prisma.receiptItem.update({
-          where: { id: Number(item.receiptItemId) },
-          data: { isSyncedToPantry: 1 },
-        }).catch(() => null);
+        // 校验小票明细归属当前家庭，防止越权改写其他家庭的 isSyncedToPantry 标记
+        const owned = await prisma.receiptItem.findFirst({
+          where: { id: Number(item.receiptItemId), familyId },
+        });
+        if (owned) {
+          await prisma.receiptItem.update({
+            where: { id: owned.id },
+            data: { isSyncedToPantry: 1 },
+          }).catch(() => null);
+        }
       }
 
       createdPantryItems.push(pantryItem);

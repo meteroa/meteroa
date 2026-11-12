@@ -739,17 +739,25 @@ router.get(
   })
 );
 
-// GET /api/admin/ai/config - 当前生效的大模型配置
+// API Key 脱敏展示（保留首尾 4 位）
+function maskApiKey(key: string): string {
+  if (!key) return '';
+  if (key.length <= 8) return '****';
+  return `${key.slice(0, 4)}****${key.slice(-4)}`;
+}
+
+// GET /api/admin/ai/config - 当前生效的大模型配置（密钥脱敏）
 router.get(
   '/ai/config',
   adminAuthMiddleware,
   asyncHandler(async (req: AdminAuthRequest, res) => {
     const ai = await getAiConfig();
-    res.json(success({ enabled: !!ai.apiKey, baseUrl: ai.baseUrl, apiKey: ai.apiKey, model: ai.model }));
+    res.json(success({ enabled: !!ai.apiKey, baseUrl: ai.baseUrl, apiKey: maskApiKey(ai.apiKey), hasKey: !!ai.apiKey, model: ai.model }));
   })
 );
 
 // PUT /api/admin/ai/config - 保存大模型配置（运行生效，无需重启）
+// apiKey 为空或包含掩码 **** 时视为"沿用旧密钥"
 router.put(
   '/ai/config',
   adminAuthMiddleware,
@@ -760,15 +768,19 @@ router.put(
       apiKey: config.ai.apiKey,
       model: config.ai.model,
     };
+    let nextApiKey = current.apiKey;
+    if (typeof apiKey === 'string' && apiKey.trim() && !apiKey.includes('****')) {
+      nextApiKey = apiKey.trim();
+    }
     const next = {
       baseUrl: typeof baseUrl === 'string' ? baseUrl.trim() : current.baseUrl,
-      apiKey: typeof apiKey === 'string' ? apiKey.trim() : current.apiKey,
+      apiKey: nextApiKey,
       model: typeof model === 'string' ? model.trim() : current.model,
       updatedAt: new Date().toISOString(),
     };
     await prisma.aiConfig.upsert({ where: { id: 1 }, update: next, create: { id: 1, ...next } });
     const ai = await getAiConfig();
-    res.json(success({ enabled: !!ai.apiKey, baseUrl: ai.baseUrl, apiKey: ai.apiKey, model: ai.model }));
+    res.json(success({ enabled: !!ai.apiKey, baseUrl: ai.baseUrl, apiKey: maskApiKey(ai.apiKey), hasKey: !!ai.apiKey, model: ai.model }));
   })
 );
 

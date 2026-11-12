@@ -392,6 +392,7 @@ router.delete(
         await tx.secret.deleteMany({ where: { familyId } });
         await tx.familyFile.deleteMany({ where: { familyId } });
         await tx.familyMessage.deleteMany({ where: { familyId } });
+        await tx.privateMessage.deleteMany({ where: { familyId } });
         await tx.notification.deleteMany({ where: { familyId } });
         await tx.giftRecord.deleteMany({ where: { familyId } });
         await tx.giftPerson.deleteMany({ where: { familyId } });

@@ -8,6 +8,33 @@ import { maskPhone } from '../utils/phone';
 
 const router = Router();
 
+// 登录简单内存限流：同 IP 每分钟最多 10 次尝试，防暴力破解
+const loginAttempts = new Map<string, number[]>();
+const LOGIN_RATE_LIMIT = 10;
+const LOGIN_WINDOW_MS = 60_000;
+
+function checkLoginRate(ip: string): boolean {
+  const now = Date.now();
+  const arr = (loginAttempts.get(ip) || []).filter((t) => now - t < LOGIN_WINDOW_MS);
+  if (arr.length >= LOGIN_RATE_LIMIT) {
+    loginAttempts.set(ip, arr);
+    return false;
+  }
+  arr.push(now);
+  loginAttempts.set(ip, arr);
+  return true;
+}
+
+// 定期清理过期限流记录
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, arr] of loginAttempts) {
+    const alive = arr.filter((t) => now - t < LOGIN_WINDOW_MS);
+    if (alive.length === 0) loginAttempts.delete(ip);
+    else loginAttempts.set(ip, alive);
+  }
+}, 5 * 60_000).unref();
+
 /**
  * @openapi
  * /auth/register:
@@ -126,6 +153,10 @@ router.post(
 router.post(
   '/login',
   asyncHandler(async (req: Request, res: Response) => {
+    const ip = req.ip || (req.headers['x-forwarded-for'] as string) || 'unknown';
+    if (!checkLoginRate(ip)) {
+      throw new AppError(429, '登录尝试过于频繁，请 1 分钟后再试');
+    }
     const account = String(req.body.phone || req.body.username || req.body.account || '').trim();
     const password = String(req.body.password || '');
 
@@ -148,9 +179,17 @@ router.post(
         avatar: true,
         currentFamilyId: true,
       },
+      take: 5,
     });
 
-    const user = candidates.find((u) => verifyPassword(password, u.passwordHash));
+    // 候选逐一 PBKDF2 校验（最多 5 个，防止共享昵称导致重复大计算）
+    let user = null as null | (typeof candidates)[number];
+    for (const candidate of candidates) {
+      if (verifyPassword(password, candidate.passwordHash)) {
+        user = candidate;
+        break;
+      }
+    }
 
     if (!user) {
       throw new AppError(401, '用户名/手机号或密码错误');

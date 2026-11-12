@@ -27,6 +27,53 @@ async function requireVehicleEntity(entityId: number, familyId: number) {
 }
 
 /**
+ * 满箱法油耗重算：
+ * 消耗量 = 自上次满箱以来（含本次）累计加油量；区间内有"部分加油"记录时，
+ * 其油量也必须计入累计，否则油耗会系统性偏低。
+ * 任何一次加油记录的增/改/删后调用，按里程升序重算该车辆全部满箱记录的油耗，
+ * 保证历史记录回填/修正后数据一致。
+ */
+async function recomputeFuelConsumption(entityId: number): Promise<void> {
+  const records = await prisma.fuelRecord.findMany({
+    where: { entityId },
+    orderBy: [{ mileage: 'asc' }, { id: 'asc' }],
+  });
+
+  let lastFullMileage: number | null = null;
+  let pendingVolume = 0; // 距上次满箱以来的累计加油量
+
+  for (const r of records) {
+    const volume = parseFloat(r.volume) || 0;
+    const isFull = r.isFullTank === 1;
+    const mileage = r.mileage;
+
+    if (isFull && lastFullMileage !== null && mileage > lastFullMileage) {
+      const distance = mileage - lastFullMileage;
+      const totalVolume = pendingVolume + volume;
+      const consumption = distance > 0 && totalVolume > 0
+        ? Math.round((totalVolume / distance) * 100 * 100) / 100
+        : null;
+      if (consumption !== (r.consumption ? parseFloat(r.consumption) : null)) {
+        await prisma.fuelRecord.update({
+          where: { id: r.id },
+          data: { consumption: consumption !== null ? String(consumption) : null },
+        });
+      }
+      // 本箱区间结束，重置窗口
+      pendingVolume = 0;
+      lastFullMileage = mileage;
+    } else if (isFull) {
+      // 首次满箱基准点：只记位置，不计油耗
+      lastFullMileage = mileage;
+      pendingVolume = 0;
+    } else if (lastFullMileage !== null) {
+      // 满箱之间的部分加油：油量计入下次满箱的消耗
+      pendingVolume += volume;
+    }
+  }
+}
+
+/**
  * POST /vehicles — 创建车辆（同时创建 Entity + VehicleDetail）
  */
 router.post(
@@ -377,21 +424,18 @@ router.post(
     const familyId = await requireFamilyId(user.currentFamilyId);
     const { entity, detail } = await requireVehicleEntity(entityId, familyId);
 
-    // Calculate consumption
-    let consumption: number | null = null;
-    if (isFullTank) {
-      const prevRecord = await prisma.fuelRecord.findFirst({
-        where: { entityId, isFullTank: 1, mileage: { lt: mileage } },
-        orderBy: { mileage: 'desc' },
-      });
-      if (prevRecord) {
-        const distance = mileage - prevRecord.mileage;
-        if (distance > 0) {
-          consumption = Math.round((parseFloat(volume) / distance) * 100 * 100) / 100;
-        }
-      }
+    if (mileage === undefined || mileage === null || !Number.isFinite(Number(mileage)) || Number(mileage) < 0) {
+      throw new AppError(422, '加油里程表读数无效');
+    }
+    if (!fuelDate || !/^\d{4}-\d{2}-\d{2}$/.test(String(fuelDate))) {
+      throw new AppError(422, '加油日期格式必须为 YYYY-MM-DD');
+    }
+    const mileageNum = Number(mileage);
+    if (mileageNum < detail.currentMileage) {
+      throw new AppError(422, `加油里程（${mileageNum}）不能小于当前里程（${detail.currentMileage}）`);
     }
 
+    // 油耗统一由重算器维护（满箱法 + 部分加油累计）
     const fuelRecord = await prisma.fuelRecord.create({
       data: {
         entityId,
@@ -399,7 +443,7 @@ router.post(
         userId: user.id,
         fuelDate,
         fuelTime,
-        mileage,
+        mileage: mileageNum,
         unitPrice: String(unitPrice),
         volume: String(volume),
         displayAmount: String(displayAmount),
@@ -411,15 +455,18 @@ router.post(
         station,
         fuelLabel,
         remark,
-        consumption: consumption !== null ? String(consumption) : null,
+        consumption: null,
+        createdAt: new Date().toISOString(),
       },
     });
 
+    await recomputeFuelConsumption(entityId);
+
     // Update vehicle mileage
-    if (mileage > detail.currentMileage) {
+    if (mileageNum > detail.currentMileage) {
       await prisma.vehicleDetail.update({
         where: { id: detail.id },
-        data: { currentMileage: mileage },
+        data: { currentMileage: mileageNum },
       });
     }
 
@@ -486,7 +533,10 @@ router.post(
       console.error('Failed to create timeline log for refuel record:', e);
     }
 
-    res.json(success({ id: fuelRecord.id, consumption, accountingRecordId }));
+    // 取重算后的本条记录油耗，返回给前端展示
+    const refreshed = await prisma.fuelRecord.findUnique({ where: { id: fuelRecord.id }, select: { consumption: true } });
+
+    res.json(success({ id: fuelRecord.id, consumption: refreshed?.consumption ?? null, accountingRecordId }));
   })
 );
 
@@ -607,36 +657,24 @@ router.put(
     if (fuelLabel !== undefined) updateData.fuelLabel = fuelLabel;
     if (effectiveRemark !== undefined) updateData.remark = effectiveRemark;
 
-    // Recalculate consumption if mileage or volume changed and isFullTank
-    if ((mileage !== undefined || effectiveVolume !== undefined) && (isFullTank ?? existing.isFullTank === 1)) {
-      const newMileage = mileage ?? existing.mileage;
-      const prevRecord = await prisma.fuelRecord.findFirst({
-        where: { entityId, isFullTank: 1, mileage: { lt: newMileage }, id: { not: fuelId } },
-        orderBy: { mileage: 'desc' },
-      });
-      if (prevRecord) {
-        const distance = newMileage - prevRecord.mileage;
-        if (distance > 0) {
-          const newVolume = effectiveVolume !== undefined ? String(effectiveVolume) : existing.volume;
-          updateData.consumption = String(Math.round((parseFloat(newVolume) / distance) * 100 * 100) / 100);
-        }
-      }
-    }
-
     if (Object.keys(updateData).length > 0) {
       await prisma.fuelRecord.update({
         where: { id: fuelId },
         data: updateData,
       });
+      // 里程/油量/满箱标记变化后全量重算油耗（含后续记录）
+      if (mileage !== undefined || effectiveVolume !== undefined || isFullTank !== undefined) {
+        await recomputeFuelConsumption(entityId);
+      }
     }
 
     // Update vehicle mileage if higher
-    if (mileage && mileage > existing.mileage) {
+    if (mileage !== undefined && Number(mileage) > existing.mileage) {
       const { detail } = await requireVehicleEntity(entityId, familyId);
-      if (mileage > detail.currentMileage) {
+      if (Number(mileage) > detail.currentMileage) {
         await prisma.vehicleDetail.update({
           where: { id: detail.id },
-          data: { currentMileage: mileage },
+          data: { currentMileage: Number(mileage) },
         });
       }
     }
@@ -672,6 +710,9 @@ router.delete(
         });
       }
     });
+
+    // 删除后重算剩余记录的油耗
+    await recomputeFuelConsumption(entityId);
 
     res.json(success(null));
   })
@@ -781,13 +822,17 @@ router.get(
     const page = parseInt(req.query.page as string) || 1;
     const size = Math.min(parseInt(req.query.size as string) || 20, 100);
 
+    // 每个数据源最多加载 500 条参与合并排序，避免大车型全表载入内存
+    const PER_SOURCE_LIMIT = 500;
+
     const promises: Promise<any[]>[] = [];
 
     if (!type || type === 'all' || type === 'fuel') {
       promises.push(
         prisma.fuelRecord.findMany({
           where: { entityId },
-          orderBy: { fuelDate: 'desc' },
+          orderBy: [{ fuelDate: 'desc' }, { id: 'desc' }],
+          take: PER_SOURCE_LIMIT,
         }).then(items => items.map(item => ({
           id: `fuel-${item.id}`,
           recordId: item.id,
@@ -807,7 +852,8 @@ router.get(
       promises.push(
         prisma.vehicleExpense.findMany({
           where: { entityId },
-          orderBy: { expenseDate: 'desc' },
+          orderBy: [{ expenseDate: 'desc' }, { id: 'desc' }],
+          take: PER_SOURCE_LIMIT,
         }).then(items => items.map(item => ({
           id: `expense-${item.id}`,
           recordId: item.id,
@@ -829,7 +875,8 @@ router.get(
       promises.push(
         prisma.vehicleLog.findMany({
           where: { entityId },
-          orderBy: { logDate: 'desc' },
+          orderBy: [{ logDate: 'desc' }, { id: 'desc' }],
+          take: PER_SOURCE_LIMIT,
         }).then(items => items.map(item => {
           let parsedMeta: any = {};
           if (item.meta) {

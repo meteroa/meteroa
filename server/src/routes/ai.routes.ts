@@ -7,6 +7,30 @@ import { asyncHandler, AppError } from '../middleware/error';
 import { callChatCompletion, callVisionCompletion, parseLooseJson, getAiConfig } from '../services/ai.service';
 import { searchKnowledge } from '../services/vector.service';
 import { config } from '../config';
+import fs from 'fs';
+import path from 'path';
+import sharp from 'sharp';
+
+// 将 Base64 Data URL 图片落盘到 uploads/images，返回可持久化的 /uploads/ 路径
+// （避免把超大 base64 字符串整段写进数据库）
+async function persistDataUrlImage(dataUrl: string): Promise<string> {
+  const match = dataUrl.match(/^data:image\/([a-zA-Z0-9+-]+);base64,(.+)$/);
+  if (!match) return dataUrl;
+  try {
+    const rawBuf = Buffer.from(match[2], 'base64');
+    const compressed = await sharp(rawBuf)
+      .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
+      .jpeg({ quality: 85 })
+      .toBuffer();
+    const dir = path.join(process.cwd(), 'uploads', 'images');
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    const filename = `${Date.now()}-${Math.round(Math.random() * 1e9)}.jpg`;
+    fs.writeFileSync(path.join(dir, filename), compressed);
+    return `/uploads/images/${filename}`;
+  } catch {
+    return dataUrl;
+  }
+}
 
 const router = Router();
 
@@ -26,6 +50,20 @@ function checkRateLimit(userId: number): boolean {
   rateBuckets.set(userId, bucket);
   return true;
 }
+
+// 定期清理限流桶与去抖 Map，避免长期运行时内存无限增长
+const recipeGenDebounce = new Map<number, number>();
+setInterval(() => {
+  const now = Date.now();
+  for (const [uid, ts] of recipeGenDebounce) {
+    if (now - ts > 60_000) recipeGenDebounce.delete(uid);
+  }
+  for (const [uid, arr] of rateBuckets) {
+    const alive = arr.filter((t) => now - t < RATE_WINDOW_MS);
+    if (alive.length === 0) rateBuckets.delete(uid);
+    else rateBuckets.set(uid, alive);
+  }
+}, 5 * 60_000).unref();
 
 async function requireFamilyId(userId: number, currentFamilyId: number | null): Promise<number> {
   if (!currentFamilyId) {
@@ -104,8 +142,12 @@ async function executeUniversalQuery(familyId: number, spec: UniversalQuerySpec)
   const table = String(spec.table || '').toLowerCase().trim();
   const limit = Math.max(1, Math.min(100, Number(spec.limit) || 20));
 
-  // 基础查询条件：严格注入 familyId
-  const baseWhere: any = { familyId, ...(spec.where || {}) };
+  // 基础查询条件：严格注入 familyId（后置覆盖，LLM 生成的 where 无法越权改写归属）
+  const safeWhere = { ...(spec.where || {}) } as Record<string, any>;
+  delete safeWhere.familyId;
+  delete safeWhere.family;
+  delete safeWhere.user;
+  const baseWhere: any = { ...safeWhere, familyId };
 
   const TABLE_DATE_FIELDS: Record<string, string> = {
     fuel_records: 'fuelDate',
@@ -309,16 +351,30 @@ async function executeUniversalQuery(familyId: number, spec: UniversalQuerySpec)
     }
   }
 
-  // 聚合计算（可选）
+  // 聚合计算（可选）：对符合条件【全量】数据聚合，而不是仅对前 limit 条（否则月度求和/均值会明显偏小）
   let aggregateResult: any = null;
   if (spec.aggregate) {
     const { type, field } = spec.aggregate;
     if (type === 'count') {
-      aggregateResult = { count: rawList.length };
+      // 用真实 count 而不是 rawList.length
+      try {
+        aggregateResult = { count: await countRows(table, baseWhere) };
+      } catch {
+        aggregateResult = { count: rawList.length };
+      }
     } else if (field && ['sum', 'avg', 'max', 'min'].includes(type)) {
-      const numbers = rawList
-        .map((r) => parseFloat(r[field]))
-        .filter((n) => typeof n === 'number' && !isNaN(n));
+      let numbers: number[] = [];
+      try {
+        // 仅取聚合字段做全量扫描（最多 5000 行，仅一列，开销可控）
+        const rows = await selectFieldRows(table, baseWhere, field);
+        numbers = rows
+          .map((r: any) => parseFloat(r[field]))
+          .filter((n: any) => typeof n === 'number' && !isNaN(n));
+      } catch {
+        numbers = rawList
+          .map((r) => parseFloat(r[field]))
+          .filter((n) => typeof n === 'number' && !isNaN(n));
+      }
       if (type === 'sum') {
         const sum = numbers.reduce((a, b) => a + b, 0);
         aggregateResult = { sum: Math.round(sum * 100) / 100 };
@@ -339,6 +395,62 @@ async function executeUniversalQuery(familyId: number, spec: UniversalQuerySpec)
     aggregate: aggregateResult,
     data: rawList,
   };
+}
+
+// 表名 → Prisma delegate 映射（供全量聚合/计数复用）
+const TABLE_DELEGATES: Record<string, { delegate: keyof typeof prisma }> = {
+  accounting_records: { delegate: 'accountingRecord' },
+  accounting: { delegate: 'accountingRecord' },
+  accountingrecord: { delegate: 'accountingRecord' },
+  receipt_items: { delegate: 'receiptItem' },
+  receiptitems: { delegate: 'receiptItem' },
+  receiptitem: { delegate: 'receiptItem' },
+  receipts: { delegate: 'receipt' },
+  receipt: { delegate: 'receipt' },
+  fuel_records: { delegate: 'fuelRecord' },
+  fuel: { delegate: 'fuelRecord' },
+  fuelrecord: { delegate: 'fuelRecord' },
+  vehicle_logs: { delegate: 'vehicleLog' },
+  vehiclelogs: { delegate: 'vehicleLog' },
+  vehiclelog: { delegate: 'vehicleLog' },
+  vehicle_expenses: { delegate: 'vehicleExpense' },
+  vehicleexpenses: { delegate: 'vehicleExpense' },
+  vehicleexpense: { delegate: 'vehicleExpense' },
+  pantry_ingredients: { delegate: 'pantryIngredient' },
+  pantry: { delegate: 'pantryIngredient' },
+  pantryingredient: { delegate: 'pantryIngredient' },
+  family_todos: { delegate: 'familyTodo' },
+  todos: { delegate: 'familyTodo' },
+  todo: { delegate: 'familyTodo' },
+  familytodo: { delegate: 'familyTodo' },
+  family_logs: { delegate: 'familyLog' },
+  logs: { delegate: 'familyLog' },
+  events: { delegate: 'familyLog' },
+  familylog: { delegate: 'familyLog' },
+  important_dates: { delegate: 'importantDate' },
+  dates: { delegate: 'importantDate' },
+  importantdate: { delegate: 'importantDate' },
+  family_assets: { delegate: 'familyAsset' },
+  assets: { delegate: 'familyAsset' },
+  familyasset: { delegate: 'familyAsset' },
+};
+
+async function countRows(table: string, where: Record<string, any>): Promise<number> {
+  const mapped = TABLE_DELEGATES[table];
+  if (!mapped) return 0;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return await (prisma[mapped.delegate] as any).count({ where });
+}
+
+async function selectFieldRows(table: string, where: Record<string, any>, field: string): Promise<any[]> {
+  const mapped = TABLE_DELEGATES[table];
+  if (!mapped) return [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return await (prisma[mapped.delegate] as any).findMany({
+    where,
+    select: { [field]: true },
+    take: 5000,
+  });
 }
 
 // ── 意图执行器 ─────────────────────────────────────────────
@@ -645,6 +757,33 @@ router.post(
   })
 );
 
+// vision-intake 自动建车：同时创建 VehicleDetail，避免车辆详情页因缺详情记录而 404
+async function ensureVehicleEntity(familyId: number, userId: number) {
+  const existing = await prisma.entity.findFirst({
+    where: { familyId, type: 'vehicle', status: 1 },
+    include: { vehicleDetail: true },
+  });
+  if (existing?.vehicleDetail) return existing;
+  if (existing) {
+    // 有实体但缺详情（历史数据），补建
+    const detail = await prisma.vehicleDetail.create({ data: { entityId: existing.id } });
+    return { ...existing, vehicleDetail: detail };
+  }
+  const vehicle = await prisma.entity.create({
+    data: {
+      familyId,
+      type: 'vehicle',
+      name: '家庭爱车',
+      ownerId: userId,
+      status: 1,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
+  });
+  const detail = await prisma.vehicleDetail.create({ data: { entityId: vehicle.id } });
+  return { ...vehicle, vehicleDetail: detail };
+}
+
 // ── 通用多模态视觉智能分发（拍照自动识别并录入对应事件） ─────
 router.post(
   '/vision-intake',
@@ -701,25 +840,13 @@ router.post(
     const { detectedType, data: d, summary } = parsed;
     let autoSaved = false;
     let savedDetail: any = null;
+    let savedImageUrl: string | null = null;
 
     // 自动持久化或分流处理
     switch (detectedType) {
       case 'vehicle_dashboard': {
         const mileage = Number(d.currentMileage) || 0;
-        let vehicle = await prisma.entity.findFirst({
-          where: { familyId, type: 'vehicle', status: 1 },
-        });
-        if (!vehicle) {
-          vehicle = await prisma.entity.create({
-            data: {
-              familyId,
-              type: 'vehicle',
-              name: '家庭爱车',
-              ownerId: user.id,
-              status: 1,
-            },
-          });
-        }
+        const vehicle = await ensureVehicleEntity(familyId, user.id);
         if (mileage > 0 && vehicle) {
           const log = await prisma.vehicleLog.create({
             data: {
@@ -741,20 +868,7 @@ router.post(
 
       case 'fuel_record': {
         const amount = String(d.actualAmount || '0');
-        let vehicle = await prisma.entity.findFirst({
-          where: { familyId, type: 'vehicle', status: 1 },
-        });
-        if (!vehicle) {
-          vehicle = await prisma.entity.create({
-            data: {
-              familyId,
-              type: 'vehicle',
-              name: '家庭爱车',
-              ownerId: user.id,
-              status: 1,
-            },
-          });
-        }
+        const vehicle = await ensureVehicleEntity(familyId, user.id);
         const fuel = await prisma.fuelRecord.create({
           data: {
             familyId,
@@ -776,6 +890,8 @@ router.post(
       }
 
       case 'family_moment': {
+        // base64 图片先落盘，数据库只存可访问的 /uploads/ 路径
+        const storedImage = finalImage.startsWith('data:image/') ? await persistDataUrlImage(finalImage) : finalImage;
         const log = await prisma.familyLog.create({
           data: {
             familyId,
@@ -784,11 +900,15 @@ router.post(
             content: d.content || null,
             logDate: todayStr(),
             logType: 'event',
-            pics: JSON.stringify([finalImage]),
+            pics: JSON.stringify([storedImage]),
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
           },
         });
         autoSaved = true;
         savedDetail = log;
+        // 返回给前端的图片地址用落盘后的路径
+        savedImageUrl = storedImage;
         break;
       }
 
@@ -855,7 +975,7 @@ router.post(
         autoSaved,
         savedDetail,
         data: d,
-        imageUrl: finalImage,
+        imageUrl: savedImageUrl || finalImage,
       })
     );
   })
@@ -973,7 +1093,7 @@ router.post(
 );
 
 // ── 智能菜谱生成（按人数荤素搭配套餐，临期食材优先组合） ─────────────
-const recipeGenDebounce = new Map<number, number>();
+// recipeGenDebounce 已在文件顶部统一声明（含定时清理），此处直接使用
 
 router.post(
   '/generate-recipe',

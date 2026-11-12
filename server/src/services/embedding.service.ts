@@ -2,6 +2,11 @@ import { getAiConfig } from './ai.service';
 
 export const EMBEDDING_DIM = 1024;
 
+// 嵌入接口可配置模型名（默认通义 text-embedding-v3；OpenAI 等其他供应商可通过 AI_EMBEDDING_MODEL 覆盖）
+const EMBEDDING_MODEL = process.env.AI_EMBEDDING_MODEL || 'text-embedding-v3';
+// 嵌入请求超时（毫秒）
+const EMBEDDING_TIMEOUT_MS = Number(process.env.AI_EMBEDDING_TIMEOUT_MS) || 15_000;
+
 /**
  * 局部确定性高维语义 N-Gram 嵌入（用于离线或无 API Key 场景作为兜底保证系统始终可用）
  */
@@ -53,18 +58,26 @@ export async function getEmbedding(text: string): Promise<{ vector: number[]; pr
       const base = (ai.baseUrl || '').replace(/\/+$/, '');
       const url = `${base}/embeddings`;
 
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${ai.apiKey}`,
-        },
-        body: JSON.stringify({
-          model: 'text-embedding-v3',
-          input: clean,
-          dimensions: EMBEDDING_DIM,
-        }),
-      });
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), EMBEDDING_TIMEOUT_MS);
+      let res: Response;
+      try {
+        res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${ai.apiKey}`,
+          },
+          body: JSON.stringify({
+            model: EMBEDDING_MODEL,
+            input: clean,
+            dimensions: EMBEDDING_DIM,
+          }),
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timer);
+      }
 
       if (res.ok) {
         const data: any = await res.json().catch(() => null);
@@ -92,13 +105,20 @@ export async function getEmbedding(text: string): Promise<{ vector: number[]; pr
 }
 
 /**
- * 批量获取嵌入
+ * 批量获取嵌入（分批并发，单条失败回退本地嵌入，不让整批失败）
  */
-export async function getBatchEmbeddings(texts: string[]): Promise<number[][]> {
-  const results: number[][] = [];
-  for (const t of texts) {
-    const res = await getEmbedding(t);
-    results.push(res.vector);
+export async function getBatchEmbeddings(texts: string[], concurrency = 5): Promise<number[][]> {
+  const results: number[][] = new Array(texts.length);
+  let cursor = 0;
+
+  async function worker() {
+    while (cursor < texts.length) {
+      const idx = cursor++;
+      const { vector } = await getEmbedding(texts[idx]);
+      results[idx] = vector;
+    }
   }
+
+  await Promise.all(Array.from({ length: Math.min(concurrency, texts.length) }, worker));
   return results;
 }

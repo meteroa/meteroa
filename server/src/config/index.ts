@@ -31,3 +31,13 @@ export const config = {
     password: process.env.ADMIN_PASSWORD || 'admin123456',
   },
 };
+
+// 生产安全基线提醒：使用默认密钥启动时输出警告，提示尽快配置强密钥
+if (process.env.NODE_ENV === 'production') {
+  if (config.jwt.secret === 'change-this-secret-in-production') {
+    console.warn('[安全警告] JWT_SECRET_KEY 仍为默认值，任何知道本仓库的人都能伪造 token，请立即在 .env 或 compose 环境变量中配置强随机密钥！');
+  }
+  if (config.vault.key === 'change-me-vault-key-in-production') {
+    console.warn('[安全警告] VAULT_KEY 仍为默认值，密码保险箱密文形同明文，请立即配置强随机密钥！');
+  }
+}

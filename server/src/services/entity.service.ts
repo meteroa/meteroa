@@ -21,9 +21,11 @@ export class EntityService {
     });
 
     const ids: number[] = [entityId];
+    const visited = new Set<number>([entityId]);
     const collect = (parentId: number) => {
       for (const e of allEntities) {
-        if (e.parentId === parentId) {
+        if (e.parentId === parentId && !visited.has(e.id)) {
+          visited.add(e.id);
           ids.push(e.id);
           collect(e.id);
         }
@@ -47,9 +49,12 @@ export class EntityService {
     const ancestors: { id: number; name: string; type: string }[] = [];
 
     let current = entityMap.get(entityId);
-    while (current?.parentId) {
+    // visited 防止脏数据形成 parentId 环导致死循环
+    const visited = new Set<number>([entityId]);
+    while (current?.parentId && !visited.has(current.parentId)) {
       const parent = entityMap.get(current.parentId);
       if (!parent) break;
+      visited.add(parent.id);
       ancestors.unshift({ id: parent.id, name: parent.name, type: parent.type });
       current = parent;
     }

@@ -32,6 +32,19 @@ interface VisionOptions {
   temperature?: number;
 }
 
+// AI 外部请求默认超时（毫秒），防止无响应连接长期挂起拖垮事件循环
+const AI_FETCH_TIMEOUT_MS = Number(process.env.AI_FETCH_TIMEOUT_MS) || 90_000;
+
+async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = AI_FETCH_TIMEOUT_MS): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * 调用通用 OpenAI 兼容 /chat/completions 接口。
  * 密钥只存在服务端 .env，不暴露给客户端。
@@ -46,7 +59,7 @@ export async function callChatCompletion(opts: ChatOptions): Promise<string> {
 
   let res: Response;
   try {
-    res = await fetch(url, {
+    res = await fetchWithTimeout(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -62,6 +75,9 @@ export async function callChatCompletion(opts: ChatOptions): Promise<string> {
       }),
     });
   } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new AppError(504, 'AI 服务响应超时，请稍后重试');
+    }
     throw new AppError(502, `AI 服务请求失败: ${err instanceof Error ? err.message : '网络错误'}`);
   }
 
@@ -91,7 +107,7 @@ export async function callChatMessages(messages: ChatMessage[], temperature = 0.
 
   let res: Response;
   try {
-    res = await fetch(url, {
+    res = await fetchWithTimeout(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -104,6 +120,9 @@ export async function callChatMessages(messages: ChatMessage[], temperature = 0.
       }),
     });
   } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new AppError(504, 'AI 服务响应超时，请稍后重试');
+    }
     throw new AppError(502, `AI 服务请求失败: ${err instanceof Error ? err.message : '网络错误'}`);
   }
 
@@ -118,6 +137,16 @@ export async function callChatMessages(messages: ChatMessage[], temperature = 0.
     throw new AppError(502, 'AI 服务返回为空');
   }
   return content.trim();
+}
+
+// 解析 /uploads/ 相对路径时强制限制在 uploads 目录内，防止 ../ 路径穿越读取任意文件
+function resolveUploadPath(relFile: string): string | null {
+  const uploadsRoot = path.resolve(process.cwd(), 'uploads');
+  const absPath = path.resolve(uploadsRoot, relFile);
+  if (absPath !== uploadsRoot && !absPath.startsWith(uploadsRoot + path.sep)) {
+    return null;
+  }
+  return absPath;
 }
 
 /**
@@ -151,9 +180,8 @@ export async function resolveImageToDataUrl(imageUrl: string): Promise<string> {
   // 2. 如果包含本地上传路径 /uploads/
   const uploadMatch = imageUrl.match(/\/uploads\/(.+)$/);
   if (uploadMatch) {
-    const relFile = uploadMatch[1];
-    const absPath = path.resolve(process.cwd(), 'uploads', relFile);
-    if (fs.existsSync(absPath)) {
+    const absPath = resolveUploadPath(uploadMatch[1]);
+    if (absPath && fs.existsSync(absPath)) {
       try {
         const compressed = await sharp(absPath)
           .resize({ width: 1280, height: 1280, fit: 'inside', withoutEnlargement: true })
@@ -167,16 +195,17 @@ export async function resolveImageToDataUrl(imageUrl: string): Promise<string> {
     }
   }
 
-  // 3. 如果是本地绝对路径或当前目录下文件
-  if (fs.existsSync(imageUrl)) {
+  // 3. 如果是本地绝对路径或当前目录下文件（同样限制在 uploads 目录内，防穿越）
+  const withinUploads = resolveUploadPath(path.isAbsolute(imageUrl) ? path.relative(path.resolve(process.cwd(), 'uploads'), imageUrl) : imageUrl);
+  if (withinUploads && fs.existsSync(withinUploads)) {
     try {
-      const compressed = await sharp(imageUrl)
+      const compressed = await sharp(withinUploads)
         .resize({ width: 1280, height: 1280, fit: 'inside', withoutEnlargement: true })
         .jpeg({ quality: 80 })
         .toBuffer();
       return `data:image/jpeg;base64,${compressed.toString('base64')}`;
     } catch {
-      const raw = fs.readFileSync(imageUrl);
+      const raw = fs.readFileSync(withinUploads);
       return `data:image/jpeg;base64,${raw.toString('base64')}`;
     }
   }
@@ -184,7 +213,7 @@ export async function resolveImageToDataUrl(imageUrl: string): Promise<string> {
   // 4. 如果是外部公网 http/https URL
   if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
     try {
-      const fetchRes = await fetch(imageUrl);
+      const fetchRes = await fetchWithTimeout(imageUrl, {}, 15_000);
       if (fetchRes.ok) {
         const arrayBuf = await fetchRes.arrayBuffer();
         const rawBuf = Buffer.from(arrayBuf);
@@ -234,7 +263,7 @@ export async function callVisionCompletion(opts: VisionOptions): Promise<string>
 
   let res: Response;
   try {
-    res = await fetch(url, {
+    res = await fetchWithTimeout(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -247,6 +276,9 @@ export async function callVisionCompletion(opts: VisionOptions): Promise<string>
       }),
     });
   } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new AppError(504, '视觉 AI 服务响应超时，请稍后重试');
+    }
     throw new AppError(502, `视觉 AI 服务请求失败: ${err instanceof Error ? err.message : '网络错误'}`);
   }
 

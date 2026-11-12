@@ -8,9 +8,13 @@ import { createSystemLog } from '../utils/timeline';
 
 const router = Router();
 
+// 与移动端 log.vue 表单选项、AI 视觉提示词保持一致（repair/insurance/accident 为合法类型）
 const VALID_LOG_TYPES = [
   'mileage_update',
   'maintenance_detail',
+  'repair',
+  'insurance',
+  'accident',
   'violation',
   'inspection',
   'custom',

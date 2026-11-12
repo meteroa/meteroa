@@ -9,6 +9,33 @@ import { createSystemLog } from '../utils/timeline';
 
 const router = Router();
 
+// 通用校验工具
+function validateAmount(amount: unknown): number {
+  const n = typeof amount === 'number' ? amount : parseFloat(String(amount ?? ''));
+  if (!isFinite(n) || n <= 0) {
+    throw new AppError(422, '金额必须为大于 0 的数字');
+  }
+  if (n > 99999999) {
+    throw new AppError(422, '金额超出合理范围');
+  }
+  return Math.round(n * 100) / 100;
+}
+
+function validateRecordDate(recordDate: unknown): string {
+  if (typeof recordDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(recordDate)) {
+    throw new AppError(422, '记账日期格式必须为 YYYY-MM-DD');
+  }
+  return recordDate;
+}
+
+function validateRecordType(type: unknown): number {
+  const t = Number(type);
+  if (t !== 1 && t !== 2) {
+    throw new AppError(422, '记账类型必须为 1(收入) 或 2(支出)');
+  }
+  return t;
+}
+
 async function requireFamilyId(userId: number, currentFamilyId: number | null): Promise<number> {
   if (!currentFamilyId) {
     throw new AppError(400, 'Create or join a family first');
@@ -204,6 +231,19 @@ router.delete(
       throw new AppError(403, 'Cannot delete system categories or categories from another family');
     }
 
+    // 删除前检查引用：存在记账记录的分类不允许删除，避免 FK 约束 500
+    const subCategories = await prisma.accountingCategory.findMany({
+      where: { parentId: categoryId },
+      select: { id: true },
+    });
+    const relatedIds = [categoryId, ...subCategories.map((c) => c.id)];
+    const recordCount = await prisma.accountingRecord.count({
+      where: { categoryId: { in: relatedIds } },
+    });
+    if (recordCount > 0) {
+      throw new AppError(409, `该分类（含子分类）下仍有 ${recordCount} 条记账记录，请先删除或迁移这些记录`);
+    }
+
     // 删除关联的子分类与该分类
     await prisma.accountingCategory.deleteMany({
       where: { parentId: categoryId },
@@ -224,13 +264,20 @@ router.post(
     const user = req.user!;
     const familyId = await requireFamilyId(user.id, user.currentFamilyId);
 
+    if (!categoryId || isNaN(parseInt(categoryId))) {
+      throw new AppError(422, 'categoryId is required');
+    }
+    const safeType = validateRecordType(type);
+    const safeAmount = validateAmount(amount);
+    const safeDate = validateRecordDate(recordDate);
+
     const category = await prisma.accountingCategory.findUnique({
-      where: { id: categoryId },
+      where: { id: parseInt(categoryId) },
     });
     if (!category) {
       throw new AppError(404, 'Category not found');
     }
-    if (category.type !== type) {
+    if (category.type !== safeType) {
       throw new AppError(400, 'Category type mismatch');
     }
     if (category.familyId !== null && category.familyId !== familyId) {
@@ -261,13 +308,14 @@ router.post(
       data: {
         familyId,
         userId: user.id,
-        type,
-        categoryId,
-        amount: String(amount),
+        type: safeType,
+        categoryId: category.id,
+        amount: String(safeAmount),
         remark,
-        recordDate,
+        recordDate: safeDate,
         pics: Array.isArray(pics) ? (pics.length ? pics.join(',') : null) : (typeof pics === 'string' ? (pics.trim() || null) : null),
         entityId: resolvedEntityId ?? null,
+        createdAt: new Date().toISOString(),
       },
     });
 
@@ -287,9 +335,9 @@ router.post(
       }
     }
 
-    const categoryName = category?.name || (type === 1 ? '收入' : '支出');
-    const verb = type === 1 ? '创建了记账收入' : '创建了记账支出';
-    const actionText = `${verb} [${categoryName}: ${amount}元]`;
+    const categoryName = category?.name || (safeType === 1 ? '收入' : '支出');
+    const verb = safeType === 1 ? '创建了记账收入' : '创建了记账支出';
+    const actionText = `${verb} [${categoryName}: ${safeAmount}元]`;
 
     // 针对每个关联的实体各自生成一条系统日志，保证每位关联实体的详情页都能展示该记账记录
     if (validatedIds.length > 0) {
@@ -344,7 +392,7 @@ router.put(
 
     const updateData: Record<string, unknown> = {};
 
-    if (type !== undefined) updateData.type = type;
+    if (type !== undefined) updateData.type = validateRecordType(type);
     if (categoryId !== undefined) {
       const cat = await prisma.accountingCategory.findUnique({
         where: { id: categoryId },
@@ -352,12 +400,25 @@ router.put(
       if (!cat) throw new AppError(404, 'Category not found');
       if (cat.familyId !== null && cat.familyId !== familyId)
         throw new AppError(403, 'Category not available');
+      // 同时修改 type 时，校验分类与类型匹配
+      const effectiveType = (updateData.type as number) ?? existing.type;
+      if (cat.type !== effectiveType) throw new AppError(400, 'Category type mismatch');
       updateData.categoryId = categoryId;
     }
-    if (amount !== undefined) updateData.amount = String(amount);
+    if (amount !== undefined) updateData.amount = String(validateAmount(amount));
     if (remark !== undefined) updateData.remark = remark;
-    if (recordDate !== undefined) updateData.recordDate = recordDate;
-    if (entityId !== undefined) updateData.entityId = entityId ? Number(entityId) : null;
+    if (recordDate !== undefined) updateData.recordDate = validateRecordDate(recordDate);
+    if (entityId !== undefined) {
+      if (entityId === null || entityId === '' || entityId === 0) {
+        updateData.entityId = null;
+      } else {
+        const entId = Number(entityId);
+        if (!Number.isInteger(entId)) throw new AppError(422, 'entityId 无效');
+        const entity = await prisma.entity.findFirst({ where: { id: entId, familyId } });
+        if (!entity) throw new AppError(404, 'Entity not found in current family');
+        updateData.entityId = entId;
+      }
+    }
     if (pics !== undefined) updateData.pics = Array.isArray(pics) ? (pics.length ? pics.join(',') : null) : (typeof pics === 'string' ? (pics.trim() || null) : null);
 
     if (Object.keys(updateData).length > 0) {

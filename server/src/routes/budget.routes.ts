@@ -250,13 +250,26 @@ router.get(
 
     const budgets = await prisma.budget.findMany({
       where: { familyId, yearMonth },
-      include: { category: { select: { name: true, icon: true } } },
+      include: { category: { select: { name: true, icon: true, parentId: true } } },
     });
 
     const [year, month] = yearMonth.split('-').map(Number);
     const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
     const lastDay = new Date(year, month, 0).getDate();
     const endDate = `${year}-${String(month).padStart(2, '0')}-${lastDay}`;
+
+    // 一级类目预算需把子分类支出也计入（与 GET / 列表口径一致）
+    const parentIds = budgets.filter((b) => b.category.parentId === null).map((b) => b.categoryId);
+    const childToParent: Record<number, number> = {};
+    if (parentIds.length > 0) {
+      const children = await prisma.accountingCategory.findMany({
+        where: { parentId: { in: parentIds } },
+        select: { id: true, parentId: true },
+      });
+      for (const c of children) {
+        if (c.parentId) childToParent[c.id] = c.parentId;
+      }
+    }
 
     // 所有支出记录
     const allExpenses = await prisma.accountingRecord.findMany({
@@ -267,10 +280,14 @@ router.get(
     const totalExpense = allExpenses.reduce((sum, r) => sum + parseFloat(r.amount), 0);
     const totalBudget = budgets.reduce((sum, b) => sum + parseFloat(b.amount), 0);
 
-    // 按分类汇总实际支出
+    // 按分类汇总实际支出（子分类同时归入父分类）
     const categoryExpense: Record<number, number> = {};
     for (const r of allExpenses) {
       categoryExpense[r.categoryId] = (categoryExpense[r.categoryId] || 0) + parseFloat(r.amount);
+      const parent = childToParent[r.categoryId];
+      if (parent) {
+        categoryExpense[parent] = (categoryExpense[parent] || 0) + parseFloat(r.amount);
+      }
     }
 
     const overBudgetCategories = budgets

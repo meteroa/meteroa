@@ -11,15 +11,17 @@ import path from 'path';
 
 const app = express();
 
+const corsOrigin = process.env.CORS_ORIGIN || '*';
 app.use(
   cors({
-    origin: '*',
-    credentials: true,
+    origin: corsOrigin === '*' ? true : corsOrigin.split(','),
+    // 本应用使用 Bearer Token 而非 Cookie，无需 credentials；origin='*' 时开启会被浏览器拒绝
+    credentials: false,
   })
 );
 app.use(requestLogger);
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
 const uploadsDir = path.resolve(process.cwd(), 'uploads');
 app.use('/uploads', express.static(uploadsDir));
