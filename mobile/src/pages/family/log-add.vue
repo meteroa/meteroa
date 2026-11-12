@@ -50,6 +50,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
+import { todayStr } from '../../utils/date';
 import { onLoad } from '@dcloudio/uni-app';
 import { api } from '../../utils/api';
 import FHHeader from "../../components/FHHeader.vue";
@@ -62,7 +63,7 @@ import config from '../../config/index';
 const form = ref({
   title: '',
   content: '',
-  logDate: new Date().toISOString().substring(0, 10),
+  logDate: todayStr(),
 });
 
 const editId = ref<number | null>(null);
@@ -153,7 +154,7 @@ async function loadEdit(id: number) {
       form.value = {
         title: d.title || '',
         content: d.content || '',
-        logDate: d.logDate || new Date().toISOString().substring(0, 10),
+        logDate: d.logDate || todayStr(),
       };
       selectedEntityIds.value = (d.relatedEntities || []).map((e: any) => e.id);
       images.value = d.pics ? String(d.pics).split(',').filter(Boolean) : [];

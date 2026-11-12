@@ -146,6 +146,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
+import { todayStr } from '../../utils/date';
 import { api } from "../../utils/api";
 import config from "../../config";
 import FHHeader from "../../components/FHHeader.vue";
@@ -303,7 +304,7 @@ function openAddForm() {
   editingId.value = null;
   form.value = {
     logType: 'maintenance_detail',
-    logDate: new Date().toISOString().split('T')[0],
+    logDate: todayStr(),
     content: '',
     amount: '',
     entityIds: [],

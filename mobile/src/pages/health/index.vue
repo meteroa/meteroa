@@ -169,6 +169,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
+import { todayStr } from '../../utils/date';
 import FHHeader from "../../components/FHHeader.vue";
 import FHTabbar from "../../components/FHTabbar.vue";
 import FHInputModal from "../../components/FHInputModal.vue";
@@ -301,7 +302,7 @@ async function submitMetric() {
       entityId: currentPerson.value.id,
       metricType: metricForm.value.metricType,
       value: metricForm.value.value,
-      recordDate: metricForm.value.recordDate || new Date().toISOString().slice(0, 10),
+      recordDate: metricForm.value.recordDate || todayStr(),
       remark: metricForm.value.remark,
     });
     if (res.code === 200) {

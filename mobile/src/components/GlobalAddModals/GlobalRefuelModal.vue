@@ -65,6 +65,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from "vue";
+import { todayStr } from '../../utils/date';
 import { api } from "../../utils/api";
 import FHInputModal from "../FHInputModal.vue";
 import FHPickerGrid from "../FHPickerGrid.vue";
@@ -86,7 +87,7 @@ watch(() => props.visible, (val) => {
     // reset form
     form.value = {
       fuelLabel: '汽油',
-      fuelDate: new Date().toISOString().substring(0, 10),
+      fuelDate: todayStr(),
       mileage: '',
       liters: '',
       pricePerUnit: '',
@@ -152,7 +153,7 @@ async function loadVehicles() {
 
 const form = ref<any>({
   fuelLabel: '汽油',
-  fuelDate: new Date().toISOString().substring(0, 10),
+  fuelDate: todayStr(),
   mileage: '',
   liters: '',
   pricePerUnit: '',

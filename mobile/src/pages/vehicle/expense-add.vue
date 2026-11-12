@@ -72,6 +72,7 @@ const types = [
   { value: 'parking', label: '停车费' },
   { value: 'toll', label: '过路费' },
   { value: 'wash', label: '洗车' },
+  { value: 'fine', label: '罚款' },
   { value: 'other', label: '其他杂项' }
 ];
 
@@ -97,6 +98,9 @@ function onDateChange(e: any) {
 }
 
 async function loadVehicle() {
+  // 编辑模式下 vehicleId 已由 onLoad 按路由参数设置，此处仅在未设置时给默认值，
+  // 避免把 B 车的费用记录覆盖保存到 A 车
+  if (vehicleId.value) return;
   try {
     const res = await api.getVehicles();
     if (res.code === 200 && res.data && res.data.length > 0) {

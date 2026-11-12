@@ -217,6 +217,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
+import { todayStr } from '../../utils/date';
 import { onLoad } from "@dcloudio/uni-app";
 import { api } from "../../utils/api";
 import config from "../../config";
@@ -465,7 +466,7 @@ function openAddForm() {
 
   form.value = {
     fuelLabel: currentIsEV ? '充电' : '汽油',
-    fuelDate: new Date().toISOString().split('T')[0],
+    fuelDate: todayStr(),
     mileage: '',
     liters: '',
     pricePerUnit: '',

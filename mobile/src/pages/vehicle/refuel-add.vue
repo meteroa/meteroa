@@ -209,10 +209,15 @@ async function loadVehicles() {
     const res = await api.getVehicles();
     if (res.code === 200 && res.data && res.data.length > 0) {
       vehicles.value = res.data;
-      vehicleIndex.value = 0;
-      vehicleId.value = res.data[0].id;
-      
-      const v = res.data[0];
+      // 编辑模式（onLoad 已按路由参数设置 vehicleId）时不覆盖目标车辆，避免保存到错误车辆
+      const currentIdx = res.data.findIndex((v: any) => v.id === vehicleId.value);
+      if (currentIdx >= 0) {
+        vehicleIndex.value = currentIdx;
+      } else {
+        vehicleIndex.value = 0;
+        vehicleId.value = res.data[0].id;
+      }
+      const v = vehicles.value[vehicleIndex.value];
       form.value.unitPrice = v.defaultPrice || (isEV.value ? "1.2" : "8.4");
       form.value.actualUnitPrice = v.defaultPrice || (isEV.value ? "1.2" : "8.4");
       form.value.fuelLabel = v.fuelType || (isEV.value ? "快充" : "92#");

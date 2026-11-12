@@ -486,6 +486,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
+import { todayStr } from '../../utils/date';
 import FHHeader from "../../components/FHHeader.vue";
 import FHTabbar from "../../components/FHTabbar.vue";
 import { api } from "../../utils/api";
@@ -714,7 +715,7 @@ function triggerOcr() {
           const d = ocrRes.data;
           ocrForm.value = {
             storeName: d.storeName || "商超小票",
-            purchaseDate: d.purchaseDate || new Date().toISOString().slice(0, 10),
+            purchaseDate: d.purchaseDate || todayStr(),
             totalAmount: d.totalAmount || "0.00",
             imageUrl: imageUrl || null,
             items: (d.items || []).map((it: any) => {
@@ -753,7 +754,7 @@ function triggerManualAdd() {
   editingId.value = null;
   ocrForm.value = {
     storeName: "",
-    purchaseDate: new Date().toISOString().slice(0, 10),
+    purchaseDate: todayStr(),
     totalAmount: "",
     imageUrl: null,
     items: [

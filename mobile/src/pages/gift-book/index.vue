@@ -399,6 +399,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue';
+import { todayStr } from '../../utils/date';
 import FHHeader from '../../components/FHHeader.vue';
 import FHTabbar from '../../components/FHTabbar.vue';
 import FHInputModal from '../../components/FHInputModal.vue';
@@ -443,7 +444,7 @@ const recordForm = reactive({
   relationship: '亲友',
   direction: 'give' as 'give' | 'receive',
   eventType: '结婚',
-  date: new Date().toISOString().slice(0, 10),
+  date: todayStr(),
   lunarDate: '',
   amount: '500',
   giftItem: '',
@@ -545,7 +546,7 @@ function openAddRecordModal() {
     relationship: '亲友',
     direction: 'give',
     eventType: '结婚',
-    date: new Date().toISOString().slice(0, 10),
+    date: todayStr(),
     lunarDate: '',
     amount: '500',
     giftItem: '',

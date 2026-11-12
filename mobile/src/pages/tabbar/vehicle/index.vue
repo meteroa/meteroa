@@ -186,7 +186,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed } from "vue";
 import { onShow } from "@dcloudio/uni-app";
 import FHHeader from "../../../components/FHHeader.vue";
 import FHTabbar from "../../../components/FHTabbar.vue";
@@ -238,7 +238,9 @@ function getVehicleImage(icon: string) {
     if (icon.startsWith('http') || icon.startsWith('blob:')) {
       return icon;
     }
-    return config.baseUrl + icon;
+    // config.baseUrl 以 /api 结尾，静态图片需去掉 /api 前缀拼接（图片走 /uploads 静态路径）
+    const origin = config.baseUrl.replace(/\/api\/?$/, '');
+    return `${origin}${icon.startsWith('/') ? '' : '/'}${icon}`;
   }
   return '/static/default_car_3d.png';
 }
@@ -450,7 +452,6 @@ function goOperations() { uni.navigateTo({ url: `/pages/vehicle/operations?vehic
 function goReport() { uni.showToast({ title: "费用报表生成中", icon: "none" }); }
 
 onShow(() => { loadVehicles(); });
-onMounted(() => { loadVehicles(); });
 </script>
 
 <style scoped>

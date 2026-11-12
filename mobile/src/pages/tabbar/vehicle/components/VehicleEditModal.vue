@@ -102,6 +102,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
+import { todayStr } from '../../../../utils/date';
 import FHInputModal from '../../../../components/FHInputModal.vue';
 import { api } from '../../../../utils/api';
 import config from '../../../../config/index.js';
@@ -277,7 +278,7 @@ function deleteImage(i: number) {
 
 function addManualChange() {
   pendingChanges.value.push({
-    createdAt: new Date().toISOString().substring(0, 10),
+    createdAt: todayStr(),
     newValue: '',
     remark: ''
   });

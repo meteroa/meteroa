@@ -168,8 +168,10 @@ const goBack = () => {
 };
 import { api } from "../../../utils/api";
 import config from "../../../config/index.js";
+import { useModuleOrder } from "../../../composables/useModuleOrder";
 
 const notifyStore = useNotificationStore();
+const { resetOrder } = useModuleOrder();
 
 const userInfo = ref<any>({});
 const familyName = ref("");
@@ -472,10 +474,19 @@ function handleImportData() {
 }
 
 function handleLogout() {
-  notifyStore.stopPolling();
-  notifyStore.$reset();
   uni.showModal({ title: "确认退出", content: "退出后需要重新登录", success: (r) => {
-    if (r.confirm) { uni.removeStorageSync("familyhub_token"); uni.removeStorageSync("familyhub_user"); uni.reLaunch({ url: "/pages/login/index" }); }
+    if (r.confirm) {
+      // 停止轮询并重置通知 store（角标/去重状态）
+      notifyStore.stopPolling();
+      notifyStore.$reset();
+      // 清理跨账号缓存：模块排序（换账号后首页宫格不应沿用上一账号的排序）
+      resetOrder();
+      uni.removeStorageSync("familyhub_token");
+      uni.removeStorageSync("familyhub_user");
+      // 推送偏好随账号走，登出时一并清理
+      try { uni.removeStorageSync("familyhub_notify_pref"); } catch {}
+      uni.reLaunch({ url: "/pages/login/index" });
+    }
   }});
 }
 

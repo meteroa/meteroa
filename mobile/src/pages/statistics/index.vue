@@ -173,7 +173,11 @@ function goBack() {
   }
 }
 
+// 请求序号守卫：快速切换月份/范围时，慢响应不覆盖新数据（竞态保护）
+let statsReqSeq = 0;
+
 async function loadStats() {
+  const seq = ++statsReqSeq;
   try {
     let res: any;
     if (statMode.value === 'range') {
@@ -182,6 +186,7 @@ async function loadStats() {
     } else {
       res = await api.getMonthlyStats(yearMonth.value, accountScope.value);
     }
+    if (seq !== statsReqSeq) return; // 已有更新的请求发出，丢弃过期响应
     if (res.code === 200 && res.data) {
       statsData.value = res.data;
       categories.value = res.data.byCategory || [];

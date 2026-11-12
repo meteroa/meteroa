@@ -323,6 +323,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, nextTick, getCurrentInstance } from 'vue';
+import { todayStr } from '../../../utils/date';
 import { api } from '../../../utils/api';
 import FHInputModal from '../../../components/FHInputModal.vue';
 import FHPickerGrid from '../../../components/FHPickerGrid.vue';
@@ -349,7 +350,7 @@ const existingChanges = ref<any[]>([]);
 const showChangeModal = ref(false);
 const activeChangeAsset = ref<any>(null);
 const singleChangeForm = ref({
-  createdAt: new Date().toISOString().substring(0, 10),
+  createdAt: todayStr(),
   newValue: '',
   remark: ''
 });
@@ -455,7 +456,7 @@ function getOwnerName(ownerId: number | null) {
 
 function addManualChange() {
   pendingChanges.value.push({
-    createdAt: new Date().toISOString().substring(0, 10),
+    createdAt: todayStr(),
     newValue: '',
     remark: ''
   });
@@ -765,7 +766,7 @@ async function handleEstimateForPendingChange(ch: any) {
 function openAddChangeForAsset(item: any) {
   activeChangeAsset.value = item;
   singleChangeForm.value = {
-    createdAt: new Date().toISOString().substring(0, 10),
+    createdAt: todayStr(),
     newValue: '',
     remark: ''
   };

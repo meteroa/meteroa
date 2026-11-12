@@ -253,6 +253,35 @@ const selectedMajor = computed(() => {
   return currentCategories.value.find(c => c.id === selectedMajorId.value) || null;
 });
 
+// 远端真实记账分类（把本地大类映射到后端 categoryId，避免硬编码 1 导致收入必然保存失败）
+const remoteCats = ref<any[]>([]);
+async function loadRemoteCategories() {
+  try {
+    const res = await api.getAccountingCategories();
+    if (res.code === 200 && Array.isArray(res.data)) {
+      remoteCats.value = res.data;
+    }
+  } catch (e) {
+    console.error('加载记账分类失败', e);
+  }
+}
+
+const resolvedCategoryId = computed<number | null>(() => {
+  if (!remoteCats.value.length) return null;
+  const type = currentTab.value === 'expense' ? 2 : 1;
+  const typed = remoteCats.value.filter((c: any) => c.type === type);
+  if (!typed.length) return null;
+  const majorName = selectedMajor.value?.name || '';
+  if (majorName) {
+    const exact = typed.find((c: any) => c.name === majorName);
+    if (exact) return exact.id;
+    const fuzzy = typed.find((c: any) => majorName.includes(c.name) || c.name.includes(majorName));
+    if (fuzzy) return fuzzy.id;
+  }
+  const other = typed.find((c: any) => c.name === '其他');
+  return other ? other.id : typed[0].id;
+});
+
 const selectedEntityIds = ref<number[]>([]);
 const showUnifiedEntityModal = ref(false);
 const unifiedModalMode = ref<'mention' | 'associate'>('associate');
@@ -385,9 +414,14 @@ async function saveRecord() {
 
   saving.value = true;
   try {
+    if (!resolvedCategoryId.value) {
+      uni.showToast({ title: '记账分类未加载，请稍后重试', icon: 'none' });
+      saving.value = false;
+      return;
+    }
     const payload = {
       type: currentTab.value === 'expense' ? 2 : 1,
-      categoryId: 1,
+      categoryId: resolvedCategoryId.value,
       amount: val,
       remark: `${selectedMajor.value?.name || ''} · ${selectedSub.value || ''} ${remark.value.trim()}`.trim(),
       recordDate: recordDate.value,
@@ -419,6 +453,7 @@ onLoad(() => {
 
 onMounted(() => {
   loadEntities();
+  loadRemoteCategories();
 });
 </script>
 

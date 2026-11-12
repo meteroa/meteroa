@@ -37,6 +37,7 @@
 
 <script setup lang="ts">
 import { ref, watch } from 'vue';
+import { todayStr } from '../../utils/date';
 import { api } from '../../utils/api';
 import FHInputModal from "../FHInputModal.vue";
 import FHWheelDatePicker from "../FHWheelDatePicker.vue";
@@ -54,7 +55,7 @@ const showForm = ref(props.visible);
 const form = ref({
   title: '',
   content: '',
-  logDate: new Date().toISOString().substring(0, 10),
+  logDate: todayStr(),
 });
 
 const selectedEntityIds = ref<number[]>([]);
@@ -78,7 +79,7 @@ function resetForm() {
   form.value = {
     title: '',
     content: '',
-    logDate: new Date().toISOString().substring(0, 10),
+    logDate: todayStr(),
   };
   selectedEntityIds.value = [];
 }

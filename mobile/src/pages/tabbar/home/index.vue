@@ -309,6 +309,7 @@ import FHMentionText from "../../../components/FHMentionText.vue";
 import FHBracketText from "../../../components/FHBracketText.vue";
 import FHModuleGrid from "../../../components/FHModuleGrid.vue";
 import { api } from "../../../utils/api";
+import config from "../../../config/index";
 import { useModuleOrder } from "../../../composables/useModuleOrder";
 import { openModule } from "../../../config/modules";
 import { navigateToName, extractAssocName } from "../../../utils/navigate";
@@ -755,7 +756,7 @@ async function submitEditRecord() {
     return;
   }
   try {
-    const res = await api.updateAccountingRecord(editForm.value.id!, {
+    const res = await api.updateRecord(editForm.value.id!, {
       type: editForm.value.type,
       amount: editForm.value.amount,
       categoryId: editForm.value.categoryId,
@@ -781,7 +782,7 @@ function handleDeleteRecord() {
     success: async (res) => {
       if (res.confirm) {
         try {
-          const r = await api.deleteAccountingRecord(editForm.value.id!);
+          const r = await api.deleteRecord(editForm.value.id!);
           if (r.code === 200) {
             uni.showToast({ title: '删除成功', icon: 'success' });
             showEditModal.value = false;
@@ -893,7 +894,8 @@ async function loadData() {
     const [familyRes, statsRes, recordsRes, timelineRes, todosRes] = await Promise.allSettled([
       api.getCurrentFamily(),
       api.getMonthlyStats(yearMonth.value),
-      api.getRecords(yearMonth.value, 1, 15),
+      // 首页"今日/本周"概览由前端聚合记录计算，size 太小会漏算（后端单页上限 100）
+      api.getRecords(yearMonth.value, 1, 100),
       api.getEventTimeline({ page: 1, size: 5 }),
       api.getTodos()
     ]);
@@ -942,7 +944,8 @@ let notifTimer: any = null;
 let lastNotifId = 0;
 
 async function pollNotifications() {
-  const token = uni.getStorageSync('fh_token');
+  // 统一使用 config.tokenKey（修复此前误用 'fh_token' 导致轮询永远空转的问题）
+  const token = uni.getStorageSync(config.tokenKey) || uni.getStorageSync('familyhub_token');
   if (!token) return;
   try {
     const res = await api.getNotifications();
