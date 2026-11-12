@@ -51,7 +51,7 @@ async function saveName() {
     return
   }
   try {
-    let res: { code: number; msg?: string; data?: { inviteCode?: string } }
+    let res: { code: number; msg?: string | null; data?: { id?: number; inviteCode?: string } | null }
     if (editingId.value) {
       res = await adminApi.updateFamily(editingId.value, { name: nameForm.name })
     } else {

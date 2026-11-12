@@ -61,8 +61,8 @@ async function loadEntities() {
   loading.value = true
   try {
     const res = await getEntities(typeFilter.value || undefined)
-    if (res.data?.code === 200) {
-      entities.value = (res.data as any).data || []
+    if (res.code === 200) {
+      entities.value = res.data || []
     }
   } catch {
     toast.error('加载实体列表失败')
@@ -78,11 +78,11 @@ async function loadDetail(id: number) {
       getEntity(id),
       getEntitySummary(id),
     ])
-    if (detailRes.data?.code === 200) {
-      detail.value = (detailRes.data as any).data
+    if (detailRes.code === 200) {
+      detail.value = detailRes.data
     }
-    if (summaryRes.data?.code === 200) {
-      summary.value = (summaryRes.data as any).data
+    if (summaryRes.code === 200) {
+      summary.value = summaryRes.data
     }
   } catch {
     toast.error('加载实体详情失败')
@@ -124,13 +124,13 @@ async function handleCreate() {
     if (form.value.ownerId) data.ownerId = form.value.ownerId
 
     const res = await createEntity(data as any)
-    if ((res.data as any).code === 200) {
+    if (res.code === 200) {
       toast.success('创建成功')
       showCreateModal.value = false
       form.value = { type: 'person', name: '', icon: '', parentId: null, ownerId: null }
       loadEntities()
     } else {
-      toast.error((res.data as any).msg || '创建失败')
+      toast.error(res.msg || '创建失败')
     }
   } catch {
     toast.error('创建失败')
@@ -163,13 +163,13 @@ async function handleEdit() {
     data.ownerId = editForm.value.ownerId
 
     const res = await updateEntity(selectedId.value, data)
-    if ((res.data as any).code === 200) {
+    if (res.code === 200) {
       toast.success('更新成功')
       showEditModal.value = false
       loadEntities()
       loadDetail(selectedId.value)
     } else {
-      toast.error((res.data as any).msg || '更新失败')
+      toast.error(res.msg || '更新失败')
     }
   } catch {
     toast.error('更新失败')
@@ -183,7 +183,7 @@ async function handleDelete() {
   saving.value = true
   try {
     const res = await deleteEntity(selectedId.value)
-    if ((res.data as any).code === 200) {
+    if (res.code === 200) {
       toast.success('删除成功')
       showDeleteConfirm.value = false
       selectedId.value = null
@@ -191,7 +191,7 @@ async function handleDelete() {
       summary.value = null
       loadEntities()
     } else {
-      toast.error((res.data as any).msg || '删除失败')
+      toast.error(res.msg || '删除失败')
     }
   } catch {
     toast.error('删除失败')

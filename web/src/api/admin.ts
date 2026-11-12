@@ -129,10 +129,19 @@ export function getEntities(params: { page?: number; size?: number; keyword?: st
   )
 }
 
-export function deleteEntity(id: number, opts?: { hard?: boolean; action?: 'restore' }) {
+export type HardDeleteOpts = { hard?: boolean; action?: 'restore' } | boolean | undefined
+
+function resolveHardOpts(opts: HardDeleteOpts): { hard?: boolean; action?: 'restore' } {
+  if (opts === true) return { hard: true }
+  if (opts === false || opts === undefined) return {}
+  return opts
+}
+
+export function deleteEntity(id: number, opts?: HardDeleteOpts) {
+  const { hard, action } = resolveHardOpts(opts)
   const q = new URLSearchParams()
-  if (opts?.hard) q.set('hard', '1')
-  if (opts?.action) q.set('action', opts.action)
+  if (hard) q.set('hard', '1')
+  if (action) q.set('action', action)
   const qs = q.toString()
   return request<{ success?: boolean; archived?: boolean; hardDeleted?: boolean; restored?: boolean }>(
     `/admin/entities/${id}${qs ? '?' + qs : ''}`,
@@ -222,7 +231,7 @@ export function getEntityTypes() {
   return request<AdminEntityTypeStat[]>('/admin/stats/entity-types')
 }
 
-export interface AdminAiConfig { enabled: boolean; baseUrl: string; apiKey: string; model: string }
+export interface AdminAiConfig { enabled: boolean; baseUrl: string; apiKey: string; hasKey?: boolean; model: string }
 
 export interface AdminAccountingCategory {
   id: number
@@ -455,10 +464,11 @@ export function createAsset(data: { familyId: number; name: string; assetType?: 
 export function updateAsset(id: number, data: { name?: string; assetType?: string; value?: string; cost?: string; purchaseDate?: string; location?: string; description?: string; status?: number; pics?: string; ownerId?: number }) {
   return request<{ id: number }>(`/admin/assets/${id}`, 'PUT', data)
 }
-export function deleteAsset(id: number, opts?: { hard?: boolean; action?: 'restore' }) {
+export function deleteAsset(id: number, opts?: HardDeleteOpts) {
+  const { hard, action } = resolveHardOpts(opts)
   const q = new URLSearchParams()
-  if (opts?.hard) q.set('hard', '1')
-  if (opts?.action) q.set('action', opts.action)
+  if (hard) q.set('hard', '1')
+  if (action) q.set('action', action)
   const qs = q.toString()
   return request<{ success?: boolean; archived?: boolean; hardDeleted?: boolean; restored?: boolean; fileCleaned?: boolean; retainedFiles?: string[] }>(
     `/admin/assets/${id}${qs ? '?' + qs : ''}`,
@@ -563,7 +573,7 @@ export interface AdminRewardRecordRow {
 export function getRewardRecords(params: { page?: number; size?: number; status?: number; familyId?: number; keyword?: string }) {
   return request<{ total: number; page: number; size: number; items: AdminRewardRecordRow[] }>(`/admin/rewards/records${toQs(params as Record<string, unknown>)}`)
 }
-export function createRewardRecord(data: { familyId: number; entityId: number; title: string; type?: string; points?: number; status?: number; remark?: string }) {
+export function createRewardRecord(data: { familyId: number; entityId: number; title: string; type?: string; points?: number; status?: number; remark?: string; ruleId?: number | null }) {
   return request<{ id: number }>('/admin/rewards/records', 'POST', data)
 }
 export function updateRewardRecord(id: number, data: { status: number }) {
@@ -657,10 +667,11 @@ export function updateVehicle(
 ) {
   return request<{ id: number }>(`/admin/vehicles/${id}`, 'PUT', data)
 }
-export function deleteVehicle(id: number, opts?: { hard?: boolean; action?: 'restore' }) {
+export function deleteVehicle(id: number, opts?: HardDeleteOpts) {
+  const { hard, action } = resolveHardOpts(opts)
   const q = new URLSearchParams()
-  if (opts?.hard) q.set('hard', '1')
-  if (opts?.action) q.set('action', opts.action)
+  if (hard) q.set('hard', '1')
+  if (action) q.set('action', action)
   const qs = q.toString()
   return request<{ success?: boolean; archived?: boolean; hardDeleted?: boolean; restored?: boolean }>(
     `/admin/vehicles/${id}${qs ? '?' + qs : ''}`,

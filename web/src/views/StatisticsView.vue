@@ -13,8 +13,9 @@ const viewMode = ref<'month' | 'year'>('month')
 
 const trendChartEl = shallowRef<HTMLDivElement>()
 const pieChartEl = shallowRef<HTMLDivElement>()
-let trendChart: InstanceType<typeof import('echarts')['ECharts']> | null = null
-let pieChart: InstanceType<typeof import('echarts')['ECharts']> | null = null
+type EchartsInstance = ReturnType<(typeof import('echarts'))['init']>
+let trendChart: EchartsInstance | null = null
+let pieChart: EchartsInstance | null = null
 let echartsLib: typeof import('echarts') | null = null
 
 async function loadEcharts() {

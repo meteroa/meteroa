@@ -204,11 +204,12 @@ async function handleFileUpload(file: File) {
   try {
     const res = await adminApi.uploadAdminFile(file)
     if (res.code === 200 && res.data) {
+      // 后端 /admin/upload 返回字段: { url, filename, originalName, size, mimeType }
       createForm.fileUrl = res.data.url
-      createForm.fileSize = res.data.fileSize || 0
-      createForm.fileType = res.data.fileType || ''
+      createForm.fileSize = res.data.size || 0
+      createForm.fileType = res.data.mimeType || ''
       if (!createForm.name) {
-        createForm.name = res.data.fileName.replace(/\.[^/.]+$/, '')
+        createForm.name = (res.data.originalName || '').replace(/\.[^/.]+$/, '')
       }
       ElMessage.success('文件上传成功')
     } else {
@@ -238,12 +239,10 @@ async function saveCreate() {
   try {
     const res = await adminApi.createFile({
       familyId: createForm.familyId,
-      userId: createForm.userId,
       name: createForm.name,
       category: createForm.category,
       fileUrl: createForm.fileUrl,
-      fileType: createForm.fileType,
-      fileSize: createForm.fileSize,
+      size: createForm.fileSize,
       remark: createForm.remark,
       expiryDate: createForm.expiryDate,
       isPrivate: createForm.isPrivate,
@@ -262,13 +261,14 @@ async function saveCreate() {
 
 async function handleDelete(row: adminApi.AdminFileRow) {
   try {
-    // 先做引用预检
+    // 先做引用预检（排除自身记录，避免"自己引用自己"误报为共享文件）
     let tip = `确定删除证件文件「${row.name}」吗？`
     if (row.fileUrl) {
       try {
-        const refRes = await adminApi.checkFileReferences(row.fileUrl, { excludeFileId: row.id })
-        if (refRes.code === 200 && refRes.data && refRes.data.isShared) {
-          tip += `\n\n【注意】检测到该实体物理文件还被以下其他业务引用（${refRes.data.references.map((r: any) => `${r.source}: ${r.name}`).join('、')}）。删除后记录将被移除，但物理文件将安全保留，不影响其他数据。`
+        const refRes = await adminApi.checkFileReferences(row.fileUrl, 'FamilyFile', row.id)
+        const refs = refRes.code === 200 && refRes.data ? refRes.data.references : []
+        if (refs && refs.length > 0) {
+          tip += `\n\n【注意】检测到该实体物理文件还被以下其他业务引用（${refs.map((r: any) => `${r.table}: ${r.name}`).join('、')}）。删除后记录将被移除，但物理文件将安全保留，不影响其他数据。`
         } else {
           tip += '\n\n【提示】该物理文件仅归当前记录专属使用，删除后将同时清理服务器磁盘空间。'
         }
@@ -304,10 +304,11 @@ async function handleBatchDelete() {
     )
     const res = await adminApi.batchDeleteFiles(ids)
     if (res.code === 200 && res.data) {
-      const { deletedCount, diskCleanedCount, retainedCount } = res.data
-      let msg = `已批量删除 ${deletedCount} 条文件记录，清理磁盘实体文件 ${diskCleanedCount} 个`
-      if (retainedCount > 0) {
-        msg += `，另有 ${retainedCount} 个文件因被其他数据引用已安全保留`
+      // 后端返回: { success, deletedCount, cleanedFilesCount, retainedFiles }
+      const { deletedCount, cleanedFilesCount, retainedFiles } = res.data
+      let msg = `已批量删除 ${deletedCount} 条文件记录，清理磁盘实体文件 ${cleanedFilesCount} 个`
+      if (retainedFiles && retainedFiles.length > 0) {
+        msg += `，另有 ${retainedFiles.length} 个文件因被其他数据引用已安全保留`
       }
       ElMessage.success(msg)
       selectedRows.value = []

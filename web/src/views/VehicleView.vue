@@ -9,6 +9,7 @@ const selectedVehicle = ref<VehicleListItem | null>(null)
 const fuelRecords = ref<FuelRecord[]>([])
 const expenses = ref<VehicleExpense[]>([])
 const fuelStats = ref<any>(null)
+const fuelTrend = computed<{ consumption: string | number | null; date: string }[]>(() => fuelStats.value?.trend || [])
 const loading = ref(false)
 const activeTab = ref<'info' | 'fuel' | 'expenses'>('info')
 
@@ -188,7 +189,7 @@ onMounted(fetchVehicles)
               />
               <!-- Data points -->
               <circle
-                v-for="(t, i) in fuelStats.trend"
+                v-for="(t, i) in fuelTrend"
                 :key="i"
                 :cx="i * 80 + 30"
                 :cy="130 - ((Number(t.consumption) - trendMin) / trendRange) * 100"
@@ -197,7 +198,7 @@ onMounted(fetchVehicles)
               />
               <!-- X labels -->
               <text
-                v-for="(t, i) in fuelStats.trend"
+                v-for="(t, i) in fuelTrend"
                 :key="'x'+i"
                 :x="i * 80 + 30"
                 y="155"

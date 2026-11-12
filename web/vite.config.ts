@@ -27,10 +27,13 @@ export default defineConfig(({ mode }) => {
           manualChunks: {
             'vendor-vue': ['vue', 'vue-router', 'pinia'],
             'vendor-echarts': ['echarts'],
+            // element-plus 全量引入体积大，单独拆包后业务代码更新不再使其缓存失效
+            'vendor-element-plus': ['element-plus'],
             'vendor-utils': ['axios', 'dayjs'],
           },
         },
       },
+      chunkSizeWarningLimit: 1200,
     },
   }
 })

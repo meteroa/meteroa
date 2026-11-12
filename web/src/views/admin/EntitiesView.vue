@@ -74,7 +74,7 @@ function handleSelectionChange(val: adminApi.AdminEntityRow[]) {
 async function handleArchive(row: adminApi.AdminEntityRow) {
   await ElMessageBox.confirm(`确定归档实体「${row.name}」吗？归档后该实体在家庭端隐藏，但历史关联数据（如记账账单）会完整保留。`, '归档确认', { type: 'warning' })
   try {
-    const res = await adminApi.deleteEntity(row.id, false)
+    const res = await adminApi.deleteEntity(row.id, { hard: false })
     if (res.code === 200) {
       ElMessage.success('已归档')
       load()
@@ -107,7 +107,7 @@ async function handleHardDelete(row: adminApi.AdminEntityRow) {
     { type: 'error', confirmButtonText: '彻底删除', cancelButtonText: '取消' }
   )
   try {
-    const res = await adminApi.deleteEntity(row.id, true)
+    const res = await adminApi.deleteEntity(row.id, { hard: true })
     if (res.code === 200) {
       ElMessage.success('已彻底删除')
       load()
@@ -130,7 +130,7 @@ async function handleBatchDelete() {
     )
     const res = await adminApi.batchDeleteEntities(ids, true)
     if (res.code === 200) {
-      ElMessage.success(`已彻底删除 ${res.data?.deletedCount ?? ids.length} 个实体`)
+      ElMessage.success(`已彻底删除 ${res.data?.count ?? ids.length} 个实体`)
       selectedRows.value = []
       load()
     } else {

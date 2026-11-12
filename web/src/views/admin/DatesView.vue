@@ -102,7 +102,7 @@ async function handleBatchDelete() {
     })
     const res = await adminApi.batchDeleteDates(ids)
     if (res.code === 200) {
-      ElMessage.success(`已批量删除 ${res.data?.deletedCount ?? ids.length} 个重要日期`)
+      ElMessage.success(`已批量删除 ${res.data?.count ?? ids.length} 个重要日期`)
       selectedRows.value = []
       load()
     } else {

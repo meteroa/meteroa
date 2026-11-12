@@ -6,8 +6,8 @@ WORKDIR /app
 # Copy dependencies manifest
 COPY package*.json ./
 
-# Install dependencies
-RUN npm install
+# Install dependencies（npm ci 严格按 package-lock 安装，保证构建可复现）
+RUN npm ci
 
 # Copy source code and build
 COPY . .

@@ -82,7 +82,7 @@ async function handleBatchDeleteMetrics() {
     })
     const res = await adminApi.batchDeleteHealthMetrics(ids)
     if (res.code === 200) {
-      ElMessage.success(`已批量删除 ${res.data?.deletedCount ?? ids.length} 条健康指标`)
+      ElMessage.success(`已批量删除 ${res.data?.count ?? ids.length} 条健康指标`)
       selectedMetrics.value = []
       loadMetrics()
     } else {

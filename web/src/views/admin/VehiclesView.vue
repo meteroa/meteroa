@@ -219,6 +219,7 @@ async function saveVehicle() {
   const effectiveName = vForm.name.trim() || vForm.plate.trim() || `${vForm.brand} ${vForm.series}`.trim() || '新车辆'
   const payload = {
     ...vForm,
+    familyId: vForm.familyId!,
     name: effectiveName,
   }
   try {
@@ -243,7 +244,7 @@ async function saveVehicle() {
 async function handleArchiveVehicle(row: adminApi.AdminVehicleRow) {
   await ElMessageBox.confirm(`确定归档车辆「${row.name}」吗？归档后前端车辆列表将隐藏此车，历史加油、费用与日志数据完整保留。`, '归档确认', { type: 'warning' })
   try {
-    const res = await adminApi.deleteVehicle(row.id, false)
+    const res = await adminApi.deleteVehicle(row.id, { hard: false })
     if (res.code === 200) {
       ElMessage.success('已归档')
       loadVehicles()
@@ -272,7 +273,7 @@ async function handleHardDeleteVehicle(row: adminApi.AdminVehicleRow) {
     { type: 'error', confirmButtonText: '彻底删除', cancelButtonText: '取消' }
   )
   try {
-    const res = await adminApi.deleteVehicle(row.id, true)
+    const res = await adminApi.deleteVehicle(row.id, { hard: true })
     if (res.code === 200) {
       ElMessage.success('已彻底删除该车辆及全套关联业务数据')
       loadVehicles()
@@ -298,12 +299,8 @@ async function handleBatchDeleteVehicles() {
     )
     const res = await adminApi.batchDeleteVehicles(ids, true)
     if (res.code === 200 && res.data) {
-      const { deletedCount, diskCleanedCount, retainedCount } = res.data
-      let msg = `已批量彻底删除 ${deletedCount} 辆车，清理磁盘照片 ${diskCleanedCount} 个`
-      if (retainedCount > 0) {
-        msg += `，另有 ${retainedCount} 个文件因多处引用已安全保留`
-      }
-      ElMessage.success(msg)
+      // 后端返回: { hardDeleted, count }
+      ElMessage.success(`已批量彻底删除 ${res.data.count} 辆车，专属磁盘照片已同步清理`)
       selectedVehicles.value = []
       loadVehicles()
     } else {

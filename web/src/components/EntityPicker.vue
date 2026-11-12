@@ -22,8 +22,8 @@ const selectedName = ref('')
 async function loadTree() {
   try {
     const res = await getEntityTree(props.filterType)
-    if ((res.data as any).code === 200) {
-      tree.value = (res.data as any).data || []
+    if (res.code === 200) {
+      tree.value = res.data || []
     }
   } catch {
     // silent

@@ -112,7 +112,7 @@ function handleSelectionChange(val: adminApi.AdminAssetRow[]) {
 async function handleArchive(row: adminApi.AdminAssetRow) {
   await ElMessageBox.confirm(`确定归档资产「${row.name}」吗？归档后前端看板将隐藏此项，但关联明细与历史数据仍将保留。`, '归档确认', { type: 'warning' })
   try {
-    const res = await adminApi.deleteAsset(row.id, false)
+    const res = await adminApi.deleteAsset(row.id, { hard: false })
     if (res.code === 200) {
       ElMessage.success('已归档')
       load()
@@ -141,9 +141,9 @@ async function handleHardDelete(row: adminApi.AdminAssetRow) {
     { type: 'error', confirmButtonText: '彻底删除', cancelButtonText: '取消' }
   )
   try {
-    const res = await adminApi.deleteAsset(row.id, true)
+    const res = await adminApi.deleteAsset(row.id, { hard: true })
     if (res.code === 200) {
-      ElMessage.success(res.data?.fileMessage || '已彻底删除')
+      ElMessage.success(res.data?.retainedFiles?.length ? `已彻底删除（${res.data.retainedFiles.length} 个文件因多处引用保留）` : '已彻底删除')
       load()
     } else ElMessage.error(res.msg || '操作失败')
   } catch (err: any) {
@@ -162,12 +162,8 @@ async function handleBatchDelete() {
     )
     const res = await adminApi.batchDeleteAssets(ids, true)
     if (res.code === 200 && res.data) {
-      const { deletedCount, diskCleanedCount, retainedCount } = res.data
-      let msg = `已批量彻底删除 ${deletedCount} 个资产，清理磁盘文件 ${diskCleanedCount} 个`
-      if (retainedCount > 0) {
-        msg += `，另有 ${retainedCount} 个文件因多处引用已安全保留`
-      }
-      ElMessage.success(msg)
+      // 后端返回: { hardDeleted, count }
+      ElMessage.success(`已批量彻底删除 ${res.data.count} 个资产，关联磁盘文件已同步清理`)
       selectedRows.value = []
       load()
     } else {
