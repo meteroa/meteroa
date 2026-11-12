@@ -235,7 +235,7 @@ sudo docker compose -f docker-compose.prod.yml logs -f
 
 - 管理后台 Web: `http://<服务器IP>:89`
 - 后端 API (内部): 容器暴露 `8001`，由管理后台 Nginx 统一反代网关转发
-- 健康检查: `http://<服务器IP>:89/api/health`
+- 健康检查: `http://<服务器IP>:89/health`
 
 ### 3.4 安全建议
 

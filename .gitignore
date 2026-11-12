@@ -57,3 +57,6 @@ server/scratch/
 *.tmp
 tmp_*
 test_scratch/
+
+# 敏感文件（曾被误跟踪，现已移出索引）
+测试账号.txt

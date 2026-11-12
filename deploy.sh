@@ -56,8 +56,11 @@ prepare_storage() {
         else
             info "检测到全新空库环境，准备在容器拉起前自动执行建表初始化..."
             # 临时执行一次快速 db push 初始化表结构，防止初次启动缺少数据表
-            $COMPOSE_CMD -f "$COMPOSE_FILE" run --rm server npx prisma db push --skip-generate || true
-            success "空数据库表结构自动初始化完成！"
+            if $COMPOSE_CMD -f "$COMPOSE_FILE" run --rm server npx prisma db push --skip-generate; then
+                success "空数据库表结构自动初始化完成！"
+            else
+                error "空库初始化失败：请先执行 docker compose -f docker-compose.build.yml build 构建镜像（或拉取 meteroa/meteroa-server:latest）后重试"
+            fi
         fi
     else
         success "已检测到现有数据库文件: data/database/meteroa.db"

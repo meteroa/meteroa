@@ -5,17 +5,26 @@ services:
       context: ./server
       dockerfile: Dockerfile
     container_name: meteroa-server
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
     restart: unless-stopped
     expose:
       - "8001"
     environment:
       - PORT=8001
+      # 强随机密钥请配置在同目录 .env（缺失时 compose 启动即报错，防止用公开默认值上线）
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY_missing_in_env_file}
       - NODE_ENV=production
       - DATABASE_URL=file:../database/meteroa.db
-      - JWT_SECRET_KEY=meteroa-secret-key-production
+      # 强烈建议在同目录 .env 中配置强随机密钥（未配置时 compose 会报错，避免使用公开默认值上线）
       - JWT_ALGORITHM=HS256
       - JWT_EXPIRE_DAYS=7
       - API_PREFIX=/api
+      # 密码保险箱 AES 加密密钥（同样在 .env 中配置强随机值）
+      - VAULT_KEY=${VAULT_KEY:-change-me-vault-key-in-production}
     # 数据目录直接挂载在 compose 文件所在文件夹下的 data/ 中，随项目文件夹整体迁移与备份。
     # 注: 相对路径仅 docker compose CLI 会展开；若以后要用 Portainer/OpenShip/群晖面板部署
     # (经 Docker API 原样提交)，需改回绝对路径，否则相对路径会被当作命名卷解析而报错:
@@ -23,6 +32,12 @@ services:
     volumes:
       - ./data/database:/app/database
       - ./data/uploads:/app/uploads
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
     networks:
       - meteroa-network
 
@@ -32,6 +47,11 @@ services:
       context: ./web
       dockerfile: Dockerfile
     container_name: meteroa-adminweb
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
     restart: unless-stopped
     ports:
       # 显式写出绑定地址 0.0.0.0，不要只写 "89:80"。
@@ -41,7 +61,8 @@ services:
       # 本机 curl 通，局域网访问 http://<NAS_IP>:89 却被拒绝。
       - "0.0.0.0:89:80"
     depends_on:
-      - server
+      server:
+        condition: service_healthy
     networks:
       - meteroa-network
 

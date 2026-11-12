@@ -55,7 +55,7 @@ echo  服务已在两个独立的命令行窗口中启动！
 echo ------------------------------------------------------
 echo  后端服务 (Server)   : http://localhost:8001
 echo  管理员后台 (Web)    : http://localhost:5173
-echo  API 健康检查        : http://localhost:8001/api/health
+echo  API 健康检查        : http://localhost:8001/health
 echo ======================================================
 echo 提示:
 echo  - 查看运行日志：请直接查看弹出的两个独立命令行窗口
