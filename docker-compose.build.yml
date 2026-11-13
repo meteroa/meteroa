@@ -15,11 +15,12 @@ services:
       - "8001"
     environment:
       - PORT=8001
-      # 强随机密钥请配置在同目录 .env（缺失时 compose 启动即报错，防止用公开默认值上线）
-      - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY_missing_in_env_file}
+      # JWT 密钥可选：不配置时容器首次启动会自动生成强随机密钥并持久化到 data/database/.jwt-secret，
+      # 后续重启复用同一密钥（换机器/清空 data 目录会换密钥，已签发的 token 失效需重新登录）。
+      # 想自行掌控密钥时，在同目录 .env 里写 JWT_SECRET_KEY=... 即可覆盖。
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-}
       - NODE_ENV=production
       - DATABASE_URL=file:../database/meteroa.db
-      # 强烈建议在同目录 .env 中配置强随机密钥（未配置时 compose 会报错，避免使用公开默认值上线）
       - JWT_ALGORITHM=HS256
       - JWT_EXPIRE_DAYS=7
       - API_PREFIX=/api
