@@ -3,7 +3,8 @@
     <!-- ════════════════════════════════════════════ -->
     <!-- Modal (Refined UX & Layout) -->
     <!-- ════════════════════════════════════════════ -->
-    <view :class="['accounting-modal-overlay', { show: showModal }]" @click.self="closeModal">
+    <!-- App 端原生 input 对 display:none 隐藏不可靠，用 v-if 彻底卸载（防隐藏输入框成为透明命中层） -->
+    <view v-if="showModal" :class="['accounting-modal-overlay', { show: showModal }]" @click.self="closeModal">
       <view class="accounting-modal-sheet">
         <!-- Sheet Handle -->
         <view class="modal-handle"></view>

@@ -1,5 +1,8 @@
 <template>
-  <view :class="['modal-overlay', { show: visible, 'delete-modal': isDelete }]" :style="{ zIndex: zIndex }" @click.self="close">
+  <!-- App 端 input/textarea 为原生组件，父容器 display:none 隐藏不可靠，
+       隐藏的原生输入框会残留在屏幕上成为透明命中层（点哪都弹键盘）。
+       因此必须用 v-if 彻底卸载，而不是 class + display 切换。 -->
+  <view v-if="visible" :class="['modal-overlay', { show: visible, 'delete-modal': isDelete }]" :style="{ zIndex: zIndex }" @click.self="close">
     <view class="modal-sheet" :class="{ 'delete-sheet': isDelete }">
       <view class="modal-handle" v-if="!isDelete"></view>
       <view class="modal-header" v-if="(title || showClose) && !isDelete">

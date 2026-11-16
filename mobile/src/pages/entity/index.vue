@@ -62,7 +62,7 @@
     </scroll-view>
 
     <!-- 1. 新增档案模态框 (Add Modal) -->
-    <view class="modal-overlay" :class="{ show: openCreate, active: openCreate }" @click="openCreate = false">
+    <view v-if="openCreate" class="modal-overlay" :class="{ show: openCreate, active: openCreate }" @click="openCreate = false">
       <view class="modal-sheet" @click.stop>
         <view class="modal-handle"></view>
         <view class="modal-header">
@@ -422,7 +422,7 @@
     </view> <!-- .modal-overlay -->
 
     <!-- 2. 档案详情模态框 (Detail Modal) -->
-    <view class="modal-overlay" :class="{ active: showDetail }" @click.self="showDetail = false">
+    <view v-if="showDetail" class="modal-overlay" :class="{ active: showDetail }" @click.self="showDetail = false">
       <view class="modal">
         <view class="modal-header">
           <text class="modal-title">{{ detail?.name || '档案详情' }}</text>
@@ -585,7 +585,7 @@
     </view> <!-- .modal-overlay -->
 
     <!-- 3. 编辑档案模态框 (Edit Modal) -->
-    <view class="modal-overlay" :class="{ active: openEdit }" @click.self="openEdit = false">
+    <view v-if="openEdit" class="modal-overlay" :class="{ active: openEdit }" @click.self="openEdit = false">
       <view class="modal">
         <view class="modal-header">
           <text class="modal-title">编辑档案</text>
@@ -928,7 +928,7 @@
     </view> <!-- .modal-overlay -->
 
     <!-- 4. 删除确认模态框 (Delete Confirm Modal) -->
-    <view class="modal-overlay" :class="{ active: showDeleteConfirm }" @click.self="showDeleteConfirm = false">
+    <view v-if="showDeleteConfirm" class="modal-overlay" :class="{ active: showDeleteConfirm }" @click.self="showDeleteConfirm = false">
       <view class="modal">
         <view class="modal-header">
           <text class="modal-title">确认删除？</text>

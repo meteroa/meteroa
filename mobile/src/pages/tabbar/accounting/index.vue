@@ -13,7 +13,7 @@
     <!-- ════════════════════════════════════════════ -->
     <!-- Modal (Refined UX & Layout) -->
     <!-- ════════════════════════════════════════════ -->
-    <view :class="['accounting-modal-overlay', { show: showModal }]" @click.self="closeModal">
+    <view v-if="showModal" :class="['accounting-modal-overlay', { show: showModal }]" @click.self="closeModal">
       <view class="accounting-modal-sheet">
         <!-- Sheet Handle -->
         <view class="modal-handle"></view>

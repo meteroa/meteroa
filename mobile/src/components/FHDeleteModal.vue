@@ -1,5 +1,6 @@
 <template>
-  <view :class="['modal-overlay', 'delete-modal', { show: visible }]" @click="close">
+  <!-- App 端用 v-if 彻底卸载（display:none 对原生 input 不可靠，详见 FHInputModal） -->
+  <view v-if="visible" :class="['modal-overlay', 'delete-modal', { show: visible }]" @click="close">
     <view class="modal-sheet delete-sheet" @click.stop>
       <view class="modal-body delete-body">
         <view class="delete-icon">{{ icon }}</view>
