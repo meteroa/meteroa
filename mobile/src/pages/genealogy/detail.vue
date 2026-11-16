@@ -31,7 +31,7 @@
       <view class="form-group"><text class="form-label">章节标题</text><input class="form-input" v-model="form.title" placeholder="如：求学岁月" /></view>
       <view class="form-group"><text class="form-label">起始时间</text><input class="form-input" v-model="form.periodStart" placeholder="如：1980" /></view>
       <view class="form-group"><text class="form-label">结束时间</text><input class="form-input" v-model="form.periodEnd" placeholder="如：1990" /></view>
-      <view class="form-group"><text class="form-label">内容</text><FHMentionTextarea v-model="form.content" placeholder="记录这段经历的故事，输入 @ 关联实体" height="220rpx" /></view>
+      <view class="form-group"><text class="form-label">内容</text><FHMentionTextarea v-model="form.content" placeholder="记录这段经历的故事" height="220rpx" /></view>
       <view class="sheet-btn-delete-wrap" v-if="editId" @click="handleDelete">删除该章节</view>
     </FHInputModal>
 

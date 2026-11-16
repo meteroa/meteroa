@@ -237,7 +237,7 @@
       </view>
       <view class="form-group">
         <text class="form-label">备注说明</text>
-        <FHMentionTextarea v-model="form.description" placeholder="可选，输入 @ 关联实体" />
+        <FHMentionTextarea v-model="form.description" placeholder="可选填写" />
       </view>
       <view class="form-group">
         <text class="form-label">资产图片</text>

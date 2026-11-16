@@ -18,6 +18,8 @@
     >
       <view class="fh-grid-icon" :style="{ background: m.bg || '#e5e7eb' }">
         <FHAiLogo v-if="m.logo === 'ai'" :size="46" />
+        <!-- linear 风格：RemixIcon 白色线性图标（图标名必须在 remixicon 子集内） -->
+        <tm-icon v-else-if="iconStyle === 'linear' && m.tmIcon" :name="m.tmIcon" size="44" color="#ffffff"></tm-icon>
         <text v-else class="fh-grid-emoji">{{ m.icon }}</text>
       </view>
       <text class="fh-grid-label">{{ m.label }}</text>
@@ -36,14 +38,15 @@
     </view>
 
     <!-- 拖动中的浮动块 -->
-    <view
-      v-if="dragIndex !== null && dragModule"
-      class="fh-grid-float"
-      :style="{ left: floatX + 'px', top: floatY + 'px', background: dragModule.logo === 'ai' ? 'transparent' : (dragModule.bg || '#e5e7eb') }"
-    >
-      <FHAiLogo v-if="dragModule.logo === 'ai'" :size="48" />
-      <text v-else class="fh-grid-float-emoji">{{ dragModule.icon }}</text>
-    </view>
+      <view
+        v-if="dragIndex !== null && dragModule"
+        class="fh-grid-float"
+        :style="{ left: floatX + 'px', top: floatY + 'px', background: dragModule.logo === 'ai' ? 'transparent' : (dragModule.bg || '#e5e7eb') }"
+      >
+        <FHAiLogo v-if="dragModule.logo === 'ai'" :size="48" />
+        <tm-icon v-else-if="iconStyle === 'linear' && dragModule.tmIcon" :name="dragModule.tmIcon" size="46" color="#ffffff"></tm-icon>
+        <text v-else class="fh-grid-float-emoji">{{ dragModule.icon }}</text>
+      </view>
   </view>
 </template>
 
@@ -51,6 +54,9 @@
 import { ref, computed, watch, getCurrentInstance } from "vue";
 import FHAiLogo from "./FHAiLogo.vue";
 import { MODULE_CATEGORIES } from "../config/modules";
+import { useIconStyle } from "../composables/useIconStyle";
+
+const { iconStyle } = useIconStyle();
 
 const props = defineProps<{
   modules: any[];

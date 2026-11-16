@@ -285,7 +285,7 @@
       </view>
       <view class="form-group">
         <text class="form-label">备注说明</text>
-        <FHMentionTextarea v-model="editForm.remark" placeholder="输入@符号可以插入实体" />
+        <FHMentionTextarea v-model="editForm.remark" placeholder="请输入内容" />
       </view>
       
       <view class="sheet-btn-delete-wrap" @click="handleDeleteRecord">

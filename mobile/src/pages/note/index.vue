@@ -49,7 +49,7 @@
         <text class="form-label">笔记内容</text>
         <FHMentionTextarea
           v-model="form.content"
-          placeholder="输入@符号可以插入实体"
+          placeholder="请输入内容"
           height="240rpx"
           :show-border="true"
         />

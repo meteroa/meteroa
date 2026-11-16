@@ -7,7 +7,8 @@
     <view class="fh-header-bar">
       <view class="fh-header-left">
         <view v-if="showBackButton" class="fh-icon-btn" @click="handleBack" aria-label="返回上一页">
-          <image class="fh-back-icon" src="/static/back-chevron.png" mode="aspectFit" />
+          <!-- RemixIcon 线性返回箭头（字体 base64 内嵌，App 端可靠渲染），替代原 PNG -->
+          <tm-icon name="arrow-left-s-line" size="40" color="#475569"></tm-icon>
         </view>
       </view>
 
@@ -117,11 +118,6 @@ function handleBack() {
   background: #e2e8f0;
   transform: scale(0.92);
 }
-.fh-back-icon {
-  width: 36rpx;
-  height: 36rpx;
-}
-
 .fh-brand {
   position: absolute;
   left: 50%;

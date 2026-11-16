@@ -93,7 +93,7 @@
       </view>
       <view class="form-group">
         <text class="form-label">备注</text>
-        <FHMentionTextarea v-model="form.notes" placeholder="可选，输入 @ 关联实体" height="120rpx" />
+        <FHMentionTextarea v-model="form.notes" placeholder="可选填写" height="120rpx" />
       </view>
       <view class="sheet-btn-delete-wrap" v-if="editId" @click="handleDelete">删除该日期</view>
     </FHInputModal>

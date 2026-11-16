@@ -75,7 +75,7 @@
         <view class="switch-row"><text class="form-label">公开给家庭</text><tm-switch v-model="metaForm.isPublic" color="#0ea5e9"></tm-switch></view>
         <text class="form-hint">默认仅自己可见，开启后家庭成员可见</text>
       </view>
-      <view class="form-group"><text class="form-label">备注</text><FHMentionTextarea v-model="metaForm.remark" placeholder="可选，输入 @ 关联实体" height="110rpx" /></view>
+      <view class="form-group"><text class="form-label">备注</text><FHMentionTextarea v-model="metaForm.remark" placeholder="可选填写" height="110rpx" /></view>
     </FHInputModal>
 
     <FHTabbar :current="-1" />

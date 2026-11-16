@@ -13,6 +13,15 @@
       ></textarea>
     </view>
 
+    <!-- @ 关联实体按钮：点击直接打开实体选择器，无需在键盘上敲 @ -->
+    <view v-if="showShortcut" class="mention-toolbar">
+      <view class="mention-at-btn" @click="openPicker">
+        <text class="mention-at-sign">@</text>
+        <text class="mention-at-text">关联实体</text>
+      </view>
+      <text v-if="showTip" class="mention-hint">输入 @ 也可唤起</text>
+    </view>
+
     <!-- Entity Mention Picker Modal / Bottom Sheet -->
     <view class="picker-overlay" :class="{ show: showEntityPicker }" @click.self="showEntityPicker = false">
       <view class="picker-sheet">
@@ -67,7 +76,7 @@ import { api } from '../utils/api';
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
-  placeholder: { type: String, default: '请输入说明，使用 @ 关联实体' },
+  placeholder: { type: String, default: '请输入说明' },
   placeholderStyle: { type: String, default: '' },
   height: { type: String, default: '160rpx' },
   showShortcut: { type: Boolean, default: true },
@@ -162,6 +171,18 @@ function onFocus() {
   }
 }
 
+// 点击 @ 按钮：与键盘输入 @ 的行为保持一致（customMention 模式交由父组件处理）
+function openPicker() {
+  if (entities.value.length === 0) {
+    loadEntities();
+  }
+  if (props.customMention) {
+    emit("trigger-mention");
+  } else {
+    showEntityPicker.value = true;
+  }
+}
+
 function insertMention(entity: any) {
   const mentionStr = `@${entity.name} `;
   let currentVal = props.modelValue || '';
@@ -220,6 +241,44 @@ onMounted(() => {
 
 .remark-bordered-box:focus-within {
   border-color: #1fbe6b;
+}
+
+/* @ 关联实体按钮行 */
+.mention-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12rpx;
+}
+.mention-at-btn {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 10rpx 24rpx;
+  border: 2rpx solid #1fbe6b;
+  border-radius: 999rpx;
+  background: #eefcf3;
+  transition: opacity 0.15s ease;
+}
+.mention-at-btn:active {
+  opacity: 0.6;
+}
+.mention-at-sign {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #1fbe6b;
+  line-height: 1;
+}
+.mention-at-text {
+  font-size: 24rpx;
+  font-weight: 500;
+  color: #1fbe6b;
+  line-height: 1;
+}
+.mention-hint {
+  font-size: 22rpx;
+  color: #9ca3af;
+  line-height: 1;
 }
 
 /* Mention Picker Bottom Sheet */

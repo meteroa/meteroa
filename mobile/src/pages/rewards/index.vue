@@ -156,7 +156,7 @@
 
       <view class="form-group">
         <text class="form-label">备注</text>
-        <FHMentionTextarea v-model="recordForm.remark" placeholder="可选，输入 @ 关联实体" height="120rpx" />
+        <FHMentionTextarea v-model="recordForm.remark" placeholder="可选填写" height="120rpx" />
       </view>
     </FHInputModal>
 

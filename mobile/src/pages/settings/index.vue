@@ -35,6 +35,28 @@
       </view>
 
       <view class="save-btn" @click="handleSave">保存配置</view>
+
+      <!-- 图标风格 -->
+      <view class="config-card">
+        <text class="config-title">图标风格</text>
+        <text class="config-desc">切换首页宫格与底部导航的图标样式，点击立即生效</text>
+        <view class="style-options">
+          <view :class="['style-option', { active: iconStyle === 'emoji' }]" @click="setIconStyle('emoji')">
+            <text class="style-preview-emoji">🏠 🚗 💰</text>
+            <text class="style-name">彩色表情</text>
+            <text v-if="iconStyle === 'emoji'" class="style-check">✓</text>
+          </view>
+          <view :class="['style-option', { active: iconStyle === 'linear' }]" @click="setIconStyle('linear')">
+            <view class="style-preview-icons">
+              <tm-icon name="home-line" size="22" color="#07c160"></tm-icon>
+              <tm-icon name="car-line" size="22" color="#e11d48"></tm-icon>
+              <tm-icon name="wallet-line" size="22" color="#576b95"></tm-icon>
+            </view>
+            <text class="style-name">简洁线性</text>
+            <text v-if="iconStyle === 'linear'" class="style-check">✓</text>
+          </view>
+        </view>
+      </view>
     </scroll-view>
     <FHTabbar :current="-1" />
   </view>
@@ -45,25 +67,29 @@ import { ref } from "vue";
 import FHHeader from "../../components/FHHeader.vue";
 import FHTabbar from "../../components/FHTabbar.vue";
 import { MODULES } from "../../config/modules";
+import { useIconStyle } from "../../composables/useIconStyle";
+
+const { iconStyle, setIconStyle } = useIconStyle();
 
 function goBack() { uni.navigateBack(); }
 
 const STORAGE_KEY = "familyhub_tabbar_config";
 
-// 可分配到底部导航的页面：核心页面 + 全部功能模块（emoji 图标，由 FHTabbar 直显）
+// 可分配到底部导航的页面：icon 统一存 RemixIcon 名（linear 预览直接用；
+// emoji 风格由 FHTabbar 的 tabIconEmoji 按图标名映射显示）
 const corePages = [
-  { label: "首页", url: "/pages/tabbar/home/index", icon: "🏠" },
-  { label: "家庭", url: "/pages/family/index", icon: "👨‍👩‍👧‍👦" },
-  { label: "车辆", url: "/pages/tabbar/vehicle/index", icon: "🚗" },
-  { label: "我的", url: "/pages/tabbar/my/index", icon: "👤" },
-  { label: "系统消息", url: "/pages/notification/index", icon: "🔔" },
-  { label: "实体管理", url: "/pages/entity/index", icon: "🗂️" },
-  { label: "家庭管理", url: "/pages/family/manage", icon: "👨‍👩‍👧‍👦" },
+  { label: "首页", url: "/pages/tabbar/home/index", icon: "home-line" },
+  { label: "家庭", url: "/pages/family/index", icon: "group-line" },
+  { label: "车辆", url: "/pages/tabbar/vehicle/index", icon: "car-line" },
+  { label: "我的", url: "/pages/tabbar/my/index", icon: "user-line" },
+  { label: "系统消息", url: "/pages/notification/index", icon: "notification-line" },
+  { label: "实体管理", url: "/pages/entity/index", icon: "apps-line" },
+  { label: "家庭管理", url: "/pages/family/manage", icon: "group-line" },
 ];
 const _seenUrl = new Set<string>();
 const assignablePages = [
   ...corePages,
-  ...MODULES.map((m: any) => ({ label: m.label, url: m.url, icon: m.icon })),
+  ...MODULES.filter((m: any) => m.tmIcon).map((m: any) => ({ label: m.label, url: m.url, icon: m.tmIcon })),
 ].filter((p) => { if (_seenUrl.has(p.url)) return false; _seenUrl.add(p.url); return true; });
 
 interface TabItem {
@@ -75,10 +101,10 @@ interface TabItem {
 }
 
 const defaultTabs: TabItem[] = [
-  { key: "home", label: "首页", icon: "🏠", url: "/pages/tabbar/home/index", visible: true },
-  { key: "family", label: "家庭", icon: "👨‍👩‍👧‍👦", url: "/pages/family/index", visible: true },
-  { key: "vehicle", label: "车辆", icon: "🚗", url: "/pages/tabbar/vehicle/index", visible: true },
-  { key: "my", label: "我的", icon: "👤", url: "/pages/tabbar/my/index", visible: true },
+  { key: "home", label: "首页", icon: "home-line", url: "/pages/tabbar/home/index", visible: true },
+  { key: "family", label: "家庭", icon: "group-line", url: "/pages/family/index", visible: true },
+  { key: "vehicle", label: "车辆", icon: "car-line", url: "/pages/tabbar/vehicle/index", visible: true },
+  { key: "my", label: "我的", icon: "user-line", url: "/pages/tabbar/my/index", visible: true },
 ];
 
 const tabItems = ref<TabItem[]>([]);
@@ -189,4 +215,32 @@ loadConfig();
 .page-picker-arrow { font-size: 18rpx; color: #9ca3af; }
 
 .save-btn { margin-top: 32rpx; height: 88rpx; background: #1fbe6b; color: #fff; font-size: 30rpx; font-weight: 700; border-radius: 24rpx; display: flex; align-items: center; justify-content: center; }
+
+/* 图标风格选择 */
+.style-options { display: flex; gap: 20rpx; margin-top: 20rpx; }
+.style-option {
+  position: relative;
+  flex: 1;
+  border: 2rpx solid #e5e7eb;
+  border-radius: 20rpx;
+  padding: 24rpx 20rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12rpx;
+  background: #ffffff;
+  transition: all 0.15s ease;
+}
+.style-option.active { border-color: #1fbe6b; background: #f2fbf6; }
+.style-preview-emoji { font-size: 30rpx; line-height: 1; }
+.style-preview-icons { display: flex; gap: 16rpx; align-items: center; }
+.style-name { font-size: 24rpx; color: #374151; font-weight: 500; }
+.style-check {
+  position: absolute;
+  top: 12rpx;
+  right: 16rpx;
+  font-size: 24rpx;
+  color: #1fbe6b;
+  font-weight: 700;
+}
 </style>

@@ -85,7 +85,7 @@
             </view>
             <view class="form-group">
               <text class="form-label">备注</text>
-              <FHMentionTextarea v-model="profile.notes" placeholder="其他健康信息，输入 @ 关联实体" height="140rpx" />
+              <FHMentionTextarea v-model="profile.notes" placeholder="其他健康信息" height="140rpx" />
             </view>
             <view class="save-btn" @click="saveProfile">保存档案</view>
           </view>
@@ -135,7 +135,7 @@
       </view>
       <view class="form-group">
         <text class="form-label">备注</text>
-        <FHMentionTextarea v-model="metricForm.remark" placeholder="可选，输入 @ 关联实体" height="110rpx" />
+        <FHMentionTextarea v-model="metricForm.remark" placeholder="可选填写" height="110rpx" />
       </view>
     </FHInputModal>
 
@@ -159,7 +159,7 @@
       </view>
       <view class="form-group">
         <text class="form-label">备注</text>
-        <FHMentionTextarea v-model="medForm.note" placeholder="可选，输入 @ 关联实体" height="110rpx" />
+        <FHMentionTextarea v-model="medForm.note" placeholder="可选填写" height="110rpx" />
       </view>
     </FHInputModal>
 

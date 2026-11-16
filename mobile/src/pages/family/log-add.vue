@@ -13,7 +13,7 @@
         <!-- Content input -->
         <view class="form-item">
           <text class="form-label">描述说明</text>
-          <FHMentionTextarea v-model="form.content" placeholder="输入@符号可以插入实体" :show-border="false" />
+          <FHMentionTextarea v-model="form.content" placeholder="请输入内容" :show-border="false" />
         </view>
 
         <!-- Date picker -->

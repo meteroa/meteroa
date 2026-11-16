@@ -17,7 +17,7 @@
     </view>
     <view class="form-group">
       <text class="form-label">任务描述</text>
-      <FHMentionTextarea v-model="form.description" placeholder="💡 提示：输入 @ 符号可以插入实体" />
+      <FHMentionTextarea v-model="form.description" placeholder="请输入内容" />
     </view>
     
     <!-- Priority: 4 columns, smaller -->

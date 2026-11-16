@@ -51,7 +51,7 @@
       </view>
       <view class="form-group"><text class="form-label">账号</text><input class="form-input" v-model="form.username" placeholder="可选" /></view>
       <view class="form-group"><text class="form-label">密码 / 内容</text><input class="form-input" :password="!showValue" v-model="form.value" placeholder="要保存的密码或机密内容" /><view class="show-toggle" @click="showValue = !showValue">{{ showValue ? '隐藏' : '显示' }}</view></view>
-      <view class="form-group"><text class="form-label">备注</text><FHMentionTextarea v-model="form.notes" placeholder="可选，输入 @ 关联实体" height="110rpx" /></view>
+      <view class="form-group"><text class="form-label">备注</text><FHMentionTextarea v-model="form.notes" placeholder="可选填写" height="110rpx" /></view>
       <view class="sheet-btn-delete-wrap" v-if="editId" @click="handleDelete">删除该条目</view>
     </FHInputModal>
 

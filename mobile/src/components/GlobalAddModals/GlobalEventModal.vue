@@ -17,7 +17,7 @@
       <text class="form-label">描述说明</text>
       <!-- We set :show-border="true" so it renders an outer box with border,
            and the textarea inside will have no-border !important, keeping exactly ONE border, matching Title width -->
-      <FHMentionTextarea v-model="form.content" placeholder="输入@符号可以插入实体" :show-border="true" height="160rpx" />
+      <FHMentionTextarea v-model="form.content" placeholder="请输入内容" :show-border="true" height="160rpx" />
     </view>
 
     <!-- Date picker -->

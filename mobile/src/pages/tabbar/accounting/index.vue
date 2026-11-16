@@ -113,7 +113,7 @@
               <text class="form-label-text">备注</text>
               <FHMentionTextarea
                 v-model="remark"
-                placeholder="输入@符号可以插入实体"
+                placeholder="请输入内容"
                 height="100rpx"
                 :show-shortcut="false"
                 :custom-mention="true"

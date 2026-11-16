@@ -52,11 +52,17 @@
           <tm-icon :name="expanded ? 'close-line' : 'add-line'" size="60" color="white"></tm-icon>
         </view>
       </template>
-      <!-- 自定义 tab 图标（emoji，避免字体子集缺失导致车辆/我的图标不显示） -->
+      <!-- tab 图标：linear 风格用 RemixIcon 字体图标（须为子集内图标名），emoji 风格用系统表情 -->
       <template #item="{ isactive, children }">
         <view class="fh-tab-item">
-          <view class="fh-tab-icon" :class="{ 'fh-tab-icon--car': children.icon?.startsWith('car') }">
-            {{ tabIconEmoji(children.icon) }}
+          <view class="fh-tab-icon" :class="{ 'fh-tab-icon--linear': iconStyle === 'linear' }">
+            <tm-icon
+              v-if="iconStyle === 'linear'"
+              :name="normalizeIconName(isactive ? toFilledIcon(children.icon) : children.icon)"
+              size="44"
+              :color="isactive ? '#07c160' : '#9ca3af'"
+            ></tm-icon>
+            <template v-else>{{ tabIconEmoji(children.icon) }}</template>
             <view v-if="isMyTab(children) && unreadBadgeCount > 0" class="fh-tab-badge">{{ unreadBadgeCount > 99 ? '99+' : unreadBadgeCount }}</view>
           </view>
           <text class="fh-tab-text" :style="{ color: isactive ? '#07c160' : '#9ca3af' }">{{ children.title }}</text>
@@ -83,6 +89,10 @@ import GlobalTodoModal from "./GlobalAddModals/GlobalTodoModal.vue";
 import GlobalEventModal from "./GlobalAddModals/GlobalEventModal.vue";
 import FHAiLogo from "./FHAiLogo.vue";
 import { useNotificationStore } from "../stores/notification";
+import { MODULES } from "../config/modules";
+import { useIconStyle } from "../composables/useIconStyle";
+
+const { iconStyle } = useIconStyle();
 
 const props = defineProps<{
   current: number;
@@ -107,12 +117,22 @@ const currentIndex = ref(props.current);
 const expanded = ref(false);
 
 const defaultTabs = [
-  { key: "home", label: "首页", icon: "home-4-line", selectedIcon: "home-4-fill", url: "/pages/tabbar/home/index" },
+  // 图标名必须是 remixicon.css 子集内实际存在的名字（home-4-line 不在子集内，会渲染空白）
+  { key: "home", label: "首页", icon: "home-line", selectedIcon: "home-fill", url: "/pages/tabbar/home/index" },
   { key: "family", label: "家庭", icon: "group-line", selectedIcon: "group-fill", url: "/pages/family/index" },
   { key: "plus", label: "", icon: "add-line", selectedIcon: "add-line", url: "" },
   { key: "vehicle", label: "车辆", icon: "car-line", selectedIcon: "car-fill", url: "/pages/tabbar/vehicle/index" },
   { key: "my", label: "我的", icon: "user-line", selectedIcon: "user-fill", url: "/pages/tabbar/my/index" },
 ];
+
+// 兼容历史存储的图标名：home-4-line/fill 不在字体子集内，映射到可用的等价图标
+function normalizeIconName(icon: string): string {
+  const alias: Record<string, string> = {
+    "home-4-line": "home-line",
+    "home-4-fill": "home-fill",
+  };
+  return alias[icon] || icon;
+}
 
 // Convert icon name to filled variant for selected state
 function toFilledIcon(icon: string): string {
@@ -121,16 +141,27 @@ function toFilledIcon(icon: string): string {
   return icon;
 }
 
-// 底部导航图标 → emoji（规避字体子集缺失导致图标不显示）
+// 图标名是否为合法的 RemixIcon 名（小写字母/数字/连字符），emoji 等旧存储格式不匹配
+function isTmIconName(icon: string): boolean {
+  return /^[a-z][a-z0-9-]*$/.test(icon);
+}
+
+// 底部导航图标：linear 模式直接用图标名；emoji 模式按名字映射为系统表情
+// （settings 存储的 icon 已统一为 RemixIcon 名；模块页图标从 MODULES 反查 emoji）
 function tabIconEmoji(icon: string): string {
-  const map: Record<string, string> = {
-    "home-4-line": "🏠", "home-4-fill": "🏠",
+  if (!isTmIconName(icon)) return icon; // 旧配置里的 emoji 原样显示
+  const name = normalizeIconName(icon);
+  const staticMap: Record<string, string> = {
+    "home-line": "🏠", "home-fill": "🏠", "home-4-line": "🏠", "home-4-fill": "🏠",
     "group-line": "👨‍👩‍👧‍👦", "group-fill": "👨‍👩‍👧‍👦",
     "car-line": "🚘", "car-fill": "🚘",
     "user-line": "👤", "user-fill": "👤",
+    "notification-line": "🔔", "apps-line": "🗂️", "grid-line": "🔢",
     "add-line": "", "close-line": "",
   };
-  return map[icon] !== undefined ? map[icon] : icon;
+  if (staticMap[name] !== undefined) return staticMap[name];
+  const mod = MODULES.find((m: any) => m.tmIcon === name || normalizeIconName(name) === m.tmIcon);
+  return mod?.icon ?? "📱";
 }
 
 function buildVisibleTabs() {
@@ -151,7 +182,10 @@ function buildVisibleTabs() {
         .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
         .map(c => {
           const defaultTab = defaultTabs.find(t => t.key === c.key);
-          const icon = c.icon || defaultTab?.icon || "grid-line";
+          // 兼容旧存储：icon 若是 emoji（非合法图标名）则回退默认图标，
+          // 保证 linear 风格下不会出现无字形的空白图标
+          const fallbackIcon = defaultTab?.icon || "grid-line";
+          const icon = c.icon && isTmIconName(c.icon) ? c.icon : fallbackIcon;
           return {
             key: c.key,
             label: c.label || defaultTab?.label || "页面",
@@ -296,8 +330,11 @@ onMounted(() => {
   border: 2rpx solid #ffffff;
 }
 
-.fh-tab-icon--car {
-  font-size: 44rpx;
+/* linear 风格图标行高对齐（tm-icon 为内联 text 元素） */
+.fh-tab-icon--linear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .fh-tab-text {
   font-size: 22rpx;

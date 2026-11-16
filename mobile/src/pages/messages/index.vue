@@ -78,7 +78,7 @@
         <view class="composer-textarea-wrap">
           <FHMentionTextarea
             v-model="composeText"
-            :placeholder="composeType === 'mood' ? '今天心情怎么样？' : composeType === 'announcement' ? '发布公告...' : '说点什么，输入 @ 关联实体'"
+            :placeholder="composeType === 'mood' ? '今天心情怎么样？' : composeType === 'announcement' ? '发布公告...' : '说点什么吧'"
             height="80rpx"
             :show-tip="false"
           />

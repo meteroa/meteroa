@@ -58,7 +58,7 @@
     </view>
     <view class="form-group">
       <text class="form-label">备注</text>
-      <FHMentionTextarea v-model="form.note" placeholder="💡 提示：输入 @ 符号可以插入实体" placeholderStyle="color: #cccccc; padding-top: 10rpx;" />
+      <FHMentionTextarea v-model="form.note" placeholder="请输入内容" placeholderStyle="color: #cccccc; padding-top: 10rpx;" />
     </view>
   </FHInputModal>
 </template>

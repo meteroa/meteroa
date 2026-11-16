@@ -128,7 +128,7 @@
       </view>
       <view class="form-group">
         <text class="form-label">内容描述</text>
-        <FHMentionTextarea v-model="form.content" placeholder="输入@符号可以插入实体" />
+        <FHMentionTextarea v-model="form.content" placeholder="请输入内容" />
       </view>
     </FHInputModal>
 
