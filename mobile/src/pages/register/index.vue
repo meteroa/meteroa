@@ -188,6 +188,8 @@ async function handleRegister() {
   height: 100vh;
   position: relative;
   overflow: hidden;
+  /* 系统状态栏占位（沉浸式自定义导航），H5 端为 0 */
+  padding-top: var(--status-bar-height);
   font-family: var(--font);
   background: linear-gradient(180deg, #eefcf3 0%, #f6f7f8 35%, #f6f7f8 100%);
   color: var(--fg);
@@ -200,7 +202,6 @@ async function handleRegister() {
   display: flex;
   align-items: center;
   padding: 0 16px;
-  padding-top: env(safe-area-inset-top);
   box-sizing: content-box;
   z-index: 10;
 }

@@ -226,7 +226,8 @@ async function handleLogin() {
   color: var(--fg);
   -webkit-font-smoothing: antialiased;
   box-sizing: border-box;
-  padding-top: env(safe-area-inset-top);
+  /* App/小程序端 env(safe-area-inset-top) 恒为 0，需用 --status-bar-height 为系统状态栏留白（H5 端为 0 不受影响） */
+  padding-top: var(--status-bar-height);
 }
 
 .login-content {

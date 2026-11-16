@@ -1,26 +1,32 @@
 <template>
+  <!-- 全部页面均为 navigationStyle:custom（沉浸式），内容从屏幕顶端开始，
+       必须先为系统状态栏留出高度，否则标题/添加按钮会被状态栏遮挡无法点击。
+       --status-bar-height：App 端为真实状态栏高度，H5 端为 0（不影响 H5 布局）。 -->
   <view class="fh-header">
-    <view class="fh-header-left">
-      <view v-if="showBackButton" class="fh-icon-btn" @click="handleBack" aria-label="返回上一页">
-        <image class="fh-back-icon" src="/static/back-chevron.png" mode="aspectFit" />
+    <view class="fh-status-bar"></view>
+    <view class="fh-header-bar">
+      <view class="fh-header-left">
+        <view v-if="showBackButton" class="fh-icon-btn" @click="handleBack" aria-label="返回上一页">
+          <image class="fh-back-icon" src="/static/back-chevron.png" mode="aspectFit" />
+        </view>
       </view>
-    </view>
 
-    <view class="fh-brand">
-      <template v-if="title">
-        <text class="fh-brand-name">{{ title }}</text>
-      </template>
-      <template v-else>
-        <image class="fh-logo" src="/static/login-logo.png" mode="aspectFit" />
-        <text class="fh-brand-name"><text class="fh-brand-accent">觅</text>途家</text>
-      </template>
-    </view>
+      <view class="fh-brand">
+        <template v-if="title">
+          <text class="fh-brand-name">{{ title }}</text>
+        </template>
+        <template v-else>
+          <image class="fh-logo" src="/static/login-logo.png" mode="aspectFit" />
+          <text class="fh-brand-name"><text class="fh-brand-accent">觅</text>途家</text>
+        </template>
+      </view>
 
-    <view class="fh-header-right">
-      <button v-if="showAdd" class="fh-add-btn" @click="$emit('add')">
-        <tm-icon name="add-line" size="15" color="#ffffff"></tm-icon>
-        <text>{{ addLabel }}</text>
-      </button>
+      <view class="fh-header-right">
+        <button v-if="showAdd" class="fh-add-btn" @click="$emit('add')">
+          <tm-icon name="add-line" size="15" color="#ffffff"></tm-icon>
+          <text>{{ addLabel }}</text>
+        </button>
+      </view>
     </view>
   </view>
 </template>
@@ -65,14 +71,22 @@ function handleBack() {
 <style scoped>
 .fh-header {
   flex-shrink: 0;
-  height: 88rpx;
   background: #ffffff;
+  border-bottom: 1rpx solid #e0e0e0;
+  box-sizing: border-box;
+}
+/* 状态栏占位：把标题/按钮压到系统状态栏下方 */
+.fh-status-bar {
+  height: var(--status-bar-height);
+  width: 100%;
+  background: #ffffff;
+}
+.fh-header-bar {
+  position: relative;
+  height: 88rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-bottom: 1rpx solid #e0e0e0;
-  box-sizing: border-box;
-  position: relative;
 }
 .fh-header-left,
 .fh-header-right {
