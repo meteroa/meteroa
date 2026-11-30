@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- **文档全面清理与集中归档 (`docs/`, `README.md`)**:
+  - 将分散在根目录与子目录下的文档统一收拢至 `docs/` 目录集中存放：`docs/需求文档.md`、`docs/用户使用说明.md`、`docs/部署文档.md`、`docs/开发规范.md`、`docs/prompts-log.md`；
+  - 更新根目录 `README.md`，对齐最新 `server/`、`web/`、`mobile/` 工程结构、技术栈与全部 `docs/` 文档入口导航；
+  - 更新 `docs/部署文档.md` 中的服务目录名（`server/`）、数据库名（`meteroa.db`）、`VAULT_KEY` / `JWT_SECRET_KEY` 机制及 `deploy.sh` / `start.bat` / `start.sh` 说明。
+
+### Added
+- **更新版需求文档 (`docs/需求文档.md`)**:
+  - 全面重构并替代旧版 `FamilyHub-需求文档.md`，系统盘点并对齐当前全栈已上线的 36 个后端路由模块、33 张 Prisma 数据模型、27 个 Web 管理后台视图与 40+ 移动端页面，涵盖智惠采买（小票比价）、灵感厨房（食材库与 AI 菜谱）、人情礼薄、AI 多模态万能识图与 Zvec 向量检索、密码保险箱、证件库、健康追踪、积分奖励、家谱传记等全量功能。
+- **详细用户使用说明 (`docs/用户使用说明.md`)**:
+  - 新增面向家庭成员（移动 App/H5/小程序）与系统管理员（Web 管理后台）的详尽操作手册，覆盖快速入门、服务器地址配置、底部导航与 `+` 号扇形菜单、16 大核心模块操作步骤、AI 对话与 6 类多模态拍照识图攻略、后台管理与 Zvec 试验台及常见问题 FAQ。
+
+### Removed
+- **移除冗余与过时文档 (`AGENTS.md`, `CLAUDE.md`, `FamilyHub-需求文档.md`, `mobile/README.md`, `docs/standards/`)**:
+  - 移除根目录规则文件 `AGENTS.md`、`CLAUDE.md`；
+  - 清理过时的 `FamilyHub-需求文档.md`、`mobile/README.md` 脚手架占位说明，并将原根目录 `DEPLOYMENT.md`、`prompts-log.md` 与 `docs/standards/01-general.md` 规范整合迁入 `docs/`。
+
 ### Fixed
 - **端口映射显式绑定 `0.0.0.0`，修复面板部署后局域网无法访问**：`web` 服务的端口原写作 `"89:80"` 简写形式。这种写法只给了「宿主端口:容器端口」，**绑定地址是隐式的**——`docker compose` CLI 会绑到 `0.0.0.0`（所有网卡），而 Portainer / OpenShip 等面板经 Docker API 部署时会**收窄成 `127.0.0.1`（仅本机回环）**，`docker ps` 显示为 `127.0.0.1:89->80/tcp`。结果是**在服务器本机 `curl 127.0.0.1:89` 能通，但从局域网访问 `http://<服务器IP>:89` 被拒绝**，且容器状态显示 `Up`、日志无任何报错，极易误判为防火墙问题。两个 compose 均改为 **`"0.0.0.0:89:80"`**，并补注释说明原因。
   - 这是「面板与 CLI 行为差异」在本项目上的第三次出现（前两次为 `./data` 相对路径被拒、`networks.ipam` 固定 IP 落空导致 504）。共同教训：**凡 compose 语义留有自由度的字段，面板都可能替你做出与 CLI 不同的决定。**
