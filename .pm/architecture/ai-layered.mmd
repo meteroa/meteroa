@@ -1,0 +1,65 @@
+flowchart TB
+  subgraph L1["客户端接入层 / 移动端 UI 层"]
+    direction TB
+    APP["📱 meteroa 移动端 APP<br/>uni-app 跨端应用入口"]
+    PAGES["📁 src/pages<br/>27 个业务路由页面"]
+    COMPONENTS["📁 src/components<br/>18 个公共 UI 组件"]
+    STATIC["📁 src/static<br/>图片/字体/静态资源"]
+    UNI_MODULES["📁 src/uni_modules<br/>uni-app 原生插件模块"]
+
+    APP --> PAGES
+    APP --> COMPONENTS
+    APP --> STATIC
+    APP --> UNI_MODULES
+    PAGES --> COMPONENTS
+  end
+
+  subgraph L2["逻辑编排层 / Composables 组合层"]
+    direction TB
+    COMPOSABLES["📁 src/composables<br/>Vue Composables 逻辑封装"]
+    UTILS["📁 src/utils<br/>时间/加密/字符串纯函数"]
+    CONFIG["📁 src/config<br/>多环境配置常量"]
+
+    PAGES --> COMPOSABLES
+    PAGES --> UTILS
+    COMPONENTS --> COMPOSABLES
+    CONFIG --> UTILS
+  end
+
+  subgraph L3["业务服务层 / 状态与业务逻辑"]
+    direction TB
+    STORES["📁 src/stores<br/>Pinia 全局状态管理<br/>用户登录态 / 业务数据"]
+    COMPOSABLES2["📁 src/composables<br/>业务复用逻辑"]
+
+    COMPOSABLES --> STORES
+    COMPOSABLES --> COMPOSABLES2
+    UTILS --> STORES
+  end
+
+  subgraph L4["构建与运行时基础设施层"]
+    direction TB
+    HBUILDER["📁 .hbuilderx<br/>HBuilderX 工程配置"]
+    UNPACKAGE["📁 src/unpackage<br/>编译产物 / 构建输出"]
+    PLAYWRIGHT["📁 .playwright-mcp<br/>自动化测试与调试"]
+
+    STORES --> UNPACKAGE
+    HBUILDER --> UNPACKAGE
+    PLAYWRIGHT --> APP
+  end
+
+  subgraph L5["工程规范与控制面 / PMForge"]
+    direction TB
+    STANDARDS["📁 standards<br/>开发与 UI 设计规范"]
+    ARCH["📁 architecture<br/>构型元数据 / 架构图 / 审计轨迹"]
+    ISSUES["📁 issues<br/>问题跟踪"]
+    RUNS["📁 runs<br/>任务执行记录"]
+
+    STANDARDS --> ARCH
+    ISSUES --> ARCH
+    RUNS --> ARCH
+  end
+
+  %% 跨层连接
+  COMPONENTS -.->|"UI 规范约束"| STANDARDS
+  UNPACKAGE -.->|"构建审计"| RUNS
+  CONFIG -.->|"环境元数据"| ARCH

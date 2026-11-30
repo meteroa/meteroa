@@ -1,0 +1,108 @@
+{
+  "layered": [
+    {
+      "id": "terminal",
+      "name": "接入与视图层",
+      "color": "#3b82f6",
+      "items": [
+        {
+          "title": "页面路由入口",
+          "desc": "src/pages，各业务功能路由页面，承载用户交互与视图渲染（27 文件）",
+          "techKey": "vue"
+        },
+        {
+          "title": "公共 UI 组件库",
+          "desc": "src/components，通用视觉构件；FHHeader.vue / FHTabbar.vue / FHInputModal.vue 为高频复用组件",
+          "techKey": "vue"
+        },
+        {
+          "title": "静态资源",
+          "desc": "src/static，图片、图标等跨端静态资产（8 文件）",
+          "techKey": "vue"
+        },
+        {
+          "title": "应用入口与配置",
+          "desc": "src/.hbuilderx 及 .hbuilderx，HBuilderX 跨端构建与原生工程配置",
+          "techKey": "vue"
+        }
+      ]
+    },
+    {
+      "id": "business",
+      "name": "业务逻辑与状态层",
+      "color": "#10b981",
+      "items": [
+        {
+          "title": "组合式逻辑复用",
+          "desc": "src/composables，Vue Composables，封装可复用的响应式业务逻辑（2 文件）",
+          "techKey": "vue"
+        },
+        {
+          "title": "全局状态管理",
+          "desc": "src/stores，Pinia/Vuex Store，管理用户登录态与全局响应式数据（1 文件）",
+          "techKey": "vue"
+        },
+        {
+          "title": "API 通信层",
+          "desc": "src/utils/api.js，统一请求封装，被全项目引用 54 次，为核心热点模块",
+          "techKey": "vue"
+        }
+      ]
+    },
+    {
+      "id": "infra",
+      "name": "基础框架与工具层",
+      "color": "#f59e0b",
+      "items": [
+        {
+          "title": "通用工具函数库",
+          "desc": "src/utils，时间格式化、加解密、字符串处理等纯函数（5 文件）",
+          "techKey": "node"
+        },
+        {
+          "title": "环境与系统配置",
+          "desc": "src/config，多环境配置常量与构建参数（2 文件）",
+          "techKey": "node"
+        },
+        {
+          "title": "跨端扩展模块",
+          "desc": "src/uni_modules，uni-app 生态插件与扩展模块（1 文件）",
+          "techKey": "vue"
+        }
+      ]
+    },
+    {
+      "id": "build",
+      "name": "构建产物与运维层",
+      "color": "#8b5cf6",
+      "items": [
+        {
+          "title": "构建输出目录",
+          "desc": "src/unpackage，跨端编译打包产物（3 文件）",
+          "techKey": "node"
+        },
+        {
+          "title": "研发控制面元数据",
+          "desc": "PMForge 架构（architecture 7 文件）、issues 与 runs 审计轨迹",
+          "techKey": "node"
+        },
+        {
+          "title": "规范与文档",
+          "desc": "standards 及 .playwright-mcp，编码/UI 设计规范与端到端测试辅助配置",
+          "techKey": "node"
+        }
+      ]
+    }
+  ],
+  "msdSummary": {
+    "src/utils/api.js": "全项目统一 API 请求封装，被引用 54 次，是移动端与后端通信的核心枢纽，向上服务于 pages 与 stores，向下依赖 config 中的环境基址。",
+    "src/components/FHHeader.vue": "通用页面头部组件，被引用 38 次，提供跨页面一致的导航与标题视图。",
+    "src/components/FHTabbar.vue": "底部标签栏组件，被引用 38 次，驱动主框架页面切换。",
+    "src/components/FHInputModal.vue": "通用输入弹窗组件，被引用 25 次，用于轻量表单交互与数据采集。",
+    "src/stores": "Pinia/Vuex 全局状态仓库，管理用户登录态与跨页面共享数据，被 pages 与 composables 消费。",
+    "src/composables": "Vue 组合式逻辑复用层，抽离可复用业务逻辑，降低页面组件耦合。",
+    "src/config": "多环境配置常量与构建参数，为 api.js 与构建流程提供环境隔离能力。",
+    "src/utils": "纯函数工具库，提供时间格式化、加解密、字符串处理等基础能力，被业务层广泛依赖。",
+    "src/pages": "业务页面路由入口，组合 components 与 stores 完成各功能视图渲染与交互。"
+  }
+}

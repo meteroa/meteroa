@@ -1,0 +1,45 @@
+flowchart TB
+  %% 软件结构图（SC / MSD）：描述自顶向下层次控制与调用参数/状态耦合
+  MainRoot["<b>【主控中枢】meteroa 总调度系统 (Main Control)</b>"]
+  subgraph InputBranch["输入分支 (Input / Presentation)"]
+    direction TB
+    FeCtrl["UI 交互呈现与控制模块 (Client Controller)"]
+    FeView["页面视图与布局渲染 (Views/Pages)"]
+    FeComp["通用交互构件组件 (UI Components)"]
+    FeState["前端响应式状态管理 (Pinia/Stores)"]
+    FeApi["网络请求序列化适配 (Http Client)"]
+    FeCtrl -->|"控制: render"| FeView
+    FeView -->|"数据: props"| FeComp
+    FeView -->|"调度: actions"| FeState
+    FeState -->|"数据: payload"| FeApi
+  end
+  subgraph TransformBranch["变换分支 (Transform / Business Logic)"]
+    direction TB
+    BeCtrl["服务请求调度中枢 (Server Controller)"]
+    BeRouter["路由解析与分发 (Router Dispatcher)"]
+    BeAuth["安全切面鉴权与拦截 (Auth Middleware)"]
+    BeBiz["核心业务逻辑处理层 (Business Services)"]
+    BeCtrl -->|"控制: dispatch"| BeRouter
+    BeRouter -->|"控制: authFlag"| BeAuth
+    BeAuth -->|"数据: reqDto"| BeBiz
+  end
+  subgraph OutputBranch["输出分支 (Output / Persistence)"]
+    direction TB
+    DaoCtrl["数据持久与响应包装中枢 (Persistence Controller)"]
+    DaoOrm["ORM 实体映射与事务 (Entity / Models)"]
+    DaoEngine["SQLITE 读写引擎 (Database Engine)"]
+    ResponseWrap["标准结果输出包装器 (Response Formatter)"]
+    DaoCtrl -->|"数据: entityModel
+控制: txState"| DaoOrm
+    DaoOrm -->|"SQL/事务"| DaoEngine
+    DaoCtrl -->|"数据: rawResult"| ResponseWrap
+  end
+  MainRoot ==>|"调度输入"| FeCtrl
+  MainRoot ==>|"调度业务"| BeCtrl
+  MainRoot ==>|"调度输出"| DaoCtrl
+  FeApi -.->|"数据耦合: HTTP Request DTO
+控制耦合: Token"| BeRouter
+  BeBiz -.->|"数据耦合: Domain Entities
+控制耦合: TxStatus"| DaoCtrl
+
+  linkStyle default stroke:#3b82f6,stroke-width:1.8px,fill:none;
