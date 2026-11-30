@@ -53,6 +53,7 @@ server/scratch/
 .omo/
 .claude/
 .codegraph/
+.pm/
 .hbuilderx/
 *.tmp
 tmp_*
