@@ -25,12 +25,11 @@ services:
       - API_PREFIX=/api
       # 密码保险箱 AES 加密密钥（同样在 .env 中配置强随机值）
       - VAULT_KEY=${VAULT_KEY:-change-me-vault-key-in-production}
-    # 持久化挂载必须使用绝对路径（兼容 Portainer / OpenShip / 群晖 / 飞牛面板经 Docker API 提交）。
-    # 默认落盘在 /opt/meteroa/data；通过 ./deploy.sh 启动时会自动将 DATA_DIR 设为项目根目录下的 data/，
-    # 也可在 .env 或面板环境变量中自定义 DATA_DIR。
+    # 默认按 compose 所在目录展开 ./data（兼容 CLI / VS Code SSH 推送自动跟随部署目录）；
+    # 若经 Portainer / OpenShip / 群晖等 Docker API 面板部署，在面板环境变量中设置绝对路径 DATA_DIR 即可覆盖。
     volumes:
-      - ${DATA_DIR:-/opt/meteroa/data}/database:/app/database
-      - ${DATA_DIR:-/opt/meteroa/data}/uploads:/app/uploads
+      - ${DATA_DIR:-./data}/database:/app/database
+      - ${DATA_DIR:-./data}/uploads:/app/uploads
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8001/health"]
       interval: 30s

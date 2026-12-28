@@ -20,7 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 - **容器构建、部署挂载与本地启动脚本规范化 (`server/Dockerfile`, `web/Dockerfile`, `docker-compose.*.yml`, `deploy.sh`, `start.bat`, `web/vite.config.ts`, `.gitignore`)**:
   - `server/Dockerfile` 升级为多阶段构建并支持 `BASE_REGISTRY` / `NPM_REGISTRY` 构建参数；`web/Dockerfile` 补齐 `.mjs` MIME 映射与 `chmod -R a+rX` 权限规范；
-  - `docker-compose.build.yml` 与 `docker-compose.prod.yml` 持久化卷统一使用 `${DATA_DIR:-/opt/meteroa/data}/...` 绝对路径变量并注入 `SQLITE_JOURNAL_MODE=WAL`，`deploy.sh` 自动导出 `DATA_DIR` 兼容本地一键部署；
+  - `docker-compose.build.yml` 与 `docker-compose.prod.yml` 持久化卷统一使用 `${DATA_DIR:-./data}/...`（默认随 CLI / SSH 推送自动落盘到部署目录的 `data/`，面板部署时可通过 `DATA_DIR` 环境变量指定绝对路径覆盖）并注入 `SQLITE_JOURNAL_MODE=WAL`，`deploy.sh` 自动导出 `DATA_DIR` 兼容本地一键部署；
   - `start.bat` 改为纯 ASCII + CRLF 编码，补充依赖安装与 `prisma db push` 失败阻断及 8001/5173 端口占用检测；`web/vite.config.ts` 默认代理目标改为 `http://127.0.0.1:8001`；`.gitignore` 锚定根目录忽略规则。
 - **后端 SQLite、上传限额、AI 健壮性与静态资源安全加固 (`server/src/`)**:
   - 启动时统一初始化 SQLite `PRAGMA foreign_keys = ON`、`busy_timeout = 15000` 及环境隔离的 `journal_mode`（本地默认 `DELETE`，Docker 默认 `WAL`）；
@@ -32,6 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - `mobile/index.html` 补充 `viewport-fit=cover`，`mobile/src/App.vue` 补齐 `:focus-visible` 键盘焦点可见态。
 
 ### Fixed
+- **修复多阶段 Docker 镜像运行报 `Cannot find module 'swagger-ui-express'` (`server/package.json`, `server/package-lock.json`)**：将运行时直接引用的 `swagger-ui-express` 与 `swagger-jsdoc` 从 `devDependencies` 移至 `dependencies` 并同步更新锁文件，避免 `npm ci --omit=dev` 裁剪后缺失运行依赖。
 - **修复 Web 管理端删除确认弹窗点击「取消/关闭」误报错误或未捕获异常 (`web/src/views/admin/*.vue`)**：统一清理 20+ 管理视图中 `ElMessageBox.confirm` 取消/关闭态的未包裹 reject 与误弹 `ElMessage.error` 问题，同步清理遗留的 `#07c160` 硬编码色值与装饰性 Emoji。
 - **修复上传超限错误码与 Blob 错误响应解包 (`server/src/middleware/error.ts`, `web/src/api/client.ts`)**：`MulterError(LIMIT_FILE_SIZE)` 规范返回 HTTP `413` 提示而非 `500`；Axios 拦截器支持自动解包 Blob 类型 JSON 错误体。
 
