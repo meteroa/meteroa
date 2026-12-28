@@ -10,6 +10,7 @@ ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT_DIR"
 
 COMPOSE_FILE="docker-compose.prod.yml"
+export DATA_DIR="${DATA_DIR:-$ROOT_DIR/data}"
 
 # 1. 颜色与打印工具函数
 GREEN='\033[0;32m'
@@ -40,11 +41,11 @@ fi
 # 3. 检查持久化挂载目录与数据库状态
 prepare_storage() {
     info "正在检查数据持久化目录与权限..."
-    mkdir -p "$ROOT_DIR/data/database"
-    mkdir -p "$ROOT_DIR/data/uploads"
+    mkdir -p "$DATA_DIR/database"
+    mkdir -p "$DATA_DIR/uploads"
     mkdir -p "$ROOT_DIR/logs"
 
-    DB_FILE="$ROOT_DIR/data/database/meteroa.db"
+    DB_FILE="$DATA_DIR/database/meteroa.db"
 
     # 若数据库文件不存在，或文件大小为 0 字节，尝试执行就绪初始化
     if [ ! -f "$DB_FILE" ] || [ ! -s "$DB_FILE" ]; then
@@ -52,18 +53,18 @@ prepare_storage() {
             info "检测到生产数据库不存在，正在从项目模板复制预置数据库..."
             cp "$ROOT_DIR/server/database/meteroa.db" "$DB_FILE"
             chmod 666 "$DB_FILE" 2>/dev/null || true
-            success "已成功复制基础数据库文件至 data/database/meteroa.db"
+            success "已成功复制基础数据库文件至 $DB_FILE"
         else
             info "检测到全新空库环境，准备在容器拉起前自动执行建表初始化..."
             # 临时执行一次快速 db push 初始化表结构，防止初次启动缺少数据表
-            if $COMPOSE_CMD -f "$COMPOSE_FILE" run --rm server npx prisma db push --skip-generate; then
+            if $COMPOSE_CMD -f "$COMPOSE_FILE" run --rm server node ./node_modules/prisma/build/index.js db push --skip-generate; then
                 success "空数据库表结构自动初始化完成！"
             else
                 error "空库初始化失败：请先执行 docker compose -f docker-compose.build.yml build 构建镜像（或拉取 meteroa/meteroa-server:latest）后重试"
             fi
         fi
     else
-        success "已检测到现有数据库文件: data/database/meteroa.db"
+        success "已检测到现有数据库文件: $DB_FILE"
         info "提示: 后续若需用本地/备份数据库覆盖，直接替换此文件后执行 ./deploy.sh restart 即可！"
     fi
 }
@@ -80,9 +81,9 @@ start_services() {
     echo "------------------------------------------------------"
     echo " 管理后台 (Web)     : http://<飞牛云IP>:89"
     echo " 后端服务 (内部)     : 端口 8001 (通过 Nginx 89 端口反代)"
-    echo " 数据持久化目录     : $ROOT_DIR/data/"
-    echo " 数据库文件路径     : $ROOT_DIR/data/database/meteroa.db"
-    echo " 附件上传目录       : $ROOT_DIR/data/uploads/"
+    echo " 数据持久化目录     : $DATA_DIR/"
+    echo " 数据库文件路径     : $DATA_DIR/database/meteroa.db"
+    echo " 附件上传目录       : $DATA_DIR/uploads/"
     echo "======================================================"
     echo "运维提示:"
     echo " - 查看实时日志: ./deploy.sh logs"

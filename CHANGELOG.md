@@ -7,6 +7,54 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Changed
+- **全端品牌 Logo 图标视觉重塑（「森屿玉绿 · 星途屋檐 M」）**:
+  - 重新设计项目主视觉标志：深森屿玉绿圆角超椭圆底座 + 柔和左上氛围微光与翡翠内高光描边、立体折带双峰屋檐 `M`（含中心折叠投影）、上方引路四角北极星与微弱星轨弧线、屋檐下温暖琥珀金四格归家亮窗；
+  - 同步更新 Web 品牌组件 [BrandLogo.vue](file:///d:/sync/project/meteroa/web/src/components/BrandLogo.vue)（独立 `useId()` 防多实例渐变 ID 冲突）、双端 Favicon（`web/public/favicon.svg`、`mobile/src/static/favicon.svg`）、移动端顶栏与登录页图标（`mobile/src/static/login-logo.{svg,png}`），并基于无透明边距的满版底图重新渲染全套 17 个 iOS/Android 打包图标（`mobile/src/unpackage/res/icons/20x20.png` ~ `1024x1024.png`）。
+
+### Added
+- **全栈开发规范与 UI 规范合规治理（对照《项目通用开发规范》《项目UI通用开发规范》v2.1.0）**:
+  - **Web 管理端深色模式与无闪烁防 FOUC (`web/index.html`, `web/src/styles/tokens.css`, `web/src/style.css`, `web/src/views/admin/AdminLayout.vue`)**：在 `<head>` 首屏注入阻塞式主题同步脚本读取 `meteroa_theme` / `prefers-color-scheme`；补全深色 4 阶抬升表面与 Element Plus 深色桥接变量，顶栏新增深浅主题一键切换按钮及图标无障碍属性（`aria-label` / `aria-expanded`）；
+  - **AI 大模型连通性在线测试 (`server/src/services/ai.service.ts`, `server/src/routes/admin.routes.ts`, `web/src/views/admin/LLMConfigView.vue`)**：新增 `POST /api/admin/ai/test` 与管理端「测试连通性」按钮，支持草稿配置直测并展示响应耗时与状态反馈；
+  - **通用四态空状态组件与资料目录规范收拢 (`web/src/components/MtEmptyState.vue`, `DEPLOYMENT.md`, `materials/`)**：新增可复用的 `empty / search / filter / error` 四态空状态组件；遵循 `[GEN-ENG-001]` / `[GEN-ENG-005]` 将部署文档提升至根目录 `DEPLOYMENT.md`，将非交付内部文档、Prompt 日志、导入样本与去私名化标准经验沉淀（`materials/lessons-learned.md`）统一收拢至被 `.gitignore` 忽略的 `materials/` 目录，并移除冗余根目录 `data/` 副本。
+
+### Changed
+- **容器构建、部署挂载与本地启动脚本规范化 (`server/Dockerfile`, `web/Dockerfile`, `docker-compose.*.yml`, `deploy.sh`, `start.bat`, `web/vite.config.ts`, `.gitignore`)**:
+  - `server/Dockerfile` 升级为多阶段构建并支持 `BASE_REGISTRY` / `NPM_REGISTRY` 构建参数；`web/Dockerfile` 补齐 `.mjs` MIME 映射与 `chmod -R a+rX` 权限规范；
+  - `docker-compose.build.yml` 与 `docker-compose.prod.yml` 持久化卷统一使用 `${DATA_DIR:-/opt/meteroa/data}/...` 绝对路径变量并注入 `SQLITE_JOURNAL_MODE=WAL`，`deploy.sh` 自动导出 `DATA_DIR` 兼容本地一键部署；
+  - `start.bat` 改为纯 ASCII + CRLF 编码，补充依赖安装与 `prisma db push` 失败阻断及 8001/5173 端口占用检测；`web/vite.config.ts` 默认代理目标改为 `http://127.0.0.1:8001`；`.gitignore` 锚定根目录忽略规则。
+- **后端 SQLite、上传限额、AI 健壮性与静态资源安全加固 (`server/src/`)**:
+  - 启动时统一初始化 SQLite `PRAGMA foreign_keys = ON`、`busy_timeout = 15000` 及环境隔离的 `journal_mode`（本地默认 `DELETE`，Docker 默认 `WAL`）；
+  - 全链路统一上传上限为 `50MB`（对齐 Nginx `client_max_body_size`），为 `/uploads` 静态资源添加 `X-Content-Type-Options: nosniff`、`dotfiles: deny`、`index: false`；
+  - AI 服务默认超时提升至 180s，补充孤立 UTF-16 代理对/空字符清理、推理模型省略 `temperature`、429/5xx 指数退避重试、400/422 降级重试、HTTP 200 嵌套 `error` 与 `finish_reason === 'length'` 截断校验。
+- **双端层级 Token、图表响应式与移动端适配 (`web/src/`, `mobile/`)**:
+  - Web 与移动端均建立 9 阶 `--z-index-*` 语义层级变量，修复 `AppToast.vue` 层级过低问题，替换移动端共享组件硬编码 `z-index`；
+  - `StatsView.vue` 改用 `ResizeObserver`（150ms 防抖）响应侧栏折叠重绘，并通过 CSSOM `getComputedStyle` 动态读取深浅色主题色值；
+  - `mobile/index.html` 补充 `viewport-fit=cover`，`mobile/src/App.vue` 补齐 `:focus-visible` 键盘焦点可见态。
+
+### Fixed
+- **修复 Web 管理端删除确认弹窗点击「取消/关闭」误报错误或未捕获异常 (`web/src/views/admin/*.vue`)**：统一清理 20+ 管理视图中 `ElMessageBox.confirm` 取消/关闭态的未包裹 reject 与误弹 `ElMessage.error` 问题，同步清理遗留的 `#07c160` 硬编码色值与装饰性 Emoji。
+- **修复上传超限错误码与 Blob 错误响应解包 (`server/src/middleware/error.ts`, `web/src/api/client.ts`)**：`MulterError(LIMIT_FILE_SIZE)` 规范返回 HTTP `413` 提示而非 `500`；Axios 拦截器支持自动解包 Blob 类型 JSON 错误体。
+
+### Removed
+- **全仓冗余文件、测试残留、编译缓存与废弃源码清理**:
+  - **测试与垃圾残留清理**：删除 `server/prisma/scratch_test.db`、`server/_jwtcheck/`、`mobile/meteroa.db`（旧版误置数据库）及 `mobile/.playwright-mcp/` 调试截图与日志目录；同步将 `.playwright-mcp/`、`server/_jwtcheck/` 加入 `.gitignore`；
+  - **编译缓存与产物清理**：清理 `mobile/src/unpackage/cache/`、`mobile/src/unpackage/dist/` 及 `web/dist/`、`mobile/dist/`、`server/dist/`（保留 App 打包图标目录 `mobile/src/unpackage/res/` 与历史 APK）；
+  - **废弃冗余源码清理**：清理 Web 端已不再路由挂载的 25 个旧版用户端遗留文件（`web/src/views/` 下 12 个非管理视图、`web/src/layouts/`、`EntityPicker.vue`、`EntitySwitcher.vue`、`stores/{auth,family}.ts` 及 8 个对应 API 模块）、移动端未引用组件 `mobile/src/components/FHMetricGrid.vue` 以及服务端一次性历史迁移脚本 `server/src/scripts/{fix-timestamps,migrate-to-entities}.ts`。
+
+### Changed
+- **基于 OpenDesign 的管理端与移动端统一 UI 视觉与动效重构 (`web/src/`, `mobile/src/`)**:
+  - **统一设计系统（「森屿玉绿 × 暖雾浅灰」）**：新增 `web/src/styles/tokens.css` 并同步升级 `web/src/style.css` 与 `mobile/src/uni.scss`、`mobile/src/App.vue`，重塑品牌翡翠绿主色阶（`#059669` / `#047857`）、暖雾青灰画布（`#f3f5f4`）、WCAG AA 深炭墨文字（`#14211c`）、多层弥散阴影、内高光 1px 柔和描边、圆角阶梯与等宽金融数字（`tabular-nums`）；
+  - **统一矢量图标体系**：新增 `web/src/components/MtIcon.vue` 双色线性 SVG 图标库，全面替换管理端侧栏、顶栏、仪表盘 KPI 卡片与常用功能导航的原生 Emoji；同步升级移动端底部 `+` 扇形菜单、「家庭」头部与「我的」菜单栏图标为内置 RemixIcon 线性图标；
+  - **管理端交互与动效升级 (`AdminLayout.vue`, `AdminLogin.vue`, `StatsView.vue`)**：保持 6 大分组可折叠侧栏与仪表盘布局不变，新增路由页面过渡动画、KPI 与图表卡片交错淡入动画、卡片悬停微抬升、微透毛玻璃顶栏与侧栏激活竖条动画；管理端登录页升级为左右分栏视觉结构并**移除底部默认账号提示**；
+  - **移动端交互与动效升级 (`FHHeader.vue`, `FHTabbar.vue`, `FHModuleGrid.vue`, `home/index.vue`, `vehicle/index.vue`, `family/index.vue`, `my/index.vue`, `login/index.vue`)**：保持双端核心布局不变，升级毛玻璃顶栏与底部 5 项弧形弹性扇形菜单（AI 助手居中微光突出）、阻尼底部抽屉、油/电差异化车牌与深色森屿车辆 Hero 卡、浮起分组卡片与按压回弹反馈，并完整支持 `prefers-reduced-motion` 无障碍降级。
+
+### Added
+- **预置家庭 `10-508` 成员账号及双车真实能耗数据导入 (`server/database/meteroa.db`, `data/database/meteroa.db`)**:
+  - 创建并同步账号 `18508491986`（家庭 `10-508` 创建者）与 `13627494434`（家庭 `10-508` 加入者），默认密码统一设置为 `12345678`；
+  - 在 `18508491986` 下关联油车 `湘A22DA3`（雪佛兰沃兰多），导入 `docs/小熊油耗-5448398-2026-12-27.xlsx` 全部 136 条历史加油记录并同步记账与油耗重算；
+  - 在 `13627494434` 下创建电车 `湘AAY1871`（零跑T03），导入 `docs/电车费用.xlsx` 2026 年全部 26 条充电记录并同步记账与电耗重算。
+
+### Changed
 - **文档全面清理与集中归档 (`docs/`, `README.md`)**:
   - 将分散在根目录与子目录下的文档统一收拢至 `docs/` 目录集中存放：`docs/需求文档.md`、`docs/用户使用说明.md`、`docs/部署文档.md`、`docs/开发规范.md`、`docs/prompts-log.md`；
   - 更新根目录 `README.md`，对齐最新 `server/`、`web/`、`mobile/` 工程结构、技术栈与全部 `docs/` 文档入口导航；

@@ -72,7 +72,11 @@ function handleSelectionChange(val: adminApi.AdminEntityRow[]) {
 }
 
 async function handleArchive(row: adminApi.AdminEntityRow) {
-  await ElMessageBox.confirm(`确定归档实体「${row.name}」吗？归档后该实体在家庭端隐藏，但历史关联数据（如记账账单）会完整保留。`, '归档确认', { type: 'warning' })
+  try {
+    await ElMessageBox.confirm(`确定归档实体「${row.name}」吗？归档后该实体在家庭端隐藏，但历史关联数据（如记账账单）会完整保留。`, '归档确认', { type: 'warning' })
+  } catch {
+    return
+  }
   try {
     const res = await adminApi.deleteEntity(row.id, { hard: false })
     if (res.code === 200) {
@@ -82,7 +86,7 @@ async function handleArchive(row: adminApi.AdminEntityRow) {
       ElMessage.error(res.msg || '操作失败')
     }
   } catch (err: any) {
-    if (err !== 'cancel') ElMessage.error('网络错误')
+    if (err !== 'cancel' && err !== 'close') ElMessage.error('网络错误')
   }
 }
 
@@ -101,11 +105,15 @@ async function handleRestore(row: adminApi.AdminEntityRow) {
 }
 
 async function handleHardDelete(row: adminApi.AdminEntityRow) {
-  await ElMessageBox.confirm(
-    `⚠️ 警告：确定彻底删除实体「${row.name}」吗？\n该操作将永久物理删除该实体，并级联清理关联的所有业务引用，不可撤销！`,
-    '彻底删除确认',
-    { type: 'error', confirmButtonText: '彻底删除', cancelButtonText: '取消' }
-  )
+  try {
+    await ElMessageBox.confirm(
+      `警告：确定彻底删除实体「${row.name}」吗？\n该操作将永久物理删除该实体，并级联清理关联的所有业务引用，不可撤销！`,
+      '彻底删除确认',
+      { type: 'error', confirmButtonText: '彻底删除', cancelButtonText: '取消' }
+    )
+  } catch {
+    return
+  }
   try {
     const res = await adminApi.deleteEntity(row.id, { hard: true })
     if (res.code === 200) {
@@ -115,7 +123,7 @@ async function handleHardDelete(row: adminApi.AdminEntityRow) {
       ElMessage.error(res.msg || '操作失败')
     }
   } catch (err: any) {
-    if (err !== 'cancel') ElMessage.error('网络错误')
+    if (err !== 'cancel' && err !== 'close') ElMessage.error('网络错误')
   }
 }
 
@@ -137,7 +145,7 @@ async function handleBatchDelete() {
       ElMessage.error(res.msg || '批量删除失败')
     }
   } catch (err: any) {
-    if (err !== 'cancel') ElMessage.error('操作异常')
+    if (err !== 'cancel' && err !== 'close') ElMessage.error('操作异常')
   }
 }
 

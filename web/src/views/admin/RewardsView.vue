@@ -71,7 +71,11 @@ async function saveRule() {
 }
 
 async function deleteRule(row: adminApi.AdminRewardRuleRow) {
-  await ElMessageBox.confirm(`确定删除规则「${row.title}」吗？`, '提示', { type: 'warning' })
+  try {
+    await ElMessageBox.confirm(`确定删除规则「${row.title}」吗？`, '提示', { type: 'warning' })
+  } catch {
+    return
+  }
   try {
     const res = await adminApi.deleteRewardRule(row.id)
     if (res.code === 200) {
@@ -99,11 +103,15 @@ function handleRuleSelectionChange(selection: adminApi.AdminRewardRuleRow[]) {
 async function handleBatchDeleteRules() {
   if (!selectedRules.value.length) return
   const count = selectedRules.value.length
-  await ElMessageBox.confirm(`确定批量删除选中的 ${count} 条积分规则吗？`, '批量删除确认', {
-    type: 'warning',
-    confirmButtonText: '确定批量删除',
-    cancelButtonText: '取消',
-  })
+  try {
+    await ElMessageBox.confirm(`确定批量删除选中的 ${count} 条积分规则吗？`, '批量删除确认', {
+      type: 'warning',
+      confirmButtonText: '确定批量删除',
+      cancelButtonText: '取消',
+    })
+  } catch {
+    return
+  }
   try {
     const ids = selectedRules.value.map(r => r.id)
     const res = await adminApi.deleteRewardRule(ids)
@@ -142,11 +150,15 @@ function handleRecordSelectionChange(selection: adminApi.AdminRewardRecordRow[])
 async function handleBatchDeleteRecords() {
   if (!selectedRecords.value.length) return
   const count = selectedRecords.value.length
-  await ElMessageBox.confirm(`确定批量删除选中的 ${count} 条积分流水吗？`, '批量删除确认', {
-    type: 'warning',
-    confirmButtonText: '确定批量删除',
-    cancelButtonText: '取消',
-  })
+  try {
+    await ElMessageBox.confirm(`确定批量删除选中的 ${count} 条积分流水吗？`, '批量删除确认', {
+      type: 'warning',
+      confirmButtonText: '确定批量删除',
+      cancelButtonText: '取消',
+    })
+  } catch {
+    return
+  }
   try {
     const ids = selectedRecords.value.map(r => r.id)
     const res = await adminApi.deleteRewardRecord(ids)
@@ -265,7 +277,11 @@ async function approveRecord(row: adminApi.AdminRewardRecordRow, status: number)
 }
 
 async function deleteRecord(row: adminApi.AdminRewardRecordRow) {
-  await ElMessageBox.confirm(`确定删除该积分记录吗？`, '提示', { type: 'warning' })
+  try {
+    await ElMessageBox.confirm(`确定删除该积分记录吗？`, '提示', { type: 'warning' })
+  } catch {
+    return
+  }
   try {
     const res = await adminApi.deleteRewardRecord(row.id)
     if (res.code === 200) {
@@ -324,7 +340,7 @@ onMounted(() => {
             >
               批量删除规则 ({{ selectedRules.length }})
             </el-button>
-            <el-button type="primary" class="!bg-[#07c160] hover:!bg-[#059050] !border-none" @click="openRuleCreate">
+            <el-button type="primary" class="!bg-[#059669] hover:!bg-[#047857] !border-none" @click="openRuleCreate">
               + 新增规则
             </el-button>
           </div>
@@ -427,7 +443,7 @@ onMounted(() => {
             >
               批量删除流水 ({{ selectedRecords.length }})
             </el-button>
-            <el-button type="primary" class="!bg-[#07c160] hover:!bg-[#059050] !border-none" @click="openRecordCreate">
+            <el-button type="primary" class="!bg-[#059669] hover:!bg-[#047857] !border-none" @click="openRecordCreate">
               + 新增积分流水
             </el-button>
           </div>

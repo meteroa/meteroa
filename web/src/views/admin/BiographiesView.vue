@@ -91,7 +91,11 @@ async function save() {
 }
 
 async function handleDelete(row: adminApi.AdminBiographyRow) {
-  await ElMessageBox.confirm(`确定删除章节「${row.title}」吗？`, '删除确认', { type: 'warning' })
+  try {
+    await ElMessageBox.confirm(`确定删除章节「${row.title}」吗？`, '删除确认', { type: 'warning' })
+  } catch {
+    return
+  }
   try {
     const res = await adminApi.deleteBiography(row.id)
     if (res.code === 200) {
@@ -108,11 +112,15 @@ async function handleDelete(row: adminApi.AdminBiographyRow) {
 async function handleBatchDelete() {
   if (!selectedRows.value.length) return
   const count = selectedRows.value.length
-  await ElMessageBox.confirm(`确定批量删除选中的 ${count} 个传记章节吗？`, '批量删除确认', {
-    type: 'warning',
-    confirmButtonText: '确定批量删除',
-    cancelButtonText: '取消',
-  })
+  try {
+    await ElMessageBox.confirm(`确定批量删除选中的 ${count} 个传记章节吗？`, '批量删除确认', {
+      type: 'warning',
+      confirmButtonText: '确定批量删除',
+      cancelButtonText: '取消',
+    })
+  } catch {
+    return
+  }
   try {
     const ids = selectedRows.value.map(r => r.id)
     const res = await adminApi.deleteBiography(ids)
@@ -169,7 +177,7 @@ onMounted(() => {
           >
             批量删除 ({{ selectedRows.length }})
           </el-button>
-          <el-button type="primary" class="!bg-[#07c160] hover:!bg-[#059050] !border-none" @click="openCreate">
+          <el-button type="primary" class="!bg-[#059669] hover:!bg-[#047857] !border-none" @click="openCreate">
             + 新增章节
           </el-button>
         </div>
@@ -232,7 +240,7 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" class="!bg-[#07c160] hover:!bg-[#059050] !border-none" @click="save">保存</el-button>
+        <el-button type="primary" class="!bg-[#059669] hover:!bg-[#047857] !border-none" @click="save">保存</el-button>
       </template>
     </el-dialog>
   </div>

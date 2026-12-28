@@ -4,6 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import { AuthRequest } from '../middleware/auth';
 import { authMiddleware } from '../middleware/auth';
+import { config } from '../config';
 import { success } from '../utils/response';
 import { AppError } from '../middleware/error';
 
@@ -34,7 +35,7 @@ const storage = multer.diskStorage({
 
 const upload = multer({
   storage,
-  limits: { fileSize: 20 * 1024 * 1024 }, // 20MB
+  limits: { fileSize: config.upload.maxFileSize },
   fileFilter: (req, file, cb) => {
     const isImage = IMAGE_MIMES.includes(file.mimetype);
     const isPdfFile = isPdf(file);

@@ -29,7 +29,23 @@ client.interceptors.request.use((config) => {
 
 client.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
+    // Blob 响应报错时自动解包 JSON 错误体，避免前端只看到 [object Blob]
+    if (
+      error.response?.data instanceof Blob &&
+      (error.response.data.type?.includes('json') || error.response.data.type?.includes('text'))
+    ) {
+      try {
+        const text = await error.response.data.text()
+        const parsed = JSON.parse(text)
+        error.response.data = parsed
+        if (parsed?.msg || parsed?.message) {
+          error.message = parsed.msg || parsed.message
+        }
+      } catch {
+        // 非 JSON 文本则保持原始错误对象
+      }
+    }
     if (error.response?.status === 401) {
       localStorage.removeItem(ADMIN_TOKEN_KEY)
       const reqUrl = error.config?.url || ''

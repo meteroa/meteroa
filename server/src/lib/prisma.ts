@@ -1,6 +1,26 @@
 import { PrismaClient } from '@prisma/client';
+import { config } from '../config';
+import { logger } from '../utils/logger';
 
 export const prisma = new PrismaClient();
+
+/**
+ * 启动时初始化 SQLite 工程基线 PRAGMA：
+ * - foreign_keys = ON：强制外键约束生效
+ * - busy_timeout：写入并发等待，避免瞬间 SQLITE_BUSY
+ * - journal_mode：本地/同步盘默认 DELETE 防 -wal/-shm 冲突；Docker 生产默认 WAL 提升并发
+ */
+export async function initSqlitePragmas(): Promise<void> {
+  const mode = config.sqlite.journalMode;
+  const timeout = config.sqlite.busyTimeoutMs;
+  await prisma.$executeRawUnsafe('PRAGMA foreign_keys = ON;');
+  await prisma.$queryRawUnsafe(`PRAGMA busy_timeout = ${timeout};`);
+  await prisma.$queryRawUnsafe(`PRAGMA journal_mode = ${mode};`);
+  if (mode === 'WAL') {
+    await prisma.$executeRawUnsafe('PRAGMA synchronous = NORMAL;');
+  }
+  logger.info({ journalMode: mode, busyTimeoutMs: timeout }, 'SQLite PRAGMA initialized');
+}
 
 /**
  * 各模型拥有的时间戳字段（与 schema.prisma 同步维护）。

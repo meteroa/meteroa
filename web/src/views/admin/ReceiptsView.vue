@@ -77,11 +77,15 @@ async function viewDetail(row: adminApi.AdminReceiptRow) {
 }
 
 async function handleDeleteReceipt(row: adminApi.AdminReceiptRow) {
-  await ElMessageBox.confirm(`确定删除小票凭证【${row.storeName} - ¥${row.totalAmount}】及其所有明细吗？`, '警告', {
-    type: 'warning',
-    confirmButtonText: '确定删除',
-    cancelButtonText: '取消',
-  })
+  try {
+    await ElMessageBox.confirm(`确定删除小票凭证【${row.storeName} - ¥${row.totalAmount}】及其所有明细吗？`, '警告', {
+      type: 'warning',
+      confirmButtonText: '确定删除',
+      cancelButtonText: '取消',
+    })
+  } catch {
+    return
+  }
   try {
     const res = await adminApi.deleteAdminReceipt(row.id)
     if (res.code === 200) {

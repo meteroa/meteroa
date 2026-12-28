@@ -27,16 +27,20 @@
         <text class="section-title">账户</text>
         
         <view class="menu-item" @click="showEditProfile = true">
-          <view class="icon-wrap bg-blue">👤</view>
+          <view class="icon-wrap bg-blue">
+            <tm-icon name="user-line" size="34" color="#2563eb"></tm-icon>
+          </view>
           <text class="menu-label">个人资料</text>
-          <tm-icon name="arrow-right-s-line" size="16" color="#d1d5db"></tm-icon>
+          <tm-icon name="arrow-right-s-line" size="16" color="#99a8a2"></tm-icon>
         </view>
         
         <view class="menu-item" @click="navigateTo('/pages/family/manage')">
-          <view class="icon-wrap bg-green">👨‍👩‍👧‍👦</view>
+          <view class="icon-wrap bg-green">
+            <tm-icon name="group-line" size="34" color="#059669"></tm-icon>
+          </view>
           <text class="menu-label">家庭管理</text>
           <text class="menu-extra" v-if="familyName">{{ familyName }}</text>
-          <tm-icon name="arrow-right-s-line" size="16" color="#d1d5db"></tm-icon>
+          <tm-icon name="arrow-right-s-line" size="16" color="#99a8a2"></tm-icon>
         </view>
       </view>
 
@@ -45,24 +49,30 @@
         <text class="section-title">功能</text>
         
         <view class="menu-item" @click="navigateTo('/pages/notification/index')">
-          <view class="icon-wrap bg-orange">🔔</view>
+          <view class="icon-wrap bg-orange">
+            <tm-icon name="notification-line" size="34" color="#d97706"></tm-icon>
+          </view>
           <text class="menu-label">系统消息</text>
           <span class="menu-badge" v-if="sysMsgBadge > 0">{{ sysMsgBadge }}</span>
-          <tm-icon name="arrow-right-s-line" size="16" color="#d1d5db"></tm-icon>
+          <tm-icon name="arrow-right-s-line" size="16" color="#99a8a2"></tm-icon>
         </view>
         
         <view class="menu-item" @click="handleExportData">
-          <view class="icon-wrap bg-green-2">📤</view>
+          <view class="icon-wrap bg-green-2">
+            <tm-icon name="upload-line" size="34" color="#0d9488"></tm-icon>
+          </view>
           <text class="menu-label">数据导出</text>
           <text class="menu-extra">JSON / CSV</text>
-          <tm-icon name="arrow-right-s-line" size="16" color="#d1d5db"></tm-icon>
+          <tm-icon name="arrow-right-s-line" size="16" color="#99a8a2"></tm-icon>
         </view>
         
         <view class="menu-item" @click="handleImportData">
-          <view class="icon-wrap bg-purple">📥</view>
+          <view class="icon-wrap bg-purple">
+            <tm-icon name="download-line" size="34" color="#7c3aed"></tm-icon>
+          </view>
           <text class="menu-label">数据导入</text>
           <text class="menu-extra">从导出文件恢复</text>
-          <tm-icon name="arrow-right-s-line" size="16" color="#d1d5db"></tm-icon>
+          <tm-icon name="arrow-right-s-line" size="16" color="#99a8a2"></tm-icon>
         </view>
       </view>
 
@@ -71,16 +81,20 @@
         <text class="section-title">设置</text>
 
         <view class="menu-item">
-          <view class="icon-wrap bg-grey">🔔</view>
+          <view class="icon-wrap bg-grey">
+            <tm-icon name="notification-line" size="34" color="#465851"></tm-icon>
+          </view>
           <text class="menu-label">通知推送</text>
-          <tm-switch :model-value="notifyPush" @change="onNotifyPushChange" color="#1fbe6b"></tm-switch>
+          <tm-switch :model-value="notifyPush" @change="onNotifyPushChange" color="#059669"></tm-switch>
         </view>
         
         <view class="menu-item" @click="navigateTo('/pages/settings/index')">
-          <view class="icon-wrap bg-grey">⚙️</view>
+          <view class="icon-wrap bg-grey">
+            <tm-icon name="settings-line" size="34" color="#465851"></tm-icon>
+          </view>
           <text class="menu-label">导航设置</text>
           <text class="menu-extra">排序 · 显示 / 隐藏</text>
-          <tm-icon name="arrow-right-s-line" size="16" color="#d1d5db"></tm-icon>
+          <tm-icon name="arrow-right-s-line" size="16" color="#99a8a2"></tm-icon>
         </view>
       </view>
 
@@ -512,82 +526,118 @@ onShow(() => {
 </script>
 
 <style scoped>
-.page-wrap { display: flex; flex-direction: column; height: 100vh; background: #f6f7f8; overflow: hidden; box-sizing: border-box; }
-.content-scroll { flex: 1; height: 0; overflow-y: auto; overflow-x: hidden; }
+.page-wrap { display: flex; flex-direction: column; height: 100vh; background: #f3f5f4; overflow: hidden; box-sizing: border-box; }
+.content-scroll { flex: 1; height: 0; overflow-y: auto; overflow-x: hidden; padding: 20rpx 24rpx 0; box-sizing: border-box; }
 
-/* Profile Card */
-.profile-card { background: #ffffff; padding: 40rpx 32rpx; display: flex; align-items: center; gap: 24rpx; border-bottom: 16rpx solid #f6f7f8; animation: fadeIn 0.3s ease; }
-.avatar-wrap { position: relative; width: 128rpx; height: 128rpx; flex-shrink: 0; }
-.avatar-img { width: 100%; height: 100%; border-radius: 50%; border: 4rpx solid #e6f8ef; }
-.avatar-placeholder { width: 100%; height: 100%; border-radius: 50%; background: #07c160; display: flex; align-items: center; justify-content: center; font-size: 48rpx; font-weight: 700; color: #ffffff; border: 4rpx solid #e6f8ef; }
-.avatar-camera { position: absolute; bottom: 0; right: 0; width: 36rpx; height: 36rpx; background: #07c160; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 3rpx solid #ffffff; }
+/* Profile Card (OpenDesign Elevated Card) */
+.profile-card {
+  background: #ffffff;
+  padding: 36rpx 30rpx;
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  border-radius: 36rpx;
+  border: 1rpx solid rgba(20, 33, 28, 0.08);
+  box-shadow: 0 2rpx 6rpx rgba(16, 30, 24, 0.03), 0 10rpx 26rpx -6rpx rgba(16, 30, 24, 0.07), inset 0 2rpx 0 rgba(255, 255, 255, 0.9);
+  animation: fadeIn 0.34s cubic-bezier(0.23, 1, 0.32, 1);
+  transition: transform 0.14s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.profile-card:active { transform: scale(0.985); }
+.avatar-wrap { position: relative; width: 124rpx; height: 124rpx; flex-shrink: 0; }
+.avatar-img { width: 100%; height: 100%; border-radius: 38rpx; border: 4rpx solid #eefaf4; box-shadow: 0 6rpx 16rpx rgba(5, 150, 105, 0.16); }
+.avatar-placeholder { width: 100%; height: 100%; border-radius: 38rpx; background: linear-gradient(145deg, #0ea76b 0%, #059669 65%, #047857 100%); display: flex; align-items: center; justify-content: center; font-size: 48rpx; font-weight: 700; color: #ffffff; border: 4rpx solid #eefaf4; box-shadow: 0 8rpx 20rpx -4rpx rgba(5, 150, 105, 0.34); }
+.avatar-camera { position: absolute; bottom: -4rpx; right: -4rpx; width: 40rpx; height: 40rpx; background: #059669; border-radius: 14rpx; display: flex; align-items: center; justify-content: center; border: 3rpx solid #ffffff; box-shadow: 0 4rpx 10rpx rgba(5, 150, 105, 0.28); }
 .profile-info { flex: 1; display: flex; flex-direction: column; justify-content: center; }
-.profile-name { font-size: 40rpx; font-weight: 700; color: #1a1a1a; }
-.profile-phone { font-size: 24rpx; color: #888888; margin-top: 4rpx; }
+.profile-name { font-size: 38rpx; font-weight: 800; color: #14211c; letter-spacing: -0.01em; }
+.profile-phone { font-size: 24rpx; color: #63756e; margin-top: 4rpx; font-variant-numeric: tabular-nums; }
 .family-role { display: inline-flex; margin-top: 12rpx; }
-.family-role-text { font-size: 22rpx; font-weight: 500; background: #e6f8ef; color: #07c160; padding: 4rpx 16rpx; border-radius: 20rpx; }
-.profile-arrow { color: #888888; font-size: 40rpx; margin-left: auto; }
+.family-role-text { font-size: 22rpx; font-weight: 600; background: #eefaf4; color: #047857; border: 1rpx solid rgba(5, 150, 105, 0.20); padding: 4rpx 16rpx; border-radius: 999rpx; }
+.profile-arrow { color: #99a8a2; font-size: 40rpx; margin-left: auto; }
 
-/* Menu Section */
-.menu-section { background: #ffffff; margin-top: 16rpx; display: flex; flex-direction: column; animation: fadeIn 0.3s ease 0.08s both; }
-.menu-section:first-of-type { margin-top: 0; }
-.section-title { padding: 24rpx 32rpx 12rpx; font-size: 24rpx; color: #888888; font-weight: 500; text-transform: uppercase; letter-spacing: 2rpx; }
+/* Menu Section (Floating Grouped Cards) */
+.menu-section {
+  background: #ffffff;
+  margin-top: 22rpx;
+  border-radius: 34rpx;
+  border: 1rpx solid rgba(20, 33, 28, 0.08);
+  box-shadow: 0 2rpx 6rpx rgba(16, 30, 24, 0.03), 0 8rpx 22rpx -4rpx rgba(16, 30, 24, 0.06), inset 0 2rpx 0 rgba(255, 255, 255, 0.9);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: fadeIn 0.36s cubic-bezier(0.23, 1, 0.32, 1) 0.08s both;
+}
+.section-title { padding: 24rpx 30rpx 10rpx; font-size: 22rpx; color: #63756e; font-weight: 600; text-transform: uppercase; letter-spacing: 2rpx; }
 
-.menu-item { display: flex; align-items: center; padding: 28rpx 32rpx; border-bottom: 1rpx solid #e0e0e0; cursor: pointer; }
+.menu-item { display: flex; align-items: center; padding: 26rpx 30rpx; border-bottom: 1rpx solid rgba(20, 33, 28, 0.06); cursor: pointer; transition: background-color 0.14s ease; }
 .menu-item:last-child { border-bottom: none; }
-.menu-item:active { background-color: #f7f7f7; }
+.menu-item:active { background-color: #f8faf9; }
 
-.icon-wrap { width: 64rpx; height: 64rpx; border-radius: 16rpx; display: flex; align-items: center; justify-content: center; font-size: 32rpx; flex-shrink: 0; margin-right: 28rpx; }
-.menu-label { flex: 1; font-size: 30rpx; color: #1a1a1a; font-weight: 500; }
+.icon-wrap { width: 68rpx; height: 68rpx; border-radius: 20rpx; display: flex; align-items: center; justify-content: center; font-size: 32rpx; flex-shrink: 0; margin-right: 24rpx; }
+.menu-label { flex: 1; font-size: 29rpx; color: #14211c; font-weight: 600; }
 
-.menu-badge { background: #fa5151; color: #ffffff; font-size: 22rpx; padding: 2rpx 14rpx; border-radius: 20rpx; font-weight: 600; margin-right: 16rpx; }
-.menu-extra { font-size: 26rpx; color: #888888; margin-right: 16rpx; }
+.menu-badge { background: #e5484d; color: #ffffff; font-size: 21rpx; padding: 2rpx 14rpx; border-radius: 999rpx; font-weight: 700; margin-right: 14rpx; font-variant-numeric: tabular-nums; }
+.menu-extra { font-size: 25rpx; color: #63756e; margin-right: 12rpx; }
 
-/* Icon Background Colors matching demo */
-.bg-blue { background: #e3f2fd; }
-.bg-green { background: #e6f8ef; }
-.bg-pink { background: #fce4ec; }
-.bg-orange { background: #fff3e0; }
-.bg-green-2 { background: #e6f8ef; }
-.bg-purple { background: #f3e5f5; }
-.bg-cyan { background: #e0f7fa; }
-.bg-grey { background: #f5f5f5; }
+/* Icon Background Colors (OpenDesign Soft Tints) */
+.bg-blue { background: rgba(37, 99, 235, 0.10); }
+.bg-green { background: rgba(5, 150, 105, 0.10); }
+.bg-pink { background: rgba(229, 72, 77, 0.10); }
+.bg-orange { background: rgba(217, 119, 6, 0.12); }
+.bg-green-2 { background: rgba(13, 148, 136, 0.12); }
+.bg-purple { background: rgba(124, 58, 237, 0.10); }
+.bg-cyan { background: rgba(14, 165, 233, 0.10); }
+.bg-grey { background: #ebefed; }
 
 /* Logout */
-.logout-btn { width: 100%; text-align: center; padding: 32rpx; font-size: 30rpx; font-weight: 600; color: #fa5151; background: #ffffff; margin-top: 24rpx; box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.03); }
-.logout-btn:active { background-color: #fde8e8; }
-.version-text { display: block; text-align: center; font-size: 20rpx; color: #888888; padding: 48rpx 0 64rpx; }
+.logout-btn {
+  width: 100%;
+  text-align: center;
+  padding: 30rpx;
+  font-size: 29rpx;
+  font-weight: 700;
+  color: #c62d33;
+  background: #ffffff;
+  border-radius: 30rpx;
+  border: 1rpx solid rgba(229, 72, 77, 0.18);
+  margin-top: 24rpx;
+  box-shadow: 0 2rpx 6rpx rgba(16, 30, 24, 0.03);
+  box-sizing: border-box;
+  transition: transform 0.14s cubic-bezier(0.23, 1, 0.32, 1), background-color 0.16s ease;
+}
+.logout-btn:active { background-color: rgba(229, 72, 77, 0.08); transform: scale(0.98); }
+.version-text { display: block; text-align: center; font-size: 21rpx; color: #63756e; padding: 36rpx 0 54rpx; }
 
 /* Profile Edit Bottom Sheet */
-.sheet-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 101; backdrop-filter: blur(2px); }
-.profile-sheet { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-radius: 32rpx 32rpx 0 0; z-index: 102; padding: 16rpx 32rpx calc(32rpx + env(safe-area-inset-bottom)); max-height: 80vh; display: flex; flex-direction: column; box-sizing: border-box; animation: sheetUp .28s ease; }
-.sheet-handle { width: 64rpx; height: 6rpx; background: #d1d5db; border-radius: 999rpx; margin: 8rpx auto 24rpx; }
-.sheet-title { font-size: 32rpx; font-weight: 700; color: #1f2937; margin-bottom: 20rpx; }
+.sheet-overlay { position: fixed; inset: 0; background: rgba(15, 26, 22, 0.46); z-index: 101; backdrop-filter: blur(4px); }
+.profile-sheet { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-radius: 44rpx 44rpx 0 0; z-index: 102; padding: 16rpx 32rpx calc(32rpx + env(safe-area-inset-bottom)); max-height: 80vh; display: flex; flex-direction: column; box-sizing: border-box; box-shadow: 0 -16rpx 44rpx rgba(16, 30, 24, 0.18); animation: sheetUp .34s cubic-bezier(0.32, 0.72, 0, 1); }
+.sheet-handle { width: 72rpx; height: 8rpx; background: rgba(20, 33, 28, 0.16); border-radius: 999rpx; margin: 8rpx auto 24rpx; }
+.sheet-title { font-size: 34rpx; font-weight: 700; color: #14211c; margin-bottom: 20rpx; }
 .sheet-scroll { height: 56vh; }
 .sheet-field { margin-bottom: 24rpx; }
-.field-label { font-size: 24rpx; color: #5f6368; font-weight: 500; margin-bottom: 10rpx; display: block; }
-.field-input { width: 100%; height: 88rpx; border: 2rpx solid #e5e7eb; border-radius: 16rpx; padding: 0 20rpx; font-size: 28rpx; color: #1f2937; background: #fafafa; box-sizing: border-box; }
-.field-picker { height: 88rpx; border: 2rpx solid #e5e7eb; border-radius: 16rpx; padding: 0 20rpx; display: flex; align-items: center; justify-content: space-between; font-size: 28rpx; color: #1f2937; background: #fafafa; box-sizing: border-box; }
-.field-picker .placeholder { color: #9ca3af; }
+.field-label { font-size: 25rpx; color: #465851; font-weight: 600; margin-bottom: 10rpx; display: block; }
+.field-input { width: 100%; height: 88rpx; border: 2rpx solid rgba(20, 33, 28, 0.10); border-radius: 20rpx; padding: 0 22rpx; font-size: 28rpx; color: #14211c; background: #f8faf9; box-sizing: border-box; }
+.field-picker { height: 88rpx; border: 2rpx solid rgba(20, 33, 28, 0.10); border-radius: 20rpx; padding: 0 22rpx; display: flex; align-items: center; justify-content: space-between; font-size: 28rpx; color: #14211c; background: #f8faf9; box-sizing: border-box; }
+.field-picker .placeholder { color: #99a8a2; }
 .gender-options { display: flex; gap: 16rpx; }
-.gender-option { flex: 1; text-align: center; padding: 20rpx 0; border: 2rpx solid #e5e5e5; border-radius: 16rpx; font-size: 26rpx; color: #5f6368; background: #fafafa; }
-.gender-option.active { background: #e6f8ef; border-color: #1fbe6b; color: #1fbe6b; font-weight: 600; }
-.sheet-section-title { font-size: 22rpx; color: #888888; font-weight: 700; margin: 8rpx 0 16rpx; }
+.gender-option { flex: 1; text-align: center; padding: 20rpx 0; border: 2rpx solid rgba(20, 33, 28, 0.10); border-radius: 20rpx; font-size: 26rpx; color: #465851; background: #f8faf9; font-weight: 500; transition: all 0.16s ease; }
+.gender-option.active { background: #eefaf4; border-color: #059669; color: #047857; font-weight: 700; }
+.sheet-section-title { font-size: 22rpx; color: #63756e; font-weight: 700; margin: 8rpx 0 16rpx; }
 .sheet-btns { display: flex; gap: 16rpx; margin-top: 20rpx; }
-.sheet-btn { flex: 1; height: 88rpx; border-radius: 24rpx; display: flex; align-items: center; justify-content: center; font-size: 30rpx; font-weight: 700; }
-.sheet-btn.cancel { background: #f3f4f6; color: #5f6368; }
-.sheet-btn.save { background: #1fbe6b; color: #fff; }
+.sheet-btn { flex: 1; height: 88rpx; border-radius: 24rpx; display: flex; align-items: center; justify-content: center; font-size: 30rpx; font-weight: 700; transition: transform 0.14s cubic-bezier(0.23, 1, 0.32, 1); }
+.sheet-btn:active { transform: scale(0.97); }
+.sheet-btn.cancel { background: #ebefed; color: #465851; }
+.sheet-btn.save { background: linear-gradient(135deg, #0ea76b 0%, #059669 65%, #047857 100%); color: #fff; box-shadow: 0 8rpx 22rpx -4rpx rgba(5, 150, 105, 0.36); }
 @keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
 
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translateY(14rpx); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 .sheet-avatar-section { display: flex; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 32rpx; cursor: pointer; }
-.sheet-avatar-wrap { position: relative; width: 140rpx; height: 140rpx; border-radius: 50%; }
-.sheet-avatar-img { width: 100%; height: 100%; border-radius: 50%; border: 4rpx solid #1fbe6b; }
-.sheet-avatar-placeholder { width: 100%; height: 100%; border-radius: 50%; background: #1fbe6b; display: flex; align-items: center; justify-content: center; font-size: 52rpx; font-weight: 700; color: #ffffff; border: 4rpx solid #e6f8ef; }
-.sheet-avatar-badge { position: absolute; bottom: 0; right: 0; width: 44rpx; height: 44rpx; background: #1fbe6b; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 3rpx solid #ffffff; box-shadow: 0 2rpx 6rpx rgba(0,0,0,0.15); }
-.sheet-avatar-tip { font-size: 22rpx; color: #1fbe6b; font-weight: 500; margin-top: 12rpx; }
+.sheet-avatar-wrap { position: relative; width: 140rpx; height: 140rpx; border-radius: 40rpx; }
+.sheet-avatar-img { width: 100%; height: 100%; border-radius: 40rpx; border: 4rpx solid #059669; }
+.sheet-avatar-placeholder { width: 100%; height: 100%; border-radius: 40rpx; background: linear-gradient(145deg, #0ea76b, #059669); display: flex; align-items: center; justify-content: center; font-size: 52rpx; font-weight: 700; color: #ffffff; border: 4rpx solid #eefaf4; }
+.sheet-avatar-badge { position: absolute; bottom: -4rpx; right: -4rpx; width: 44rpx; height: 44rpx; background: #059669; border-radius: 14rpx; display: flex; align-items: center; justify-content: center; border: 3rpx solid #ffffff; box-shadow: 0 4rpx 10rpx rgba(5, 150, 105, 0.25); }
+.sheet-avatar-tip { font-size: 22rpx; color: #047857; font-weight: 600; margin-top: 12rpx; }
 </style>

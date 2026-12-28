@@ -45,7 +45,11 @@ async function loadMetrics() {
 }
 
 async function deleteMetric(row: adminApi.AdminHealthMetricRow) {
-  await ElMessageBox.confirm(`确定删除 ${row.recordDate} 的${typeLabel(row.metricType)}记录吗？`, '提示', { type: 'warning' })
+  try {
+    await ElMessageBox.confirm(`确定删除 ${row.recordDate} 的${typeLabel(row.metricType)}记录吗？`, '提示', { type: 'warning' })
+  } catch {
+    return
+  }
   try {
     const res = await adminApi.deleteHealthMetric(row.id)
     if (res.code === 200) {
@@ -89,7 +93,7 @@ async function handleBatchDeleteMetrics() {
       ElMessage.error(res.msg || '批量删除失败')
     }
   } catch (err: any) {
-    if (err !== 'cancel') ElMessage.error('操作异常')
+    if (err !== 'cancel' && err !== 'close') ElMessage.error('操作异常')
   }
 }
 
@@ -120,7 +124,11 @@ async function loadProfiles() {
 }
 
 async function deleteProfile(row: adminApi.AdminHealthProfileRow) {
-  await ElMessageBox.confirm(`确定删除「${row.entityName}」的健康档案吗？`, '提示', { type: 'warning' })
+  try {
+    await ElMessageBox.confirm(`确定删除「${row.entityName}」的健康档案吗？`, '提示', { type: 'warning' })
+  } catch {
+    return
+  }
   try {
     const res = await adminApi.deleteHealthProfile(row.id)
     if (res.code === 200) {
@@ -161,7 +169,11 @@ async function loadMeds() {
 }
 
 async function deleteMed(row: adminApi.AdminMedicationRow) {
-  await ElMessageBox.confirm(`确定删除「${row.name}」的用药提醒吗？`, '提示', { type: 'warning' })
+  try {
+    await ElMessageBox.confirm(`确定删除「${row.name}」的用药提醒吗？`, '提示', { type: 'warning' })
+  } catch {
+    return
+  }
   try {
     const res = await adminApi.deleteMedication(row.id)
     if (res.code === 200) {

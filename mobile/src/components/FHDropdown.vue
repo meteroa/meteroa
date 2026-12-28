@@ -98,7 +98,7 @@ function select(v: any) {
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.45);
-  z-index: 1300;
+  z-index: var(--z-index-tooltip, 700);
   align-items: flex-end;
   justify-content: center;
 }

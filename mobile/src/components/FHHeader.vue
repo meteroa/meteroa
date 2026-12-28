@@ -72,19 +72,23 @@ function handleBack() {
 <style scoped>
 .fh-header {
   flex-shrink: 0;
-  background: #ffffff;
-  border-bottom: 1rpx solid #e0e0e0;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1rpx solid rgba(20, 33, 28, 0.08);
+  box-shadow: 0 2rpx 10rpx rgba(16, 30, 24, 0.03);
   box-sizing: border-box;
+  z-index: var(--z-index-sticky, 200);
 }
 /* 状态栏占位：把标题/按钮压到系统状态栏下方 */
 .fh-status-bar {
   height: var(--status-bar-height);
   width: 100%;
-  background: #ffffff;
+  background: transparent;
 }
 .fh-header-bar {
   position: relative;
-  height: 88rpx;
+  height: 92rpx;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -93,29 +97,30 @@ function handleBack() {
 .fh-header-right {
   position: absolute;
   top: 0;
-  height: 88rpx;
+  height: 92rpx;
   display: flex;
   align-items: center;
 }
-.fh-header-left { left: 20rpx; }
-.fh-header-right { right: 20rpx; }
+.fh-header-left { left: 24rpx; }
+.fh-header-right { right: 24rpx; }
 
-/* 放大、醒目、高对比度胶囊圆形返回按钮 */
+/* 精致高对比度胶囊返回按钮（OpenDesign 轻阴影 + 回弹） */
 .fh-icon-btn {
-  width: 72rpx;
-  height: 72rpx;
-  background: #f1f5f9;
-  border: 2rpx solid #cbd5e1;
-  border-radius: 50%;
+  width: 68rpx;
+  height: 68rpx;
+  background: #f8faf9;
+  border: 1.5rpx solid rgba(20, 33, 28, 0.10);
+  border-radius: 22rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2rpx 8rpx rgba(15, 23, 42, 0.08);
+  box-shadow: 0 2rpx 8rpx rgba(16, 30, 24, 0.05), inset 0 2rpx 0 rgba(255, 255, 255, 0.9);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: transform 0.14s cubic-bezier(0.23, 1, 0.32, 1), background-color 0.16s ease, border-color 0.16s ease;
 }
 .fh-icon-btn:active {
-  background: #e2e8f0;
+  background: #eefaf4;
+  border-color: rgba(5, 150, 105, 0.24);
   transform: scale(0.92);
 }
 .fh-brand {
@@ -124,39 +129,45 @@ function handleBack() {
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 10rpx;
-  height: 88rpx;
+  gap: 12rpx;
+  height: 92rpx;
 }
 .fh-logo {
   width: 48rpx;
   height: 48rpx;
   flex-shrink: 0;
+  border-radius: 14rpx;
+  box-shadow: 0 4rpx 12rpx rgba(5, 150, 105, 0.18);
 }
 .fh-brand-name {
   font-size: 34rpx;
   font-weight: 700;
-  color: #0f172a;
-  letter-spacing: 0;
+  color: #14211c;
+  letter-spacing: -0.01em;
   white-space: nowrap;
   line-height: 1;
 }
-.fh-brand-accent { color: #07c160; }
+.fh-brand-accent { color: #059669; }
 .fh-add-btn {
-  height: 56rpx;
-  background: #07c160;
+  height: 60rpx;
+  background: linear-gradient(135deg, #0ea76b 0%, #059669 65%, #047857 100%);
   color: #ffffff;
   border: none;
   padding: 0 24rpx;
-  border-radius: 12rpx;
+  border-radius: 18rpx;
   font-size: 24rpx;
-  font-weight: 500;
+  font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8rpx;
   line-height: 1;
-  transition: background 0.15s ease;
+  box-shadow: 0 6rpx 16rpx -4rpx rgba(5, 150, 105, 0.38), inset 0 2rpx 0 rgba(255, 255, 255, 0.28);
+  transition: transform 0.14s cubic-bezier(0.23, 1, 0.32, 1), filter 0.16s ease;
 }
 .fh-add-btn::after { border: none; }
-.fh-add-btn:active { background: #059050; }
+.fh-add-btn:active {
+  transform: scale(0.94);
+  filter: brightness(0.94);
+}
 </style>

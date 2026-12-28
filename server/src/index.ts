@@ -1,4 +1,4 @@
-import { prisma } from './lib/prisma';
+import { prisma, initSqlitePragmas } from './lib/prisma';
 import app from './app';
 import { config } from './config';
 import { seedDefaultCategories } from './scripts/seed';
@@ -37,6 +37,7 @@ async function seedAiConfig() {
 async function bootstrap() {
   try {
     await prisma.$connect();
+    await initSqlitePragmas();
     logger.info('Database connected');
 
     await seedDefaultCategories();

@@ -38,6 +38,15 @@ export const config = {
   debug: process.env.DEBUG === 'true',
   apiPrefix: process.env.API_PREFIX || '/api',
   databaseUrl: process.env.DATABASE_URL || 'file:../database/meteroa.db',
+  sqlite: {
+    // 本地开发/同步盘默认 DELETE 模式防止 -wal/-shm 冲突，Docker 容器内通过环境变量设为 WAL
+    journalMode: (process.env.SQLITE_JOURNAL_MODE || 'DELETE').trim().toUpperCase() === 'WAL' ? 'WAL' as const : 'DELETE' as const,
+    busyTimeoutMs: Math.max(1000, parseInt(process.env.SQLITE_BUSY_TIMEOUT_MS || '15000', 10) || 15000),
+  },
+  upload: {
+    // 与 web/nginx.conf client_max_body_size 50M 保持全链路一致
+    maxFileSize: Math.max(1, parseInt(process.env.UPLOAD_MAX_SIZE_MB || '50', 10) || 50) * 1024 * 1024,
+  },
   jwt: {
     secret: resolveJwtSecret(),
     algorithm: 'HS256',

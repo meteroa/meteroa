@@ -21,18 +21,18 @@ services:
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:-}
       - NODE_ENV=production
       - DATABASE_URL=file:../database/meteroa.db
+      - SQLITE_JOURNAL_MODE=${SQLITE_JOURNAL_MODE:-WAL}
       - JWT_ALGORITHM=HS256
       - JWT_EXPIRE_DAYS=7
       - API_PREFIX=/api
       # 密码保险箱 AES 加密密钥（同样在 .env 中配置强随机值）
       - VAULT_KEY=${VAULT_KEY:-change-me-vault-key-in-production}
-    # 数据目录直接挂载在 compose 文件所在文件夹下的 data/ 中，随项目文件夹整体迁移与备份。
-    # 注: 相对路径仅 docker compose CLI 会展开；若以后要用 Portainer/OpenShip/群晖面板部署
-    # (经 Docker API 原样提交)，需改回绝对路径，否则相对路径会被当作命名卷解析而报错:
-    #   "./data/database" includes invalid characters for a local volume name
+    # 持久化挂载必须使用绝对路径（兼容 Portainer / OpenShip / 群晖 / 飞牛面板经 Docker API 提交）。
+    # 默认落盘在 /opt/meteroa/data；通过 ./deploy.sh 启动时会自动将 DATA_DIR 设为项目根目录下的 data/，
+    # 也可在 .env 或面板环境变量中自定义 DATA_DIR=/vol1/1000/docker/meteroa/data。
     volumes:
-      - ./data/database:/app/database
-      - ./data/uploads:/app/uploads
+      - ${DATA_DIR:-/opt/meteroa/data}/database:/app/database
+      - ${DATA_DIR:-/opt/meteroa/data}/uploads:/app/uploads
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8001/health"]
       interval: 30s

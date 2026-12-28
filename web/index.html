@@ -2,6 +2,18 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('meteroa_theme');
+          var theme = saved === 'dark' || saved === 'light'
+            ? saved
+            : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+          document.documentElement.setAttribute('data-theme', theme);
+          document.documentElement.style.colorScheme = theme;
+        } catch (e) {}
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>觅途家 (meteroa) · 管理后台</title>
@@ -12,14 +24,16 @@
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="zh_CN" />
     <link rel="manifest" href="/manifest.json" />
-    <meta name="theme-color" content="#07c160" />
+    <meta name="theme-color" content="#059669" />
     <style>
-      #app-loading{display:flex;align-items:center;justify-content:center;height:100vh;background:#f8fafc}
-      #app-loading .spinner{width:36px;height:36px;border:3px solid #e2e8f0;border-top-color:#07c160;border-radius:50%;animation:spin .7s linear infinite}
+      #app-loading{display:flex;align-items:center;justify-content:center;height:100vh;background:#f3f5f4}
+      html[data-theme="dark"] #app-loading{background:#0d1512}
+      #app-loading .spinner{width:36px;height:36px;border:3px solid #d6f3e4;border-top-color:#059669;border-radius:50%;animation:spin .7s linear infinite}
+      html[data-theme="dark"] #app-loading .spinner{border-color:#1b2b25;border-top-color:#10b981}
       @keyframes spin{to{transform:rotate(360deg)}}
     </style>
   </head>
-  <body class="bg-gray-50 text-gray-900 antialiased">
+  <body class="antialiased">
     <div id="app">
       <div id="app-loading"><div class="spinner"></div></div>
     </div>

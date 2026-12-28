@@ -67,7 +67,7 @@ async function handleBatchDelete() {
       ElMessage.error(res.msg || '批量删除失败')
     }
   } catch (err: any) {
-    if (err !== 'cancel') ElMessage.error('操作异常')
+    if (err !== 'cancel' && err !== 'close') ElMessage.error('操作异常')
   }
 }
 
@@ -172,7 +172,11 @@ async function saveCreate() {
 }
 
 async function handleDelete(row: adminApi.AdminUserRow) {
-  await ElMessageBox.confirm(`确定删除用户「${row.nickname}」吗？其创建的数据将转移给家庭创建人，关联数据一并清理，不可恢复！`, '危险操作', { type: 'warning' })
+  try {
+    await ElMessageBox.confirm(`确定删除用户「${row.nickname}」吗？其创建的数据将转移给家庭创建人，关联数据一并清理，不可恢复！`, '危险操作', { type: 'warning' })
+  } catch {
+    return
+  }
   try {
     const res = await adminApi.deleteUser(row.id)
     if (res.code === 200) {

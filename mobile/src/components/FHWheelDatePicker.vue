@@ -191,7 +191,7 @@ watch(() => props.modelValue, (newVal) => {
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.45);
-  z-index: 1000;
+  z-index: var(--z-index-modal, 500);
   align-items: flex-end;
   justify-content: center;
 }

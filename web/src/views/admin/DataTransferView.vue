@@ -66,8 +66,9 @@ function handleImport() {
       } else {
         ElMessage.error(res.msg || '导入失败')
       }
-    } catch {
-      ElMessage.error('文件解析失败或操作取消')
+    } catch (err) {
+      if (err === 'cancel' || err === 'close') return
+      ElMessage.error('文件解析失败或导入异常')
     }
   }
   input.click()

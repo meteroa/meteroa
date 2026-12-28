@@ -41,13 +41,15 @@ env/
 server/database/*.db
 data/database/*.db
 
-# Uploads
-uploads/
+# Uploads & Runtime Data (root-anchored so subdirs of the same name in source are unaffected)
+/uploads/
+/data/
+/materials/
 server/uploads/
 data/uploads/
 
 # Scratch & Tool caches
-scratch/
+/scratch/
 mobile/scratch/
 server/scratch/
 .omo/
@@ -55,6 +57,8 @@ server/scratch/
 .codegraph/
 .pm/
 .hbuilderx/
+.playwright-mcp/
+server/_jwtcheck/
 *.tmp
 tmp_*
 test_scratch/

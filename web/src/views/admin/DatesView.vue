@@ -109,7 +109,7 @@ async function handleBatchDelete() {
       ElMessage.error(res.msg || '批量删除失败')
     }
   } catch (err: any) {
-    if (err !== 'cancel') ElMessage.error('操作异常')
+    if (err !== 'cancel' && err !== 'close') ElMessage.error('操作异常')
   }
 }
 
@@ -183,7 +183,11 @@ async function save() {
 }
 
 async function handleDelete(row: adminApi.AdminDateRow) {
-  await ElMessageBox.confirm(`确定删除日期「${row.title}」吗？`, '提示', { type: 'warning' })
+  try {
+    await ElMessageBox.confirm(`确定删除日期「${row.title}」吗？`, '提示', { type: 'warning' })
+  } catch {
+    return
+  }
   try {
     const res = await adminApi.deleteDate(row.id)
     if (res.code === 200) {

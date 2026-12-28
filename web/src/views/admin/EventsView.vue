@@ -84,7 +84,11 @@ async function save() {
 }
 
 async function handleDelete(row: adminApi.AdminEventRow) {
-  await ElMessageBox.confirm(`确定删除事件「${row.title}」吗？`, '提示', { type: 'warning' })
+  try {
+    await ElMessageBox.confirm(`确定删除事件「${row.title}」吗？`, '提示', { type: 'warning' })
+  } catch {
+    return
+  }
   try {
     const res = await adminApi.deleteEvent(row.id)
     if (res.code === 200) {

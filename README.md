@@ -8,14 +8,10 @@
 
 ## 文档导航
 
-所有项目文档已集中归档至 [`docs/`](./docs/) 目录：
-
-- 📖 [用户使用说明](./docs/用户使用说明.md) — 面向家庭成员（移动端）与管理员（Web 后台）的完整操作手册
-- 📋 [需求文档](./docs/需求文档.md) — 产品定位、系统架构、36 个路由模块与 33 张数据模型全景规格
-- 🚀 [部署文档](./docs/部署文档.md) — 本地开发、一键启动脚本（`start.bat` / `start.sh`）、Docker 双轨编排（`deploy.sh`）与热迁移指南
-- 📐 [开发规范](./docs/开发规范.md) — 项目通用工程规范、容器化标准与安全质量基线
-- 📝 [Prompts 日志](./docs/prompts-log.md) — 关键演进指令与架构决策记录
+- 🚀 [部署文档](./DEPLOYMENT.md) — 本地开发、一键启动脚本（`start.bat` / `start.sh`）、Docker 双轨编排（`deploy.sh`）与热迁移指南
 - 📜 [变更日志](./CHANGELOG.md) — 按 Keep a Changelog 维护的版本演进记录
+
+> 非交付类本地资料（需求文档、使用说明、开发规范、Prompt 日志、数据导入样本与研发经验沉淀）按项目规范统一收拢于本地 [`materials/`](./materials/) 目录（已在 `.gitignore` 中忽略，不纳入远程仓库）。
 
 ---
 
@@ -47,7 +43,7 @@ meteroa/
 │       ├── components/    # FHTabbar 扇形菜单、FHHeader、FHChart、FHMention 等
 │       ├── pages/         # 40+ 业务页面（H5 / 微信小程序 / Android/iOS App）
 │       └── utils/         # 统一 API 客户端与工具函数
-├── docs/                  # 集中放置的全部项目文档
+├── DEPLOYMENT.md          # 本地开发与 Docker 生产部署文档
 ├── docker-compose.build.yml
 ├── docker-compose.prod.yml
 ├── deploy.sh              # Linux / NAS 生产 Docker 一键运维脚本
@@ -88,4 +84,4 @@ chmod +x deploy.sh
 ./deploy.sh up
 ```
 
-启动后统一通过 Nginx 网关 `http://<服务器IP>:89` 访问管理后台，移动端在登录页「服务器地址」填入 `http://<服务器IP>:89/api`。详细说明请参阅 [部署文档](./docs/部署文档.md)。
+启动后统一通过 Nginx 网关 `http://<服务器IP>:89` 访问管理后台，移动端在登录页「服务器地址」填入 `http://<服务器IP>:89/api`。详细说明请参阅 [部署文档](./DEPLOYMENT.md)。

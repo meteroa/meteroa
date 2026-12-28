@@ -94,12 +94,16 @@ async function handleBatchDelete() {
       ElMessage.error(res.msg || '批量删除失败')
     }
   } catch (err: any) {
-    if (err !== 'cancel') ElMessage.error('操作异常')
+    if (err !== 'cancel' && err !== 'close') ElMessage.error('操作异常')
   }
 }
 
 async function handleDelete(row: adminApi.AdminAccountingRow) {
-  await ElMessageBox.confirm(`确定删除该笔记账（¥${row.amount} · ${row.categoryName}）吗？`, '提示', { type: 'warning' })
+  try {
+    await ElMessageBox.confirm(`确定删除该笔记账（¥${row.amount} · ${row.categoryName}）吗？`, '提示', { type: 'warning' })
+  } catch {
+    return
+  }
   try {
     const res = await adminApi.deleteAccountingRecord(row.id)
     if (res.code === 200) { ElMessage.success('已删除'); load() }

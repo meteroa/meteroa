@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  const apiTarget = env.VITE_API_TARGET || 'http://localhost:8001'
+  const apiTarget = env.VITE_API_TARGET || 'http://127.0.0.1:8001'
 
   return {
     plugins: [vue(), tailwindcss()],

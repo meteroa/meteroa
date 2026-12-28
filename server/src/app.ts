@@ -24,8 +24,15 @@ app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
 const uploadsDir = path.resolve(process.cwd(), 'uploads');
-app.use('/uploads', express.static(uploadsDir));
-app.use('/api/uploads', express.static(uploadsDir));
+const staticUploadOptions = {
+  dotfiles: 'deny' as const,
+  index: false,
+  setHeaders: (res: express.Response) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+  },
+};
+app.use('/uploads', express.static(uploadsDir, staticUploadOptions));
+app.use('/api/uploads', express.static(uploadsDir, staticUploadOptions));
 app.set('etag', false);
 
 // 业务 API 全局禁用客户端与代理/CDN 缓存，保障管理数据实时强一致性

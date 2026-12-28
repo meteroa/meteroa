@@ -32,8 +32,61 @@ interface VisionOptions {
   temperature?: number;
 }
 
-// AI 外部请求默认超时（毫秒），防止无响应连接长期挂起拖垮事件循环
-const AI_FETCH_TIMEOUT_MS = Number(process.env.AI_FETCH_TIMEOUT_MS) || 90_000;
+// AI 外部请求默认超时（毫秒）：默认 180s，兼容长文本与推理模型思考耗时
+const AI_FETCH_TIMEOUT_MS = Math.max(15_000, Number(process.env.AI_FETCH_TIMEOUT_MS) || 180_000);
+const AI_MAX_RETRIES = 2;
+
+/**
+ * 清理文本中可能破坏上游 JSON 解析的孤立 UTF-16 代理对与 NUL 字符
+ */
+function sanitizeText(input: string): string {
+  if (typeof input !== 'string') return '';
+  let out = '';
+  for (let i = 0; i < input.length; i++) {
+    const code = input.charCodeAt(i);
+    if (code === 0) continue;
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = i + 1 < input.length ? input.charCodeAt(i + 1) : 0;
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        out += input[i] + input[i + 1];
+        i++;
+      }
+      continue;
+    }
+    if (code >= 0xdc00 && code <= 0xdfff) {
+      continue;
+    }
+    out += input[i];
+  }
+  return out;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function sanitizePayloadValue(val: any): any {
+  if (typeof val === 'string') return sanitizeText(val);
+  if (Array.isArray(val)) return val.map(sanitizePayloadValue);
+  if (val && typeof val === 'object') {
+    const cleaned: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(val)) {
+      // 不向接口透传 null/undefined 可选参数，防止部分网关报 400
+      if (v === undefined || v === null) continue;
+      cleaned[k] = sanitizePayloadValue(v);
+    }
+    return cleaned;
+  }
+  return val;
+}
+
+/**
+ * 判断是否为不支持自定义 temperature 的推理模型（o1/o3/o4/gpt-5/deepseek-r1 等）
+ */
+function isReasoningModel(model: string): boolean {
+  return /(?:^|\/)(?:o1|o3|o4|gpt-5|deepseek-r1)(?:[-_.\s]|$)/i.test(model || '');
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = AI_FETCH_TIMEOUT_MS): Promise<Response> {
   const controller = new AbortController();
@@ -45,53 +98,144 @@ async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = AI_F
   }
 }
 
+interface CompletionRequestOptions {
+  ai: { baseUrl: string; apiKey: string; model: string };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  messages: any[];
+  temperature?: number;
+  maxTokens?: number;
+  timeoutMs?: number;
+  serviceLabel?: string;
+}
+
+/**
+ * 统一的 OpenAI 兼容 /chat/completions 调用封装：
+ * - 自动过滤孤立 UTF-16 代理对与 null 可选参数
+ * - 推理模型自动省略 temperature
+ * - 429 / 5xx 指数退避重试；400/422 时剔除 temperature 降级重试一次
+ * - 校验 HTTP 200 体内嵌套的 error 对象与 finish_reason === 'length' 截断
+ */
+async function requestChatCompletions(opts: CompletionRequestOptions): Promise<string> {
+  const label = opts.serviceLabel || 'AI 服务';
+  const base = (opts.ai.baseUrl || '').replace(/\/+$/, '');
+  if (!base) {
+    throw new AppError(503, `${label}未配置 API 地址`);
+  }
+  const url = `${base}/chat/completions`;
+
+  const buildBody = (omitOptional: boolean): string => {
+    const payload: Record<string, unknown> = {
+      model: opts.ai.model,
+      messages: opts.messages,
+    };
+    if (!omitOptional && opts.temperature !== undefined && !isReasoningModel(opts.ai.model)) {
+      payload.temperature = opts.temperature;
+    }
+    if (opts.maxTokens !== undefined && opts.maxTokens > 0) {
+      payload.max_tokens = opts.maxTokens;
+    }
+    return JSON.stringify(sanitizePayloadValue(payload));
+  };
+
+  let omitOptional = false;
+  let res: Response | null = null;
+  let lastErrBody = '';
+
+  for (let attempt = 0; attempt <= AI_MAX_RETRIES; attempt++) {
+    try {
+      res = await fetchWithTimeout(
+        url,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${opts.ai.apiKey}`,
+          },
+          body: buildBody(omitOptional),
+        },
+        opts.timeoutMs ?? AI_FETCH_TIMEOUT_MS
+      );
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        throw new AppError(504, `${label}响应超时，请稍后重试`);
+      }
+      if (attempt < AI_MAX_RETRIES) {
+        await sleep(600 * Math.pow(2, attempt));
+        continue;
+      }
+      throw new AppError(502, `${label}请求失败: ${err instanceof Error ? err.message : '网络错误'}`);
+    }
+
+    if (res.ok) break;
+
+    lastErrBody = await res.text().catch(() => '');
+
+    // 400 / 422 且携带了 temperature 时，剔除可选参数降级重试一次（兼容不接受 temperature 的代理/模型）
+    if ((res.status === 400 || res.status === 422) && !omitOptional && opts.temperature !== undefined) {
+      omitOptional = true;
+      continue;
+    }
+
+    // 429 或 5xx 指数退避重试
+    if ((res.status === 429 || res.status >= 500) && attempt < AI_MAX_RETRIES) {
+      const retryAfterSec = Number(res.headers.get('retry-after'));
+      const delayMs =
+        Number.isFinite(retryAfterSec) && retryAfterSec > 0 && retryAfterSec <= 10
+          ? retryAfterSec * 1000
+          : 600 * Math.pow(2, attempt);
+      await sleep(delayMs);
+      continue;
+    }
+
+    const snippet = lastErrBody.replace(/\s+/g, ' ').slice(0, 160);
+    throw new AppError(502, `${label}响应异常 (HTTP ${res.status})${snippet ? `: ${snippet}` : ''}`);
+  }
+
+  if (!res || !res.ok) {
+    throw new AppError(502, `${label}响应异常`);
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const data: any = await res.json().catch(() => null);
+  if (!data || typeof data !== 'object') {
+    throw new AppError(502, `${label}返回非 JSON 响应`);
+  }
+
+  // 部分中转网关在 HTTP 200 体内返回 { error: { message } }
+  if (data.error) {
+    const errMsg = typeof data.error === 'string' ? data.error : data.error.message || JSON.stringify(data.error);
+    throw new AppError(502, `${label}返回错误: ${String(errMsg).slice(0, 180)}`);
+  }
+
+  const choice = data.choices?.[0];
+  if (choice?.finish_reason === 'length') {
+    throw new AppError(502, `${label}输出因达到长度上限被截断，请缩短输入后重试`);
+  }
+
+  const content = choice?.message?.content;
+  if (!content || typeof content !== 'string') {
+    throw new AppError(502, `${label}返回为空`);
+  }
+  return content.trim();
+}
+
 /**
  * 调用通用 OpenAI 兼容 /chat/completions 接口。
- * 密钥只存在服务端 .env，不暴露给客户端。
+ * 密钥只存在服务端 .env 或 DB，不暴露给客户端。
  */
 export async function callChatCompletion(opts: ChatOptions): Promise<string> {
   const ai = await getAiConfig();
   if (!ai.apiKey) {
     throw new AppError(503, 'AI 未配置：请在服务端 .env 或管理后台设置 API Key');
   }
-  const base = (ai.baseUrl || '').replace(/\/+$/, '');
-  const url = `${base}/chat/completions`;
-
-  let res: Response;
-  try {
-    res = await fetchWithTimeout(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${ai.apiKey}`,
-      },
-      body: JSON.stringify({
-        model: ai.model,
-        messages: [
-          { role: 'system', content: opts.system },
-          { role: 'user', content: opts.user },
-        ],
-        temperature: opts.temperature ?? 0.3,
-      }),
-    });
-  } catch (err) {
-    if (err instanceof Error && err.name === 'AbortError') {
-      throw new AppError(504, 'AI 服务响应超时，请稍后重试');
-    }
-    throw new AppError(502, `AI 服务请求失败: ${err instanceof Error ? err.message : '网络错误'}`);
-  }
-
-  if (!res.ok) {
-    throw new AppError(502, `AI 服务响应异常 (HTTP ${res.status})`);
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const data: any = await res.json().catch(() => null);
-  const content = data?.choices?.[0]?.message?.content;
-  if (!content || typeof content !== 'string') {
-    throw new AppError(502, 'AI 服务返回为空');
-  }
-  return content.trim();
+  return requestChatCompletions({
+    ai,
+    messages: [
+      { role: 'system', content: opts.system },
+      { role: 'user', content: opts.user },
+    ],
+    temperature: opts.temperature ?? 0.3,
+  });
 }
 
 /**
@@ -102,41 +246,48 @@ export async function callChatMessages(messages: ChatMessage[], temperature = 0.
   if (!ai.apiKey) {
     throw new AppError(503, 'AI 未配置：请在服务端 .env 或管理后台设置 API Key');
   }
-  const base = (ai.baseUrl || '').replace(/\/+$/, '');
-  const url = `${base}/chat/completions`;
+  return requestChatCompletions({
+    ai,
+    messages,
+    temperature,
+  });
+}
 
-  let res: Response;
-  try {
-    res = await fetchWithTimeout(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${ai.apiKey}`,
-      },
-      body: JSON.stringify({
-        model: ai.model,
-        messages,
-        temperature,
-      }),
-    });
-  } catch (err) {
-    if (err instanceof Error && err.name === 'AbortError') {
-      throw new AppError(504, 'AI 服务响应超时，请稍后重试');
-    }
-    throw new AppError(502, `AI 服务请求失败: ${err instanceof Error ? err.message : '网络错误'}`);
+/**
+ * 探测 AI 配置连通性（用于管理后台「测试连通性」按钮，支持测试未保存的表单值）。
+ */
+export async function testAiConnection(override?: {
+  baseUrl?: string;
+  apiKey?: string;
+  model?: string;
+}): Promise<{ ok: true; latencyMs: number; model: string; replyPreview: string }> {
+  const stored = await getAiConfig();
+  const nextApiKey =
+    override?.apiKey && override.apiKey.trim() && !override.apiKey.includes('****')
+      ? override.apiKey.trim()
+      : stored.apiKey;
+  const ai = {
+    baseUrl: override?.baseUrl?.trim() || stored.baseUrl,
+    apiKey: nextApiKey,
+    model: override?.model?.trim() || stored.model,
+  };
+  if (!ai.apiKey) {
+    throw new AppError(400, '尚未填写 API Key，无法测试连通性');
   }
-
-  if (!res.ok) {
-    throw new AppError(502, `AI 服务响应异常 (HTTP ${res.status})`);
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const data: any = await res.json().catch(() => null);
-  const content = data?.choices?.[0]?.message?.content;
-  if (!content || typeof content !== 'string') {
-    throw new AppError(502, 'AI 服务返回为空');
-  }
-  return content.trim();
+  const startedAt = Date.now();
+  const reply = await requestChatCompletions({
+    ai,
+    messages: [{ role: 'user', content: 'Reply with OK only.' }],
+    maxTokens: 16,
+    timeoutMs: 25_000,
+    serviceLabel: 'AI 连通性测试',
+  });
+  return {
+    ok: true,
+    latencyMs: Date.now() - startedAt,
+    model: ai.model,
+    replyPreview: reply.slice(0, 60),
+  };
 }
 
 // 解析 /uploads/ 相对路径时强制限制在 uploads 目录内，防止 ../ 路径穿越读取任意文件
@@ -188,7 +339,7 @@ export async function resolveImageToDataUrl(imageUrl: string): Promise<string> {
           .jpeg({ quality: 80 })
           .toBuffer();
         return `data:image/jpeg;base64,${compressed.toString('base64')}`;
-      } catch (err) {
+      } catch {
         const raw = fs.readFileSync(absPath);
         return `data:image/jpeg;base64,${raw.toString('base64')}`;
       }
@@ -196,7 +347,9 @@ export async function resolveImageToDataUrl(imageUrl: string): Promise<string> {
   }
 
   // 3. 如果是本地绝对路径或当前目录下文件（同样限制在 uploads 目录内，防穿越）
-  const withinUploads = resolveUploadPath(path.isAbsolute(imageUrl) ? path.relative(path.resolve(process.cwd(), 'uploads'), imageUrl) : imageUrl);
+  const withinUploads = resolveUploadPath(
+    path.isAbsolute(imageUrl) ? path.relative(path.resolve(process.cwd(), 'uploads'), imageUrl) : imageUrl
+  );
   if (withinUploads && fs.existsSync(withinUploads)) {
     try {
       const compressed = await sharp(withinUploads)
@@ -239,11 +392,10 @@ export async function callVisionCompletion(opts: VisionOptions): Promise<string>
   if (!ai.apiKey) {
     throw new AppError(503, 'AI 未配置：请在服务端 .env 或管理后台设置 API Key');
   }
-  const base = (ai.baseUrl || '').replace(/\/+$/, '');
-  const url = `${base}/chat/completions`;
 
   const finalImageUrl = await resolveImageToDataUrl(opts.imageUrl);
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const messages: any[] = [];
   if (opts.system) {
     messages.push({ role: 'system', content: opts.system });
@@ -261,40 +413,12 @@ export async function callVisionCompletion(opts: VisionOptions): Promise<string>
     ],
   });
 
-  let res: Response;
-  try {
-    res = await fetchWithTimeout(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${ai.apiKey}`,
-      },
-      body: JSON.stringify({
-        model: ai.model,
-        messages,
-        temperature: opts.temperature ?? 0.2,
-      }),
-    });
-  } catch (err) {
-    if (err instanceof Error && err.name === 'AbortError') {
-      throw new AppError(504, '视觉 AI 服务响应超时，请稍后重试');
-    }
-    throw new AppError(502, `视觉 AI 服务请求失败: ${err instanceof Error ? err.message : '网络错误'}`);
-  }
-
-  if (!res.ok) {
-    const errText = await res.text().catch(() => '');
-    console.error('[SenseNova Vision Error]', res.status, errText);
-    throw new AppError(502, `视觉 AI 服务响应异常 (HTTP ${res.status}): ${errText.slice(0, 150)}`);
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const data: any = await res.json().catch(() => null);
-  const content = data?.choices?.[0]?.message?.content;
-  if (!content || typeof content !== 'string') {
-    throw new AppError(502, '视觉 AI 服务返回为空');
-  }
-  return content.trim();
+  return requestChatCompletions({
+    ai,
+    messages,
+    temperature: opts.temperature ?? 0.2,
+    serviceLabel: '视觉 AI 服务',
+  });
 }
 
 /**

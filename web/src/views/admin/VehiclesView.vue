@@ -242,7 +242,11 @@ async function saveVehicle() {
 }
 
 async function handleArchiveVehicle(row: adminApi.AdminVehicleRow) {
-  await ElMessageBox.confirm(`确定归档车辆「${row.name}」吗？归档后前端车辆列表将隐藏此车，历史加油、费用与日志数据完整保留。`, '归档确认', { type: 'warning' })
+  try {
+    await ElMessageBox.confirm(`确定归档车辆「${row.name}」吗？归档后前端车辆列表将隐藏此车，历史加油、费用与日志数据完整保留。`, '归档确认', { type: 'warning' })
+  } catch {
+    return
+  }
   try {
     const res = await adminApi.deleteVehicle(row.id, { hard: false })
     if (res.code === 200) {
@@ -250,7 +254,7 @@ async function handleArchiveVehicle(row: adminApi.AdminVehicleRow) {
       loadVehicles()
     } else ElMessage.error(res.msg || '操作失败')
   } catch (err: any) {
-    if (err !== 'cancel') ElMessage.error('网络错误')
+    if (err !== 'cancel' && err !== 'close') ElMessage.error('网络错误')
   }
 }
 
@@ -267,11 +271,15 @@ async function handleRestoreVehicle(row: adminApi.AdminVehicleRow) {
 }
 
 async function handleHardDeleteVehicle(row: adminApi.AdminVehicleRow) {
-  await ElMessageBox.confirm(
-    `⚠️ 警告：确定彻底删除车辆「${row.name}」吗？\n该操作将永久物理清除该车辆及其名下所有加油记录、费用账单、行车日志、同步删除关联的固定资产，并安全清理专属外观照片，不可撤销！`,
-    '彻底删除确认',
-    { type: 'error', confirmButtonText: '彻底删除', cancelButtonText: '取消' }
-  )
+  try {
+    await ElMessageBox.confirm(
+      `警告：确定彻底删除车辆「${row.name}」吗？\n该操作将永久物理清除该车辆及其名下所有加油记录、费用账单、行车日志、同步删除关联的固定资产，并安全清理专属外观照片，不可撤销！`,
+      '彻底删除确认',
+      { type: 'error', confirmButtonText: '彻底删除', cancelButtonText: '取消' }
+    )
+  } catch {
+    return
+  }
   try {
     const res = await adminApi.deleteVehicle(row.id, { hard: true })
     if (res.code === 200) {
@@ -279,7 +287,7 @@ async function handleHardDeleteVehicle(row: adminApi.AdminVehicleRow) {
       loadVehicles()
     } else ElMessage.error(res.msg || '操作失败')
   } catch (err: any) {
-    if (err !== 'cancel') ElMessage.error('网络错误')
+    if (err !== 'cancel' && err !== 'close') ElMessage.error('网络错误')
   }
 }
 
@@ -307,7 +315,7 @@ async function handleBatchDeleteVehicles() {
       ElMessage.error(res.msg || '批量删除失败')
     }
   } catch (err: any) {
-    if (err !== 'cancel') ElMessage.error('操作异常')
+    if (err !== 'cancel' && err !== 'close') ElMessage.error('操作异常')
   }
 }
 
@@ -344,11 +352,15 @@ function onFuelReset() {
 async function handleBatchDeleteFuel() {
   if (!selectedFuel.value.length) return
   const count = selectedFuel.value.length
-  await ElMessageBox.confirm(`确定批量删除选中的 ${count} 条加油记录吗？`, '批量删除确认', {
-    type: 'warning',
-    confirmButtonText: '确定批量删除',
-    cancelButtonText: '取消',
-  })
+  try {
+    await ElMessageBox.confirm(`确定批量删除选中的 ${count} 条加油记录吗？`, '批量删除确认', {
+      type: 'warning',
+      confirmButtonText: '确定批量删除',
+      cancelButtonText: '取消',
+    })
+  } catch {
+    return
+  }
   try {
     const ids = selectedFuel.value.map(f => f.id)
     const res = await adminApi.deleteFuel(ids)
@@ -430,7 +442,11 @@ async function saveFuel() {
 }
 
 async function deleteFuel(row: adminApi.AdminFuelRow) {
-  await ElMessageBox.confirm(`确定删除 ${row.fuelDate} 的加油记录吗？`, '提示', { type: 'warning' })
+  try {
+    await ElMessageBox.confirm(`确定删除 ${row.fuelDate} 的加油记录吗？`, '提示', { type: 'warning' })
+  } catch {
+    return
+  }
   try {
     const res = await adminApi.deleteFuel(row.id)
     if (res.code === 200) {
@@ -475,11 +491,15 @@ function onExpReset() {
 async function handleBatchDeleteExpenses() {
   if (!selectedExpenses.value.length) return
   const count = selectedExpenses.value.length
-  await ElMessageBox.confirm(`确定批量删除选中的 ${count} 条车辆费用吗？`, '批量删除确认', {
-    type: 'warning',
-    confirmButtonText: '确定批量删除',
-    cancelButtonText: '取消',
-  })
+  try {
+    await ElMessageBox.confirm(`确定批量删除选中的 ${count} 条车辆费用吗？`, '批量删除确认', {
+      type: 'warning',
+      confirmButtonText: '确定批量删除',
+      cancelButtonText: '取消',
+    })
+  } catch {
+    return
+  }
   try {
     const ids = selectedExpenses.value.map(e => e.id)
     const res = await adminApi.deleteVehicleExpense(ids)
@@ -559,7 +579,11 @@ async function saveExpense() {
 }
 
 async function deleteExpense(row: adminApi.AdminVehicleExpenseRow) {
-  await ElMessageBox.confirm(`确定删除费用「${row.title || row.expenseType}」吗？`, '提示', { type: 'warning' })
+  try {
+    await ElMessageBox.confirm(`确定删除费用「${row.title || row.expenseType}」吗？`, '提示', { type: 'warning' })
+  } catch {
+    return
+  }
   try {
     const res = await adminApi.deleteVehicleExpense(row.id)
     if (res.code === 200) {
@@ -603,11 +627,15 @@ function onLogReset() {
 async function handleBatchDeleteLogs() {
   if (!selectedLogs.value.length) return
   const count = selectedLogs.value.length
-  await ElMessageBox.confirm(`确定批量删除选中的 ${count} 条车辆日志吗？`, '批量删除确认', {
-    type: 'warning',
-    confirmButtonText: '确定批量删除',
-    cancelButtonText: '取消',
-  })
+  try {
+    await ElMessageBox.confirm(`确定批量删除选中的 ${count} 条车辆日志吗？`, '批量删除确认', {
+      type: 'warning',
+      confirmButtonText: '确定批量删除',
+      cancelButtonText: '取消',
+    })
+  } catch {
+    return
+  }
   try {
     const ids = selectedLogs.value.map(l => l.id)
     const res = await adminApi.deleteVehicleLog(ids)
@@ -685,7 +713,11 @@ async function saveLog() {
 }
 
 async function deleteLog(row: adminApi.AdminVehicleLogRow) {
-  await ElMessageBox.confirm(`确定删除日志「${row.title}」吗？`, '提示', { type: 'warning' })
+  try {
+    await ElMessageBox.confirm(`确定删除日志「${row.title}」吗？`, '提示', { type: 'warning' })
+  } catch {
+    return
+  }
   try {
     const res = await adminApi.deleteVehicleLog(row.id)
     if (res.code === 200) {
@@ -748,7 +780,7 @@ onMounted(() => {
             <el-button v-if="selectedVehicles.length > 0" type="danger" plain @click="handleBatchDeleteVehicles">
               批量彻底删除 ({{ selectedVehicles.length }})
             </el-button>
-            <el-button type="primary" class="!bg-[#07c160] hover:!bg-[#059050] !border-none" @click="openVCreate">
+            <el-button type="primary" class="!bg-[#059669] hover:!bg-[#047857] !border-none" @click="openVCreate">
               + 新增车辆
             </el-button>
           </div>
@@ -890,7 +922,7 @@ onMounted(() => {
             <el-button v-if="selectedFuel.length > 0" type="danger" plain @click="handleBatchDeleteFuel">
               批量删除 ({{ selectedFuel.length }})
             </el-button>
-            <el-button type="primary" class="!bg-[#07c160] hover:!bg-[#059050] !border-none" @click="openFuelCreate">
+            <el-button type="primary" class="!bg-[#059669] hover:!bg-[#047857] !border-none" @click="openFuelCreate">
               + 新增加油记录
             </el-button>
           </div>
@@ -978,7 +1010,7 @@ onMounted(() => {
             <el-button v-if="selectedExpenses.length > 0" type="danger" plain @click="handleBatchDeleteExpenses">
               批量删除 ({{ selectedExpenses.length }})
             </el-button>
-            <el-button type="primary" class="!bg-[#07c160] hover:!bg-[#059050] !border-none" @click="openExpCreate">
+            <el-button type="primary" class="!bg-[#059669] hover:!bg-[#047857] !border-none" @click="openExpCreate">
               + 新增费用
             </el-button>
           </div>
@@ -1059,7 +1091,7 @@ onMounted(() => {
             <el-button v-if="selectedLogs.length > 0" type="danger" plain @click="handleBatchDeleteLogs">
               批量删除 ({{ selectedLogs.length }})
             </el-button>
-            <el-button type="primary" class="!bg-[#07c160] hover:!bg-[#059050] !border-none" @click="openLogCreate">
+            <el-button type="primary" class="!bg-[#059669] hover:!bg-[#047857] !border-none" @click="openLogCreate">
               + 新增日志
             </el-button>
           </div>
@@ -1110,28 +1142,28 @@ onMounted(() => {
       <div class="flex border-b border-slate-200 mb-5 pb-1 gap-2 text-xs">
         <button
           class="px-3 py-1.5 rounded-lg font-medium transition"
-          :class="vActiveSection === 'basic' ? 'bg-[#07c160] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'"
+          :class="vActiveSection === 'basic' ? 'bg-[#059669] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'"
           @click="vActiveSection = 'basic'"
         >
           1. 基础与型号
         </button>
         <button
           class="px-3 py-1.5 rounded-lg font-medium transition"
-          :class="vActiveSection === 'energy' ? 'bg-[#07c160] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'"
+          :class="vActiveSection === 'energy' ? 'bg-[#059669] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'"
           @click="vActiveSection = 'energy'"
         >
           2. 能耗与运行
         </button>
         <button
           class="px-3 py-1.5 rounded-lg font-medium transition"
-          :class="vActiveSection === 'asset' ? 'bg-[#07c160] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'"
+          :class="vActiveSection === 'asset' ? 'bg-[#059669] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'"
           @click="vActiveSection = 'asset'"
         >
           3. 资产估值与合规
         </button>
         <button
           class="px-3 py-1.5 rounded-lg font-medium transition"
-          :class="vActiveSection === 'pics' ? 'bg-[#07c160] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'"
+          :class="vActiveSection === 'pics' ? 'bg-[#059669] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'"
           @click="vActiveSection = 'pics'"
         >
           4. 车辆外观照片
@@ -1243,7 +1275,7 @@ onMounted(() => {
 
             <!-- 上传按钮 -->
             <label
-              class="w-24 h-24 rounded-xl border-2 border-dashed border-slate-300 hover:border-[#07c160] flex flex-col items-center justify-center cursor-pointer transition text-slate-400 hover:text-[#07c160]"
+              class="w-24 h-24 rounded-xl border-2 border-dashed border-slate-300 hover:border-[#059669] flex flex-col items-center justify-center cursor-pointer transition text-slate-400 hover:text-[#059669]"
               :class="{ 'opacity-50 pointer-events-none': uploadLoading }"
             >
               <span class="text-2xl">{{ uploadLoading ? '⏳' : '+' }}</span>
@@ -1262,7 +1294,7 @@ onMounted(() => {
           <span class="text-xs text-slate-400">已对齐 H5 车辆及实物资产联动</span>
           <div class="space-x-2">
             <el-button @click="vDialog = false">取消</el-button>
-            <el-button type="primary" class="!bg-[#07c160] hover:!bg-[#059050] !border-none" @click="saveVehicle">
+            <el-button type="primary" class="!bg-[#059669] hover:!bg-[#047857] !border-none" @click="saveVehicle">
               保存车辆
             </el-button>
           </div>
@@ -1304,7 +1336,7 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <el-button @click="fuelDialog = false">取消</el-button>
-        <el-button type="primary" class="!bg-[#07c160] hover:!bg-[#059050] !border-none" @click="saveFuel">
+        <el-button type="primary" class="!bg-[#059669] hover:!bg-[#047857] !border-none" @click="saveFuel">
           保存
         </el-button>
       </template>
@@ -1341,7 +1373,7 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <el-button @click="expDialog = false">取消</el-button>
-        <el-button type="primary" class="!bg-[#07c160] hover:!bg-[#059050] !border-none" @click="saveExpense">
+        <el-button type="primary" class="!bg-[#059669] hover:!bg-[#047857] !border-none" @click="saveExpense">
           保存
         </el-button>
       </template>
@@ -1375,7 +1407,7 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <el-button @click="logDialog = false">取消</el-button>
-        <el-button type="primary" class="!bg-[#07c160] hover:!bg-[#059050] !border-none" @click="saveLog">
+        <el-button type="primary" class="!bg-[#059669] hover:!bg-[#047857] !border-none" @click="saveLog">
           保存
         </el-button>
       </template>

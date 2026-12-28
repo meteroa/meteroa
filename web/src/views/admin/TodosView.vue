@@ -71,7 +71,7 @@ async function handleBatchDelete() {
       ElMessage.error(res.msg || '批量删除失败')
     }
   } catch (err: any) {
-    if (err !== 'cancel') ElMessage.error('操作异常')
+    if (err !== 'cancel' && err !== 'close') ElMessage.error('操作异常')
   }
 }
 
@@ -101,7 +101,11 @@ function getDueUrgency(dueDate?: string, status?: number) {
 }
 
 async function handleDelete(row: adminApi.AdminTodoRow) {
-  await ElMessageBox.confirm(`确定删除待办「${row.title}」吗？`, '提示', { type: 'warning' })
+  try {
+    await ElMessageBox.confirm(`确定删除待办「${row.title}」吗？`, '提示', { type: 'warning' })
+  } catch {
+    return
+  }
   try {
     const res = await adminApi.deleteTodo(row.id)
     if (res.code === 200) {

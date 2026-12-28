@@ -110,7 +110,11 @@ function handleSelectionChange(val: adminApi.AdminAssetRow[]) {
 }
 
 async function handleArchive(row: adminApi.AdminAssetRow) {
-  await ElMessageBox.confirm(`确定归档资产「${row.name}」吗？归档后前端看板将隐藏此项，但关联明细与历史数据仍将保留。`, '归档确认', { type: 'warning' })
+  try {
+    await ElMessageBox.confirm(`确定归档资产「${row.name}」吗？归档后前端看板将隐藏此项，但关联明细与历史数据仍将保留。`, '归档确认', { type: 'warning' })
+  } catch {
+    return
+  }
   try {
     const res = await adminApi.deleteAsset(row.id, { hard: false })
     if (res.code === 200) {
@@ -118,7 +122,7 @@ async function handleArchive(row: adminApi.AdminAssetRow) {
       load()
     } else ElMessage.error(res.msg || '操作失败')
   } catch (err: any) {
-    if (err !== 'cancel') ElMessage.error('网络错误')
+    if (err !== 'cancel' && err !== 'close') ElMessage.error('网络错误')
   }
 }
 
@@ -135,11 +139,15 @@ async function handleRestore(row: adminApi.AdminAssetRow) {
 }
 
 async function handleHardDelete(row: adminApi.AdminAssetRow) {
-  await ElMessageBox.confirm(
-    `⚠️ 警告：确定彻底删除资产「${row.name}」吗？\n该操作将物理删除资产数据，并自动检测清理关联的专属附件与照片文件（若被其他业务共享则安全保留），不可恢复！`,
-    '彻底删除确认',
-    { type: 'error', confirmButtonText: '彻底删除', cancelButtonText: '取消' }
-  )
+  try {
+    await ElMessageBox.confirm(
+      `警告：确定彻底删除资产「${row.name}」吗？\n该操作将物理删除资产数据，并自动检测清理关联的专属附件与照片文件（若被其他业务共享则安全保留），不可恢复！`,
+      '彻底删除确认',
+      { type: 'error', confirmButtonText: '彻底删除', cancelButtonText: '取消' }
+    )
+  } catch {
+    return
+  }
   try {
     const res = await adminApi.deleteAsset(row.id, { hard: true })
     if (res.code === 200) {
@@ -147,7 +155,7 @@ async function handleHardDelete(row: adminApi.AdminAssetRow) {
       load()
     } else ElMessage.error(res.msg || '操作失败')
   } catch (err: any) {
-    if (err !== 'cancel') ElMessage.error('网络错误')
+    if (err !== 'cancel' && err !== 'close') ElMessage.error('网络错误')
   }
 }
 
@@ -170,7 +178,7 @@ async function handleBatchDelete() {
       ElMessage.error(res.msg || '批量删除失败')
     }
   } catch (err: any) {
-    if (err !== 'cancel') ElMessage.error('操作异常')
+    if (err !== 'cancel' && err !== 'close') ElMessage.error('操作异常')
   }
 }
 
@@ -378,7 +386,7 @@ onMounted(() => {
           <el-button v-if="selectedRows.length > 0" type="danger" plain @click="handleBatchDelete">
             批量彻底删除 ({{ selectedRows.length }})
           </el-button>
-          <el-button type="primary" class="!bg-[#07c160] hover:!bg-[#059050] !border-none" @click="openCreate">
+          <el-button type="primary" class="!bg-[#059669] hover:!bg-[#047857] !border-none" @click="openCreate">
             + 新增资产
           </el-button>
         </div>
@@ -516,7 +524,7 @@ onMounted(() => {
               </button>
             </div>
             <label
-              class="w-16 h-16 rounded-lg border-2 border-dashed border-slate-300 hover:border-[#07c160] flex flex-col items-center justify-center cursor-pointer transition text-slate-400 hover:text-[#07c160]"
+              class="w-16 h-16 rounded-lg border-2 border-dashed border-slate-300 hover:border-[#059669] flex flex-col items-center justify-center cursor-pointer transition text-slate-400 hover:text-[#059669]"
               :class="{ 'opacity-50 pointer-events-none': uploadLoading }"
             >
               <span class="text-xl">{{ uploadLoading ? '⏳' : '+' }}</span>
@@ -528,7 +536,7 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" class="!bg-[#07c160] hover:!bg-[#059050] !border-none" @click="save">
+        <el-button type="primary" class="!bg-[#059669] hover:!bg-[#047857] !border-none" @click="save">
           保存
         </el-button>
       </template>

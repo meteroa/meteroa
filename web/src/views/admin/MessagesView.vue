@@ -41,7 +41,11 @@ async function save() {
   } catch { ElMessage.error('网络错误') }
 }
 async function handleDelete(row: adminApi.AdminMessageRow) {
-  await ElMessageBox.confirm(`确定删除该留言吗？`, '提示', { type: 'warning' })
+  try {
+    await ElMessageBox.confirm(`确定删除该留言吗？`, '提示', { type: 'warning' })
+  } catch {
+    return
+  }
   try {
     const res = await adminApi.deleteMessage(row.id)
     if (res.code === 200) { ElMessage.success('已删除'); load() } else ElMessage.error(res.msg || '操作失败')

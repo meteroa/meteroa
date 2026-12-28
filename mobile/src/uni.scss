@@ -1,39 +1,65 @@
 :root {
-  /* WeChat Design System Tokens */
-  --fh-bg-page: #f6f7f8;
-  --fh-bg-canvas: #ededed;
+  /* OpenDesign Forest Jade × Warm Mist Design System Tokens */
+  --fh-bg-page: #f3f5f4;
+  --fh-bg-canvas: #ebefed;
   --fh-bg-card: #ffffff;
-  --fh-bg-surface: #f7f7f7;
-  --fh-bg-soft: rgba(7, 193, 96, 0.06);
-  --fh-bg-muted: rgba(0, 0, 0, 0.04);
-  --fh-bg-hero: linear-gradient(135deg, #e8f8f0 0%, #f4fbf7 50%, #ffffff 100%);
-  
-  --fh-text-primary: #1a1a1a;
-  --fh-text-secondary: #555555;
-  --fh-text-muted: #888888;
-  --fh-text-link: #576b95;
-  
-  --fh-line: #e0e0e0;
-  --fh-line-soft: #eeeeee;
-  
-  --fh-green: #07c160;
-  --fh-green-hover: #10b160;
-  --fh-green-active: #059050;
-  --fh-green-soft: #e6f8ef;
-  
-  --fh-red: #fa5151;
-  --fh-red-soft: #fde8e8;
-  --fh-orange: #fab702;
-  --fh-blue: #576b95;
-  --fh-blue-soft: #edf2fc;
-  
-  --fh-radius-xs: 8rpx;
-  --fh-radius-sm: 16rpx;
-  --fh-radius-md: 24rpx;
-  --fh-radius-lg: 32rpx;
-  --fh-radius-pill: 999rpx;
-  
-  --fh-shadow-sm: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
-  --fh-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06);
-}
+  --fh-bg-surface: #f8faf9;
+  --fh-bg-glass: rgba(255, 255, 255, 0.88);
+  --fh-bg-soft: rgba(5, 150, 105, 0.08);
+  --fh-bg-muted: rgba(20, 33, 28, 0.04);
+  --fh-bg-hero: linear-gradient(145deg, #0ea76b 0%, #059669 58%, #047857 100%);
+  --fh-bg-dark-hero: linear-gradient(155deg, #12211c 0%, #192e27 65%, #111e19 100%);
 
+  --fh-text-primary: #14211c;
+  --fh-text-secondary: #465851;
+  --fh-text-muted: #63756e;
+  --fh-text-link: #047857;
+
+  --fh-line: rgba(20, 33, 28, 0.10);
+  --fh-line-soft: rgba(20, 33, 28, 0.06);
+  --fh-brand-border: rgba(5, 150, 105, 0.22);
+
+  --fh-green: #059669;
+  --fh-green-light: #0ea76b;
+  --fh-green-hover: #047857;
+  --fh-green-active: #065f46;
+  --fh-green-soft: #eefaf4;
+
+  --fh-ev: #0d9488;
+  --fh-ev-soft: rgba(13, 148, 136, 0.12);
+  --fh-ice: #d97706;
+  --fh-ice-soft: rgba(217, 119, 6, 0.12);
+
+  --fh-red: #e5484d;
+  --fh-red-soft: rgba(229, 72, 77, 0.10);
+  --fh-orange: #d97706;
+  --fh-blue: #2563eb;
+  --fh-blue-soft: rgba(37, 99, 235, 0.10);
+
+  --fh-radius-xs: 12rpx;
+  --fh-radius-sm: 20rpx;
+  --fh-radius-md: 28rpx;
+  --fh-radius-lg: 36rpx;
+  --fh-radius-xl: 48rpx;
+  --fh-radius-pill: 999rpx;
+
+  --fh-shadow-xs: 0 2rpx 6rpx rgba(16, 30, 24, 0.04), inset 0 2rpx 0 rgba(255, 255, 255, 0.88);
+  --fh-shadow-sm: 0 2rpx 6rpx rgba(16, 30, 24, 0.03), 0 8rpx 22rpx -4rpx rgba(16, 30, 24, 0.06), inset 0 2rpx 0 rgba(255, 255, 255, 0.88);
+  --fh-shadow: 0 4rpx 10rpx rgba(16, 30, 24, 0.04), 0 18rpx 38rpx -10rpx rgba(16, 30, 24, 0.10);
+  --fh-shadow-brand: 0 8rpx 24rpx -4rpx rgba(5, 150, 105, 0.34), inset 0 2rpx 0 rgba(255, 255, 255, 0.28);
+
+  --fh-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --fh-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --fh-ease-spring: cubic-bezier(0.34, 1.42, 0.64, 1);
+
+  /* 9-tier semantic z-index scale (UI-COMP-004) */
+  --z-index-base: 1;
+  --z-index-dropdown: 100;
+  --z-index-sticky: 200;
+  --z-index-fixed: 300;
+  --z-index-modal-backdrop: 400;
+  --z-index-modal: 500;
+  --z-index-popover: 600;
+  --z-index-tooltip: 700;
+  --z-index-toast: 1000;
+}

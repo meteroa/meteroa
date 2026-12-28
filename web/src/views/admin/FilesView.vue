@@ -289,7 +289,7 @@ async function handleDelete(row: adminApi.AdminFileRow) {
       ElMessage.error(res.msg || '操作失败')
     }
   } catch (err: any) {
-    if (err !== 'cancel') ElMessage.error('网络错误')
+    if (err !== 'cancel' && err !== 'close') ElMessage.error('网络错误')
   }
 }
 
@@ -317,7 +317,7 @@ async function handleBatchDelete() {
       ElMessage.error(res.msg || '批量删除失败')
     }
   } catch (err: any) {
-    if (err !== 'cancel') ElMessage.error('操作异常')
+    if (err !== 'cancel' && err !== 'close') ElMessage.error('操作异常')
   }
 }
 
@@ -420,7 +420,7 @@ onMounted(() => {
         <el-table-column label="隐私状态" width="110">
           <template #default="{ row }">
             <el-tag :type="row.isPrivate === 1 ? 'warning' : 'success'" size="small">
-              {{ row.isPrivate === 1 ? '🔒 私密' : '🌐 家庭共享' }}
+              {{ row.isPrivate === 1 ? '私密' : '家庭共享' }}
             </el-tag>
           </template>
         </el-table-column>

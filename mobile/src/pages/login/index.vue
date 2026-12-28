@@ -201,16 +201,16 @@ async function handleLogin() {
 
 <style scoped>
 .login-page {
-  --accent: #07c160;
-  --accent-hover: #10b160;
-  --accent-active: #059050;
-  --bg: #f6f7f8;
+  --accent: #059669;
+  --accent-hover: #047857;
+  --accent-active: #065f46;
+  --bg: #f3f5f4;
   --surface: #ffffff;
-  --fg: #1a1a1a;
-  --muted: #555555;
-  --meta: #888888;
-  --danger: #fa5151;
-  --border: #e0e0e0;
+  --fg: #14211c;
+  --muted: #465851;
+  --meta: #63756e;
+  --danger: #e5484d;
+  --border: rgba(20, 33, 28, 0.10);
   --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Helvetica Neue", Helvetica, Arial, sans-serif;
 
   display: flex;
@@ -222,7 +222,10 @@ async function handleLogin() {
   position: relative;
   overflow: hidden;
   font-family: var(--font);
-  background: var(--bg);
+  background:
+    radial-gradient(circle at 20% 10%, rgba(5, 150, 105, 0.12), transparent 44%),
+    radial-gradient(circle at 86% 85%, rgba(13, 148, 136, 0.10), transparent 42%),
+    var(--bg);
   color: var(--fg);
   -webkit-font-smoothing: antialiased;
   box-sizing: border-box;
@@ -243,39 +246,40 @@ async function handleLogin() {
 
 /* Brand */
 .brand-hero {
-  padding: 40px 24px 32px;
+  padding: 40px 24px 26px;
   text-align: center;
-  animation: fadeUp .4s ease;
+  animation: fadeUp .38s cubic-bezier(0.23, 1, 0.32, 1);
   box-sizing: border-box;
 }
 .brand-logo {
   display: flex;
   justify-content: center;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 .brand-logo-img {
   width: 72px;
   height: 72px;
-  filter: drop-shadow(0 4px 16px rgba(31,190,107,.2));
+  border-radius: 20px;
+  filter: drop-shadow(0 8px 20px rgba(5, 150, 105, 0.24));
 }
 .brand-sub {
-  font-size: 14px;
-  color: var(--meta);
-  letter-spacing: .1em;
+  font-size: 13px;
+  color: var(--accent);
+  letter-spacing: .12em;
   text-transform: uppercase;
-  margin-bottom: 2px;
-  font-weight: 500;
+  margin-bottom: 4px;
+  font-weight: 700;
 }
 .brand-title {
   display: flex;
   justify-content: center;
   font-size: 32px;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: .02em;
   margin-bottom: 4px;
 }
 .brand-title .char-m {
-  color: #f5a623;
+  color: #d97706;
 }
 .brand-title .char-t {
   color: var(--accent);
@@ -286,32 +290,37 @@ async function handleLogin() {
 .brand-tagline {
   font-size: 13px;
   color: var(--muted);
-  margin-top: 8px;
-  letter-spacing: .02em;
+  margin-top: 6px;
+  letter-spacing: .03em;
 }
 
-/* Form */
+/* Form (OpenDesign Floating Card) */
 .form-wrap {
   flex: 1;
-  padding: 24px 20px 0;
+  padding: 0 18px 24px;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
 }
 .form-section {
-  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 24px 20px 22px;
+  box-shadow: 0 2px 6px rgba(16, 30, 24, 0.04), 0 16px 36px -12px rgba(16, 30, 24, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  animation: fadeUp .4s cubic-bezier(0.23, 1, 0.32, 1) .04s both;
 }
 
 .input-group {
-  margin-bottom: 20px;
-  animation: fadeUp .4s ease;
+  margin-bottom: 18px;
+  animation: fadeUp .38s cubic-bezier(0.23, 1, 0.32, 1);
 }
 .input-group:nth-child(2) {
   animation-delay: .06s;
 }
 .input-group .input-label {
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--muted);
   margin-bottom: 8px;
   display: block;
@@ -319,17 +328,18 @@ async function handleLogin() {
 .input-field {
   display: flex;
   align-items: center;
-  background: var(--surface);
+  background: #f8faf9;
   border: 1.5px solid var(--border);
-  border-radius: 12px;
+  border-radius: 14px;
   padding: 0 14px;
   height: 50px;
-  transition: border-color .2s ease, box-shadow .2s ease;
+  transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
   box-sizing: border-box;
 }
 .input-field:focus-within {
+  background: var(--surface);
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(31,190,107,.1);
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.16);
 }
 .custom-input {
   flex: 1;
@@ -343,8 +353,8 @@ async function handleLogin() {
   width: 100%;
 }
 .placeholder-style {
-  color: var(--meta);
-  font-size: 15px;
+  color: #99a8a2;
+  font-size: 14.5px;
 }
 .suffix {
   color: var(--meta);
@@ -360,22 +370,22 @@ async function handleLogin() {
 .login-btn {
   width: 100%;
   height: 52px;
-  border-radius: 12px;
-  background: var(--accent);
+  border-radius: 14px;
+  background: linear-gradient(135deg, #0ea76b 0%, #059669 60%, #047857 100%);
   color: #fff;
-  font-size: 17px;
-  font-weight: 600;
+  font-size: 16.5px;
+  font-weight: 700;
   border: none;
   cursor: pointer;
   font-family: var(--font);
-  transition: background .2s ease, transform .15s ease;
+  transition: filter .18s ease, transform .14s cubic-bezier(0.23, 1, 0.32, 1);
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  box-shadow: 0 4px 16px rgba(31,190,107,.25);
+  box-shadow: 0 8px 22px -4px rgba(5, 150, 105, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.28);
   margin-top: 8px;
-  animation: fadeUp .4s ease .12s both;
+  animation: fadeUp .4s cubic-bezier(0.23, 1, 0.32, 1) .12s both;
   line-height: normal;
   padding: 0;
 }
@@ -383,11 +393,11 @@ async function handleLogin() {
   border: none;
 }
 .login-btn:active {
-  background: var(--accent-hover);
-  transform: scale(.98);
+  filter: brightness(0.95);
+  transform: scale(.97);
 }
 .login-btn:disabled {
-  background: var(--border);
+  background: #d3dcd7;
   color: var(--meta);
   box-shadow: none;
   cursor: not-allowed;
@@ -415,8 +425,8 @@ async function handleLogin() {
 
 .form-footer {
   text-align: center;
-  padding: 32px 0 40px;
-  animation: fadeUp .4s ease .18s both;
+  padding: 24px 0 18px;
+  animation: fadeUp .4s cubic-bezier(0.23, 1, 0.32, 1) .18s both;
 }
 .register-link {
   font-size: 14px;
@@ -426,17 +436,17 @@ async function handleLogin() {
 }
 .register-link .strong {
   color: var(--accent);
-  font-weight: 600;
+  font-weight: 700;
   margin-left: 4px;
 }
 
 /* Server Section */
-.server-section { margin-top: 8px; animation: fadeUp .4s ease .24s both; }
+.server-section { margin-top: 4px; animation: fadeUp .4s cubic-bezier(0.23, 1, 0.32, 1) .24s both; }
 .server-toggle { display: flex; justify-content: center; align-items: center; gap: 6px; padding: 10px 0; cursor: pointer; }
 .server-toggle-text { font-size: 13px; color: var(--meta); }
-.server-toggle-arrow { font-size: 12px; color: var(--accent); font-weight: 600; }
-.server-body { padding: 0 0 12px; }
-.server-body .input-field { height: 44px; }
+.server-toggle-arrow { font-size: 12px; color: var(--accent); font-weight: 700; }
+.server-body { padding: 4px 0 12px; }
+.server-body .input-field { height: 44px; background: var(--surface); }
 .server-hint { display: block; margin-top: 8px; font-size: 12px; color: var(--meta); text-align: center; }
 
 /* Success Overlay */
@@ -444,7 +454,7 @@ async function handleLogin() {
   display: none;
   position: fixed;
   inset: 0;
-  background: var(--accent);
+  background: linear-gradient(150deg, #0ea76b 0%, #059669 55%, #047857 100%);
   z-index: 200;
   flex-direction: column;
   align-items: center;
@@ -455,17 +465,18 @@ async function handleLogin() {
 }
 .success-overlay.show {
   display: flex;
-  animation: successIn .4s ease;
+  animation: successIn .36s cubic-bezier(0.23, 1, 0.32, 1);
 }
 @keyframes successIn {
   from { opacity: 0; transform: scale(.95); }
   to { opacity: 1; transform: scale(1); }
 }
 .success-overlay .check {
-  width: 80px;
-  height: 80px;
-  border-radius: 50%;
-  background: rgba(255,255,255,.15);
+  width: 82px;
+  height: 82px;
+  border-radius: 26px;
+  background: rgba(255,255,255,.16);
+  border: 1.5px solid rgba(255,255,255,.32);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -474,12 +485,12 @@ async function handleLogin() {
 }
 .success-overlay .msg {
   font-size: 22px;
-  font-weight: 600;
+  font-weight: 700;
   margin-bottom: 8px;
 }
 .success-overlay .sub {
-  font-size: 15px;
-  opacity: .7;
+  font-size: 14.5px;
+  opacity: .8;
 }
 
 /* Toast */
@@ -488,19 +499,19 @@ async function handleLogin() {
   top: 60px;
   left: 50%;
   transform: translateX(-50%) translateY(-20px);
-  background: var(--danger);
-  color: #fff;
+  background: #14211c;
+  color: #f7faf8;
   padding: 12px 20px;
-  border-radius: 12px;
-  font-size: 14px;
+  border-radius: 14px;
+  font-size: 13.5px;
   font-weight: 500;
   opacity: 0;
-  transition: all .3s ease;
+  transition: all .24s cubic-bezier(0.23, 1, 0.32, 1);
   z-index: 300;
   pointer-events: none;
   max-width: 340px;
   text-align: center;
-  box-shadow: 0 4px 20px rgba(234,91,91,.25);
+  box-shadow: 0 12px 28px -6px rgba(10, 20, 16, 0.36);
 }
 .toast.show {
   opacity: 1;
@@ -514,12 +525,15 @@ async function handleLogin() {
 
 @media (prefers-color-scheme: dark) {
   .login-page {
-    --bg: #111214;
-    --surface: #1c1e22;
-    --fg: #e8eaed;
-    --muted: #9aa0a6;
-    --meta: #6b7278;
-    --border: #2d2f34;
+    --bg: #0f1916;
+    --surface: #172520;
+    --fg: #eef5f1;
+    --muted: #a8bfb6;
+    --meta: #7d968d;
+    --border: rgba(255, 255, 255, 0.10);
+  }
+  .input-field {
+    background: #121e1a;
   }
 }
 </style>

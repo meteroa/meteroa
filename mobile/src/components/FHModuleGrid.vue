@@ -215,7 +215,11 @@ function onCellClick(m: any, idx: number) {
   width: 100%;
   height: 150rpx;
   box-sizing: border-box;
-  transition: transform 0.12s ease;
+  transition: transform 0.14s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.fh-grid-cell:active {
+  transform: scale(0.93);
 }
 
 .fh-grid-cell-dragging {
@@ -230,7 +234,8 @@ function onCellClick(m: any, idx: number) {
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.06);
+  box-shadow: 0 8rpx 20rpx -6rpx rgba(16, 30, 24, 0.14), inset 0 2rpx 0 rgba(255, 255, 255, 0.32);
+  transition: transform 0.16s cubic-bezier(0.23, 1, 0.32, 1), box-shadow 0.16s ease;
 }
 
 .fh-grid-emoji {
@@ -239,14 +244,15 @@ function onCellClick(m: any, idx: number) {
 }
 
 .fh-grid-more-icon {
-  background: #f1f5f9;
-  color: #8f9499;
+  background: #ebefed;
+  color: #465851;
+  box-shadow: 0 4rpx 12rpx rgba(16, 30, 24, 0.06), inset 0 2rpx 0 rgba(255, 255, 255, 0.8);
 }
 
 .fh-grid-label {
-  font-size: 22rpx;
-  color: #555555;
-  font-weight: 500;
+  font-size: 23rpx;
+  color: #465851;
+  font-weight: 600;
   text-align: center;
   white-space: nowrap;
 }
@@ -272,7 +278,7 @@ function onCellClick(m: any, idx: number) {
 
 .fh-grid-float {
   position: fixed;
-  z-index: 1000;
+  z-index: var(--z-index-popover, 600);
   width: 96rpx;
   height: 96rpx;
   border-radius: 28rpx;

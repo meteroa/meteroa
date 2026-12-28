@@ -1,107 +1,217 @@
 @import "tailwindcss";
+@import "./styles/tokens.css";
 
 @theme {
-  --color-primary: #07c160;
-  --color-primary-dark: #059050;
-  --color-text-primary: #0f172a;
-  --color-text-secondary: #475569;
-  --color-text-muted: #94a3b8;
-  --color-bg-page: #f6f7f8;
+  --color-primary: #059669;
+  --color-primary-dark: #047857;
+  --color-text-primary: #14211c;
+  --color-text-secondary: #465851;
+  --color-text-muted: #63756e;
+  --color-bg-page: #f3f5f4;
   --color-bg-card: #ffffff;
-  --color-line: rgba(226, 232, 240, 0.8);
-  --color-danger: #ef4444;
-  --color-warning: #f59e0b;
-  --color-info: #3b82f6;
+  --color-line: rgba(20, 33, 28, 0.10);
+  --color-danger: #e5484d;
+  --color-warning: #d97706;
+  --color-info: #2563eb;
 }
 
-:root {
-  --el-color-primary: #07c160;
-  --el-color-primary-light-3: #52d490;
-  --el-color-primary-light-5: #83e0b0;
-  --el-color-primary-light-7: #b5edd0;
-  --el-color-primary-light-8: #dcf5e7;
-  --el-color-primary-light-9: #e6f8ef;
-  --el-color-primary-dark-2: #059050;
+body {
+  background-color: var(--mt-bg-canvas);
+  color: var(--mt-text-primary);
+  font-family: var(--mt-font-sans);
+  -webkit-font-smoothing: antialiased;
 }
 
-/* 现代化全局 Element Plus 样式精细化覆盖 */
+/* ==========================================================================
+   Element Plus 精细化视觉升级（对齐 OpenDesign 森屿玉绿 × 暖雾浅灰规范）
+   ========================================================================== */
 .el-card {
-  border-radius: 12px !important;
-  border-color: rgba(226, 232, 240, 0.8) !important;
-  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.04) !important;
-  transition: all 0.2s ease-in-out;
+  border-radius: var(--mt-radius-lg) !important;
+  border: 1px solid var(--mt-border-default) !important;
+  background-color: var(--mt-bg-surface) !important;
+  box-shadow: var(--mt-shadow-sm) !important;
+  transition:
+    transform var(--mt-dur-fast) var(--mt-ease-out),
+    box-shadow var(--mt-dur-fast) var(--mt-ease-out),
+    border-color var(--mt-dur-fast) ease;
 }
 
 .el-card:hover {
-  box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.06), 0 2px 4px -2px rgba(15, 23, 42, 0.04) !important;
+  border-color: var(--mt-brand-border) !important;
+  box-shadow: var(--mt-shadow-md) !important;
 }
 
 .el-card__body {
-  padding: 20px !important;
+  padding: 22px !important;
 }
 
-/* 表格视觉优化 */
+/* 表格视觉与等宽数字优化 */
 .el-table {
-  border-radius: 8px !important;
+  border-radius: var(--mt-radius-md) !important;
   overflow: hidden;
-  --el-table-header-bg-color: #f8fafc !important;
-  --el-table-header-text-color: #475569 !important;
-  --el-table-row-hover-bg-color: #f1f5f9 !important;
+  border: 1px solid var(--mt-border-subtle);
+  --el-table-header-bg-color: var(--mt-bg-surface-hover) !important;
+  --el-table-header-text-color: var(--mt-text-tertiary) !important;
+  --el-table-row-hover-bg-color: var(--mt-jade-50) !important;
+  --el-table-border-color: var(--mt-border-subtle) !important;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 .el-table th.el-table__cell {
   font-weight: 600 !important;
-  font-size: 13px !important;
+  font-size: 12.5px !important;
+  letter-spacing: 0.01em;
+  padding: 12px 0 !important;
 }
 
 .el-table td.el-table__cell {
-  font-size: 13px !important;
-  color: #334155;
+  font-size: 13.5px !important;
+  color: var(--mt-text-primary);
+  padding: 12px 0 !important;
+  transition: background-color 140ms ease;
 }
 
-/* 弹窗对话框美化 */
+/* 弹窗对话框美化与入场缩放动效 */
 .el-dialog {
-  border-radius: 14px !important;
+  border-radius: var(--mt-radius-xl) !important;
   overflow: hidden;
-  box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.15), 0 8px 10px -6px rgba(15, 23, 42, 0.1) !important;
+  border: 1px solid var(--mt-border-default);
+  box-shadow: var(--mt-shadow-lg) !important;
+  animation: mt-scale-in 220ms var(--mt-ease-out);
 }
 
 .el-dialog__header {
-  padding: 16px 20px !important;
+  padding: 18px 22px !important;
   margin-right: 0 !important;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--mt-border-subtle);
+  background-color: var(--mt-bg-surface);
 }
 
 .el-dialog__title {
-  font-size: 15px !important;
+  font-size: 15.5px !important;
   font-weight: 700 !important;
-  color: #0f172a !important;
+  color: var(--mt-text-primary) !important;
 }
 
 .el-dialog__body {
-  padding: 20px !important;
+  padding: 22px !important;
 }
 
 .el-dialog__footer {
-  padding: 14px 20px !important;
-  border-top: 1px solid #f1f5f9;
-  background-color: #fafbfc;
+  padding: 14px 22px !important;
+  border-top: 1px solid var(--mt-border-subtle);
+  background-color: var(--mt-bg-surface-hover);
 }
 
-/* 标签 Tag 美化 */
+/* 表单输入框与选择器 */
+.el-input__wrapper,
+.el-select__wrapper,
+.el-textarea__inner {
+  border-radius: var(--mt-radius-sm) !important;
+  box-shadow: 0 0 0 1px var(--mt-border-default) inset !important;
+  transition: box-shadow 160ms ease, background-color 160ms ease !important;
+}
+
+.el-input__wrapper.is-focus,
+.el-select__wrapper.is-focused,
+.el-textarea__inner:focus {
+  box-shadow: 0 0 0 1.5px var(--mt-brand-primary) inset, var(--mt-shadow-focus) !important;
+}
+
+/* 标签 Tag 与 Tabs 美化 */
 .el-tag {
-  border-radius: 6px !important;
-  font-weight: 500 !important;
+  border-radius: var(--mt-radius-full) !important;
+  font-weight: 600 !important;
+  padding-inline: 10px !important;
 }
 
-/* 按钮美化 */
+.el-tabs__item {
+  font-weight: 500 !important;
+  color: var(--mt-text-secondary) !important;
+  transition: color 180ms ease !important;
+}
+.el-tabs__item.is-active {
+  font-weight: 700 !important;
+  color: var(--mt-jade-700) !important;
+}
+.el-tabs__active-bar {
+  height: 3px !important;
+  border-radius: var(--mt-radius-full);
+  background: linear-gradient(90deg, var(--mt-jade-500), var(--mt-jade-700)) !important;
+}
+
+/* 按钮交互质感与微回弹 */
 .el-button {
-  border-radius: 8px !important;
-  font-weight: 500 !important;
+  border-radius: var(--mt-radius-sm) !important;
+  font-weight: 600 !important;
+  transition:
+    transform var(--mt-dur-press) var(--mt-ease-out),
+    background-color var(--mt-dur-fast) ease,
+    border-color var(--mt-dur-fast) ease,
+    box-shadow var(--mt-dur-fast) var(--mt-ease-out) !important;
 }
 
-/* 分页组件居中微调 */
+.el-button:active:not(.is-disabled) {
+  transform: scale(0.97);
+}
+
+.el-button--primary:not(.is-link):not(.is-plain) {
+  box-shadow: var(--mt-shadow-brand) !important;
+}
+
+/* 分页组件微调 */
 .el-pagination {
   --el-pagination-button-bg-color: transparent;
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.el-pagination.is-background .el-pager li.is-active {
+  background-color: var(--mt-brand-primary) !important;
+  border-radius: 8px;
+}
+
+/* 深色模式下 Element Plus 与 Tailwind 实用类自适应补强 */
+html[data-theme="dark"] .el-table {
+  --el-table-bg-color: var(--mt-bg-surface) !important;
+  --el-table-tr-bg-color: var(--mt-bg-surface) !important;
+  --el-table-header-bg-color: var(--mt-bg-surface-hover) !important;
+  --el-table-row-hover-bg-color: rgba(16, 185, 129, 0.10) !important;
+  background-color: var(--mt-bg-surface) !important;
+}
+html[data-theme="dark"] .el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell {
+  background-color: rgba(255, 255, 255, 0.02) !important;
+}
+html[data-theme="dark"] .el-input__wrapper,
+html[data-theme="dark"] .el-select__wrapper,
+html[data-theme="dark"] .el-textarea__inner {
+  background-color: var(--mt-bg-surface-hover) !important;
+  color: var(--mt-text-primary) !important;
+}
+html[data-theme="dark"] .el-dialog {
+  background-color: var(--mt-bg-surface) !important;
+}
+html[data-theme="dark"] .el-popper.is-light {
+  background-color: var(--mt-bg-elevated) !important;
+  border-color: var(--mt-border-default) !important;
+  color: var(--mt-text-primary) !important;
+}
+html[data-theme="dark"] .text-slate-800,
+html[data-theme="dark"] .text-slate-700,
+html[data-theme="dark"] .text-gray-900,
+html[data-theme="dark"] .text-gray-800 {
+  color: var(--mt-text-primary) !important;
+}
+html[data-theme="dark"] .text-slate-600,
+html[data-theme="dark"] .text-slate-500,
+html[data-theme="dark"] .text-gray-600 {
+  color: var(--mt-text-secondary) !important;
+}
+html[data-theme="dark"] .bg-slate-50,
+html[data-theme="dark"] .bg-slate-100,
+html[data-theme="dark"] .bg-white {
+  background-color: var(--mt-bg-surface-hover) !important;
+}
+html[data-theme="dark"] .border-slate-200,
+html[data-theme="dark"] .border-slate-200\/80 {
+  border-color: var(--mt-border-default) !important;
 }

@@ -287,7 +287,7 @@ onMounted(() => {
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.45);
-  z-index: 1200;
+  z-index: var(--z-index-popover, 600);
   align-items: flex-end;
   justify-content: center;
 }

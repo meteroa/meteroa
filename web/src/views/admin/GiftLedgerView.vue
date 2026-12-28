@@ -236,7 +236,10 @@ async function handleDeleteRecord(row: giftApi.GiftRecordItem) {
     ElMessage.success('删除成功')
     loadRecords()
     loadStats()
-  } catch {}
+  } catch (err: any) {
+    if (err === 'cancel' || err === 'close') return
+    ElMessage.error(err?.response?.data?.msg || '删除失败')
+  }
 }
 
 async function handleBatchDeleteRecords() {
@@ -253,7 +256,10 @@ async function handleBatchDeleteRecords() {
     selectedRecords.value = []
     loadRecords()
     loadStats()
-  } catch {}
+  } catch (err: any) {
+    if (err === 'cancel' || err === 'close') return
+    ElMessage.error(err?.response?.data?.msg || '批量删除失败')
+  }
 }
 
 // ── 亲友增删改 ──
@@ -321,7 +327,10 @@ async function handleDeletePerson(row: giftApi.GiftPersonItem) {
     ElMessage.success('删除成功')
     loadPersons()
     loadStats()
-  } catch {}
+  } catch (err: any) {
+    if (err === 'cancel' || err === 'close') return
+    ElMessage.error(err?.response?.data?.msg || '删除失败')
+  }
 }
 
 onMounted(() => {

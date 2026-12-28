@@ -3,19 +3,23 @@
     <!-- Overlay to close expanded menu -->
     <view v-if="expanded" class="fh-tabbar-overlay" @click="expanded = false"></view>
 
-    <!-- Horizontal Plus Menu (5 items, AI center) -->
+    <!-- Horizontal Plus Menu (5 items, AI center — OpenDesign Spring Fan-Out) -->
     <view class="fh-fab-menu" :class="{ active: expanded }">
       <!-- 加油 / 充电 -->
       <view class="fh-fab-item" @click="handleSubClick('refuel')">
-        <view class="fh-fab-circle bg-green">⛽</view>
+        <view class="fh-fab-circle bg-green">
+          <tm-icon name="car-line" size="46" color="#ffffff"></tm-icon>
+        </view>
         <text class="fh-fab-label">加油充电</text>
       </view>
       <!-- 记账 -->
       <view class="fh-fab-item" @click="handleSubClick('accounting')">
-        <view class="fh-fab-circle bg-blue">💰</view>
+        <view class="fh-fab-circle bg-blue">
+          <tm-icon name="wallet-line" size="46" color="#ffffff"></tm-icon>
+        </view>
         <text class="fh-fab-label">记账</text>
       </view>
-      <!-- AI 助手（居中突出，不透明藏青底 + 定稿法阵图标） -->
+      <!-- AI 助手（居中突出，森屿玉绿微光 + 定稿法阵图标） -->
       <view class="fh-fab-item ai" @click="handleSubClick('ai')">
         <view class="fh-fab-circle ai-circle">
           <FHAiLogo :size="56" />
@@ -24,12 +28,16 @@
       </view>
       <!-- 任务 -->
       <view class="fh-fab-item" @click="handleSubClick('todo')">
-        <view class="fh-fab-circle bg-purple">📋</view>
+        <view class="fh-fab-circle bg-purple">
+          <tm-icon name="todo-line" size="46" color="#ffffff"></tm-icon>
+        </view>
         <text class="fh-fab-label">任务</text>
       </view>
       <!-- 事件 -->
       <view class="fh-fab-item" @click="handleSubClick('log')">
-        <view class="fh-fab-circle bg-orange">🎉</view>
+        <view class="fh-fab-circle bg-orange">
+          <tm-icon name="calendar-event-line" size="46" color="#ffffff"></tm-icon>
+        </view>
         <text class="fh-fab-label">事件</text>
       </view>
     </view>
@@ -40,32 +48,32 @@
       v-model:activeIndex="currentIndex"
       :list="tabList"
       :out-index="plusIndex"
-      out-bg-color="#07c160"
+      out-bg-color="#059669"
       out-icon-color="white"
-      selected-color="#07c160"
+      selected-color="#059669"
       :show-top-border="true"
-      border-color="#e0e0e0"
+      border-color="rgba(20, 33, 28, 0.08)"
       @change="handleTabChange"
     >
       <template #out>
         <view class="fh-plus-btn" :class="{ 'is-active': expanded }" @click="expanded = !expanded">
-          <tm-icon :name="expanded ? 'close-line' : 'add-line'" size="60" color="white"></tm-icon>
+          <tm-icon name="add-line" size="56" color="white"></tm-icon>
         </view>
       </template>
       <!-- tab 图标：linear 风格用 RemixIcon 字体图标（须为子集内图标名），emoji 风格用系统表情 -->
       <template #item="{ isactive, children }">
-        <view class="fh-tab-item">
+        <view class="fh-tab-item" :class="{ 'is-active': isactive }">
           <view class="fh-tab-icon" :class="{ 'fh-tab-icon--linear': iconStyle === 'linear' }">
             <tm-icon
               v-if="iconStyle === 'linear'"
               :name="normalizeIconName(isactive ? toFilledIcon(children.icon) : children.icon)"
               size="44"
-              :color="isactive ? '#07c160' : '#9ca3af'"
+              :color="isactive ? '#059669' : '#63756e'"
             ></tm-icon>
             <template v-else>{{ tabIconEmoji(children.icon) }}</template>
             <view v-if="isMyTab(children) && unreadBadgeCount > 0" class="fh-tab-badge">{{ unreadBadgeCount > 99 ? '99+' : unreadBadgeCount }}</view>
           </view>
-          <text class="fh-tab-text" :style="{ color: isactive ? '#07c160' : '#9ca3af' }">{{ children.title }}</text>
+          <text class="fh-tab-text" :style="{ color: isactive ? '#059669' : '#63756e' }">{{ children.title }}</text>
         </view>
       </template>
     </tm-tabbar>
@@ -286,7 +294,7 @@ onMounted(() => {
 <style scoped>
 .fh-tabbar-wrapper {
   position: relative;
-  z-index: 100;
+  z-index: var(--z-index-modal, 500);
 }
 
 /* Enlarge tabbar icons */
@@ -295,7 +303,7 @@ onMounted(() => {
   margin-top: 8rpx !important;
 }
 
-/* 自定义 tab 项（emoji 图标） */
+/* 自定义 tab 项 */
 .fh-tab-item {
   width: 100%;
   height: 100%;
@@ -304,11 +312,19 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   gap: 8rpx;
+  transition: transform 0.14s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.fh-tab-item:active {
+  transform: scale(0.92);
+}
+.fh-tab-item.is-active .fh-tab-icon {
+  transform: translateY(-2rpx);
 }
 .fh-tab-icon {
   font-size: 44rpx;
   line-height: 1;
   position: relative;
+  transition: transform 0.2s cubic-bezier(0.34, 1.42, 0.64, 1);
 }
 
 /* 「我的」Tab 未读系统消息角标 */
@@ -321,13 +337,14 @@ onMounted(() => {
   line-height: 32rpx;
   padding: 0 10rpx;
   border-radius: 20rpx;
-  background: #fa5151;
+  background: #e5484d;
   color: #ffffff;
   font-size: 20rpx;
   font-weight: 700;
   text-align: center;
   box-sizing: border-box;
   border: 2rpx solid #ffffff;
+  box-shadow: 0 4rpx 10rpx rgba(229, 72, 77, 0.32);
 }
 
 /* linear 风格图标行高对齐（tm-icon 为内联 text 元素） */
@@ -338,7 +355,7 @@ onMounted(() => {
 }
 .fh-tab-text {
   font-size: 22rpx;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1;
 }
 
@@ -348,20 +365,22 @@ onMounted(() => {
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.4);
-  backdrop-filter: blur(2px);
-  z-index: 99;
+  background: rgba(15, 26, 22, 0.48);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  z-index: var(--z-index-modal-backdrop, 400);
+  animation: overlayFade 0.22s cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 /* Horizontal Plus Menu Styles */
 .fh-fab-menu {
   position: fixed;
-  bottom: 190rpx;
+  bottom: 196rpx;
   left: 50%;
   transform: translate(-50%, 0);
   display: flex;
   gap: 20rpx;
-  z-index: 101;
+  z-index: var(--z-index-popover, 600);
   pointer-events: none;
 }
 
@@ -372,8 +391,10 @@ onMounted(() => {
   gap: 12rpx;
   cursor: pointer;
   opacity: 0;
-  transform: translateY(40rpx) rotate(20deg) scale(0.5);
-  transition: all 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  transform: translateY(44rpx) scale(0.55);
+  transition:
+    transform 0.34s cubic-bezier(0.34, 1.42, 0.64, 1),
+    opacity 0.2s cubic-bezier(0.23, 1, 0.32, 1);
   pointer-events: none;
 }
 
@@ -382,47 +403,40 @@ onMounted(() => {
   pointer-events: auto;
 }
 
-/* Fan arc: each item gets a different rotation and Y offset */
+/* Fan arc: AI center pops first, sides stagger smoothly */
 .fh-fab-menu.active .fh-fab-item:nth-child(1) {
-  transform: translateY(-20rpx) rotate(-22deg) scale(1);
-  transition-delay: 0s;
+  transform: translateY(-18rpx) rotate(-14deg) scale(1);
+  transition-delay: 0.06s;
 }
 .fh-fab-menu.active .fh-fab-item:nth-child(2) {
-  transform: translateY(-46rpx) rotate(-11deg) scale(1);
-  transition-delay: 0.05s;
+  transform: translateY(-48rpx) rotate(-7deg) scale(1);
+  transition-delay: 0.03s;
 }
 .fh-fab-menu.active .fh-fab-item:nth-child(3) {
-  transform: translateY(-90rpx) rotate(0deg) scale(1.18);
-  transition-delay: 0.1s;
+  transform: translateY(-92rpx) rotate(0deg) scale(1.16);
+  transition-delay: 0s;
 }
 .fh-fab-menu.active .fh-fab-item:nth-child(4) {
-  transform: translateY(-46rpx) rotate(11deg) scale(1);
-  transition-delay: 0.15s;
+  transform: translateY(-48rpx) rotate(7deg) scale(1);
+  transition-delay: 0.03s;
 }
 .fh-fab-menu.active .fh-fab-item:nth-child(5) {
-  transform: translateY(-20rpx) rotate(22deg) scale(1);
-  transition-delay: 0.2s;
-}
-
-.fh-fab-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12rpx;
-  cursor: pointer;
+  transform: translateY(-18rpx) rotate(14deg) scale(1);
+  transition-delay: 0.06s;
 }
 
 .fh-fab-circle {
-  width: 112rpx;
-  height: 112rpx;
-  border-radius: 50%;
+  width: 108rpx;
+  height: 108rpx;
+  border-radius: 34rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 52rpx;
+  font-size: 48rpx;
   color: #ffffff;
-  box-shadow: 0 8rpx 32rpx rgba(0, 0, 0, 0.2);
-  transition: transform 0.1s ease;
+  border: 2rpx solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 14rpx 32rpx -6rpx rgba(10, 20, 16, 0.36), inset 0 2rpx 0 rgba(255, 255, 255, 0.32);
+  transition: transform 0.14s cubic-bezier(0.23, 1, 0.32, 1);
   overflow: hidden;
 }
 
@@ -431,52 +445,64 @@ onMounted(() => {
 }
 
 .fh-fab-label {
-  font-size: 24rpx;
+  font-size: 23rpx;
   font-weight: 600;
   color: #ffffff;
-  text-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.4);
+  text-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.45);
   white-space: nowrap;
 }
 
-.bg-green { background-color: #07c160; }
-.bg-blue { background-color: #576b95; }
-.bg-purple { background-color: #8b5cf6; }
-.bg-orange { background-color: #fab702; }
-.bg-dark { background-color: #1a1d2e; }
+.bg-green { background: linear-gradient(145deg, #0ea76b 0%, #059669 100%); }
+.bg-blue { background: linear-gradient(145deg, #3b82f6 0%, #2563eb 100%); }
+.bg-purple { background: linear-gradient(145deg, #8b5cf6 0%, #6d28d9 100%); }
+.bg-orange { background: linear-gradient(145deg, #f59e0b 0%, #d97706 100%); }
+.bg-dark { background: linear-gradient(145deg, #1a2d26 0%, #12201b 100%); }
 
-/* AI 助手居中突出：不透明藏青底 + 定稿法阵图标 */
+/* AI 助手居中突出：森屿玉绿微光气泡 + 定稿法阵图标 */
 .fh-fab-circle.ai-circle {
-  width: 136rpx;
-  height: 136rpx;
-  background: #1e3a8a;
-  box-shadow: 0 10rpx 40rpx rgba(30, 58, 138, 0.45);
+  width: 132rpx;
+  height: 132rpx;
+  border-radius: 42rpx;
+  background: linear-gradient(145deg, #10b981 0%, #059669 52%, #0d9488 100%);
+  border: 3rpx solid rgba(255, 255, 255, 0.48);
+  box-shadow:
+    0 0 0 12rpx rgba(16, 185, 129, 0.24),
+    0 18rpx 40rpx -6rpx rgba(5, 150, 105, 0.56);
 }
 .fh-fab-label.ai-label {
-  font-size: 26rpx;
+  font-size: 24rpx;
   font-weight: 700;
-  color: #ffffff;
-  text-shadow: 0 2rpx 8rpx rgba(30, 58, 138, 0.45);
+  color: #a7f3d0;
+  padding: 4rpx 16rpx;
+  border-radius: 999rpx;
+  background: rgba(8, 39, 30, 0.76);
+  text-shadow: none;
 }
 
 .fh-plus-btn {
-  width: 100rpx;
-  height: 100rpx;
-  border-radius: 50%;
+  width: 102rpx;
+  height: 102rpx;
+  border-radius: 34rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #07c160;
-  box-shadow: 0 4rpx 20rpx rgba(7, 193, 96, 0.4);
-  transform: translateY(-8rpx);
-  transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  background: linear-gradient(145deg, #0ea76b 0%, #059669 65%, #047857 100%);
+  box-shadow:
+    0 14rpx 30rpx -6rpx rgba(5, 150, 105, 0.48),
+    0 4rpx 10rpx rgba(5, 150, 105, 0.25),
+    inset 0 2rpx 0 rgba(255, 255, 255, 0.34);
+  transform: translateY(-10rpx);
+  transition: transform 0.28s cubic-bezier(0.34, 1.42, 0.64, 1), background 0.2s ease, box-shadow 0.2s ease;
 }
 
 .fh-plus-btn:active {
-  transform: translateY(-8rpx) scale(0.9);
+  transform: translateY(-10rpx) scale(0.92);
 }
 
 .fh-plus-btn.is-active {
-  transform: translateY(-8rpx) rotate(90deg);
+  transform: translateY(-10rpx) rotate(45deg);
+  background: linear-gradient(145deg, #1e322b 0%, #14211c 100%);
+  box-shadow: 0 14rpx 30rpx -6rpx rgba(16, 30, 24, 0.48);
 }
 
 .fh-tabbar-placeholder {

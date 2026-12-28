@@ -47,9 +47,13 @@ function onPantryPage(p: number) {
 }
 
 async function handleDeletePantry(row: adminApi.AdminPantryRow) {
-  await ElMessageBox.confirm(`确定从家庭食材库删除【${row.name}】吗？`, '提示', {
-    type: 'warning',
-  })
+  try {
+    await ElMessageBox.confirm(`确定从家庭食材库删除【${row.name}】吗？`, '提示', {
+      type: 'warning',
+    })
+  } catch {
+    return
+  }
   try {
     const res = await adminApi.deleteAdminPantryItem(row.id)
     if (res.code === 200) {
@@ -112,9 +116,13 @@ function viewRecipe(row: adminApi.AdminRecipeRow) {
 }
 
 async function handleDeleteRecipe(row: adminApi.AdminRecipeRow) {
-  await ElMessageBox.confirm(`确定从家庭菜谱库移除【${row.title}】吗？`, '提示', {
-    type: 'warning',
-  })
+  try {
+    await ElMessageBox.confirm(`确定从家庭菜谱库移除【${row.title}】吗？`, '提示', {
+      type: 'warning',
+    })
+  } catch {
+    return
+  }
   try {
     const res = await adminApi.deleteAdminRecipe(row.id)
     if (res.code === 200) {
@@ -250,7 +258,7 @@ onMounted(() => {
         <el-table-column prop="expireDate" label="到期日期" width="110" />
         <el-table-column label="保质预警" width="130" align="center">
           <template #default="{ row }">
-            <el-tag v-if="row.urgency === 'expired'" type="info" size="small">⚠️ 已过期</el-tag>
+            <el-tag v-if="row.urgency === 'expired'" type="info" size="small">已过期</el-tag>
             <el-tag v-else-if="row.urgency === 'urgent'" type="danger" size="small">🔴 剩 {{ row.daysLeft }} 天</el-tag>
             <el-tag v-else-if="row.urgency === 'warning'" type="warning" size="small">🟡 剩 {{ row.daysLeft }} 天</el-tag>
             <el-tag v-else type="success" size="small">🟢 剩 {{ row.daysLeft }} 天</el-tag>

@@ -249,6 +249,9 @@ export function getAiConfig() {
 export function updateAiConfig(data: { baseUrl?: string; apiKey?: string; model?: string }) {
   return request<AdminAiConfig>('/admin/ai/config', 'PUT', data)
 }
+export function testAiConfig(data?: { baseUrl?: string; apiKey?: string; model?: string }) {
+  return request<{ ok: boolean; latencyMs: number; model: string; replyPreview: string }>('/admin/ai/test', 'POST', data || {})
+}
 export function getCategories(type?: number) {
   return request<AdminAccountingCategory[]>(`/admin/accounting/categories${type ? `?type=${type}` : ''}`)
 }

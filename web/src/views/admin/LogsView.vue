@@ -64,11 +64,15 @@ const clearDays = ref(90)
 const clearing = ref(false)
 
 async function handleClearLogs() {
-  await ElMessageBox.confirm(
-    `确定清理 ${clearDays.value} 天前的历史审计操作日志吗？此操作不可逆。`,
-    '审计安全警告',
-    { type: 'warning', confirmButtonText: '确认清理', cancelButtonText: '取消' }
-  )
+  try {
+    await ElMessageBox.confirm(
+      `确定清理 ${clearDays.value} 天前的历史审计操作日志吗？此操作不可逆。`,
+      '审计安全警告',
+      { type: 'warning', confirmButtonText: '确认清理', cancelButtonText: '取消' }
+    )
+  } catch {
+    return
+  }
   clearing.value = true
   try {
     const res = await adminApi.clearAdminLogs(clearDays.value)
@@ -270,7 +274,7 @@ onMounted(() => {
           <el-radio :value="90">仅保留最近 90 天日志（清理 90 天前）</el-radio>
           <el-radio :value="180">仅保留最近 180 天日志（清理半年以前）</el-radio>
         </el-radio-group>
-        <p class="text-xs text-rose-500 font-medium">⚠️ 提示：清理后历史审计日志记录将物理删除，无法恢复。</p>
+        <p class="text-xs text-rose-500 font-medium">提示：清理后历史审计日志记录将物理删除，无法恢复。</p>
       </div>
       <template #footer>
         <el-button @click="clearDialogVisible = false">取消</el-button>

@@ -1,70 +1,96 @@
 @echo off
-chcp 65001 >nul
 setlocal enabledelayedexpansion
 
 echo ======================================================
-echo       FamilyHub / Meteroa 本地服务一键启动 (Windows)
+echo   FamilyHub / Meteroa Local Dev Launcher (Windows)
 echo ======================================================
 
 cd /d "%~dp0"
 
-:: 1. 检查 Node.js 环境
+:: 1. Check Node.js
 where node >nul 2>&1
 if errorlevel 1 goto :err_no_node
 
-:: 2. 判断包管理器 (优先验证 pnpm 是否真实可用，避免命中 Node 自带的 Corepack 空垫片)
+:: 2. Detect package manager (verify pnpm works, avoid empty Corepack shim)
 set PKG_MGR=npm
 where pnpm >nul 2>&1
 if not errorlevel 1 (
     call pnpm -v >nul 2>&1
     if not errorlevel 1 set PKG_MGR=pnpm
 )
+echo [INFO] Package manager: %PKG_MGR%
 
-:: 3. 检查后端 server 依赖
+:: 3. Check server dependencies
 if exist "server\node_modules" goto :check_web
-echo [提示] 检测到 server 缺少依赖，正在执行 %PKG_MGR% install...
+echo [INFO] Installing server dependencies (%PKG_MGR% install)...
 cd /d "%~dp0server"
 call %PKG_MGR% install
+if errorlevel 1 goto :err_install_server
 cd /d "%~dp0"
 
 :check_web
-:: 4. 检查前端 web 依赖
-if exist "web\node_modules" goto :launch
-echo [提示] 检测到 web 缺少依赖，正在执行 %PKG_MGR% install...
+:: 4. Check web dependencies
+if exist "web\node_modules" goto :check_ports
+echo [INFO] Installing web dependencies (%PKG_MGR% install)...
 cd /d "%~dp0web"
 call %PKG_MGR% install
+if errorlevel 1 goto :err_install_web
 cd /d "%~dp0"
 
-:launch
+:check_ports
+:: 5. Check whether target ports are already listening
+netstat -ano | findstr /R /C:":8001 .*LISTENING" >nul 2>&1
+if not errorlevel 1 (
+    echo [WARN] Port 8001 is already in use. Backend startup may fail.
+)
+netstat -ano | findstr /R /C:":5173 .*LISTENING" >nul 2>&1
+if not errorlevel 1 (
+    echo [WARN] Port 5173 is already in use. Vite will pick another port.
+)
+
+:: 6. Ensure runtime dirs & sync SQLite schema
 if not exist "server\database" mkdir "server\database"
 if not exist "server\uploads" mkdir "server\uploads"
-echo [提示] 检查并同步 SQLite 数据库表结构...
+echo [INFO] Syncing SQLite schema (prisma db push)...
 cd /d "%~dp0server"
 call npx prisma db push --skip-generate
+if errorlevel 1 goto :err_db_push
 cd /d "%~dp0"
 
-echo [1/2] 正在启动后端服务 [server: 端口 8001]...
-start "FamilyHub - 后端服务 (Server:8001)" /D "%~dp0server" cmd /k "%PKG_MGR% run dev"
+echo [1/2] Starting backend server (port 8001)...
+start "FamilyHub - Server (8001)" /D "%~dp0server" cmd /k "%PKG_MGR% run dev"
 
-echo [2/2] 正在启动管理员后台 [web: 端口 5173]...
-start "FamilyHub - 管理员后台 (Web:5173)" /D "%~dp0web" cmd /k "%PKG_MGR% run dev"
+echo [2/2] Starting admin web console (port 5173)...
+start "FamilyHub - Admin Web (5173)" /D "%~dp0web" cmd /k "%PKG_MGR% run dev"
 
 echo.
 echo ======================================================
-echo  服务已在两个独立的命令行窗口中启动！
+echo  Services launched in two separate console windows.
 echo ------------------------------------------------------
-echo  后端服务 (Server)   : http://localhost:8001
-echo  管理员后台 (Web)    : http://localhost:5173
-echo  API 健康检查        : http://localhost:8001/health
+echo  Backend API  : http://127.0.0.1:8001
+echo  Admin Web    : http://127.0.0.1:5173
+echo  Health Check : http://127.0.0.1:8001/health
 echo ======================================================
-echo 提示:
-echo  - 查看运行日志：请直接查看弹出的两个独立命令行窗口
-echo  - 停止对应服务：直接关闭对应窗口或在窗口内按 Ctrl+C
+echo Tips:
+echo  - Check logs in the two opened terminal windows.
+echo  - Close each window or press Ctrl+C inside it to stop.
 echo ======================================================
 goto :end
 
 :err_no_node
-echo [错误] 未检测到 Node.js，请先安装 Node.js 18 或更高版本。
+echo [ERROR] Node.js was not found. Please install Node.js 18+ first.
+goto :end
+
+:err_install_server
+echo [ERROR] Failed to install server dependencies.
+goto :end
+
+:err_install_web
+echo [ERROR] Failed to install web dependencies.
+goto :end
+
+:err_db_push
+echo [ERROR] Prisma db push failed. Please inspect server\prisma\schema.prisma and database permissions.
 goto :end
 
 :end

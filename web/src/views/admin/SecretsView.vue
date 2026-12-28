@@ -70,11 +70,15 @@ function handleSelectionChange(selection: adminApi.AdminSecretRow[]) {
 }
 
 async function handleDelete(row: adminApi.AdminSecretRow) {
-  await ElMessageBox.confirm(`确定删除保险箱条目「${row.title}」吗？一旦删除数据不可恢复！`, '危险敏感操作', {
-    type: 'warning',
-    confirmButtonText: '确定删除',
-    cancelButtonText: '取消',
-  })
+  try {
+    await ElMessageBox.confirm(`确定删除保险箱条目「${row.title}」吗？一旦删除数据不可恢复！`, '危险敏感操作', {
+      type: 'warning',
+      confirmButtonText: '确定删除',
+      cancelButtonText: '取消',
+    })
+  } catch {
+    return
+  }
   try {
     const res = await adminApi.deleteSecret(row.id)
     if (res.code === 200) {
@@ -91,11 +95,15 @@ async function handleDelete(row: adminApi.AdminSecretRow) {
 async function handleBatchDelete() {
   if (!selectedRows.value.length) return
   const count = selectedRows.value.length
-  await ElMessageBox.confirm(`确定批量删除选中的 ${count} 个保险箱条目吗？该操作不可恢复！`, '批量删除确认', {
-    type: 'warning',
-    confirmButtonText: '确定批量删除',
-    cancelButtonText: '取消',
-  })
+  try {
+    await ElMessageBox.confirm(`确定批量删除选中的 ${count} 个保险箱条目吗？该操作不可恢复！`, '批量删除确认', {
+      type: 'warning',
+      confirmButtonText: '确定批量删除',
+      cancelButtonText: '取消',
+    })
+  } catch {
+    return
+  }
   try {
     const ids = selectedRows.value.map(r => r.id)
     const res = await adminApi.deleteSecret(ids)

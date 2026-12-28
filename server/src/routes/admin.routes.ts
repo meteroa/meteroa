@@ -9,12 +9,11 @@ import { success } from '../utils/response';
 import { asyncHandler, AppError } from '../middleware/error';
 import { createAccessToken } from '../utils/jwt';
 import { hashPassword, verifyPassword } from '../utils/password';
-import { getAiConfig } from '../services/ai.service';
+import { getAiConfig, callChatCompletion, testAiConnection } from '../services/ai.service';
 import { exportFamilyData, importFamilyData } from '../services/data-transfer.service';
 import { findFileReferences, safeDeleteDiskFile } from '../services/file-reference.service';
 import { recordOperationLog, queryOperationLogs, clearOldOperationLogs } from '../services/operation-log.service';
 import { getVectorStats, searchKnowledge, syncFamilyKnowledge, clearVectorCollection } from '../services/vector.service';
-import { callChatCompletion } from '../services/ai.service';
 import { seedDefaultCategories } from '../scripts/seed';
 
 const router = Router();
@@ -34,7 +33,7 @@ const adminStorage = multer.diskStorage({
 });
 const adminUpload = multer({
   storage: adminStorage,
-  limits: { fileSize: 20 * 1024 * 1024 },
+  limits: { fileSize: config.upload.maxFileSize },
 });
 
 // POST /api/admin/upload - 管理员通用上传接口（支持图片与文件）
@@ -781,6 +780,21 @@ router.put(
     await prisma.aiConfig.upsert({ where: { id: 1 }, update: next, create: { id: 1, ...next } });
     const ai = await getAiConfig();
     res.json(success({ enabled: !!ai.apiKey, baseUrl: ai.baseUrl, apiKey: maskApiKey(ai.apiKey), hasKey: !!ai.apiKey, model: ai.model }));
+  })
+);
+
+// POST /api/admin/ai/test - 测试大模型连通性（支持测试表单中尚未保存的草稿配置）
+router.post(
+  '/ai/test',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const { baseUrl, apiKey, model } = req.body || {};
+    const result = await testAiConnection({
+      baseUrl: typeof baseUrl === 'string' ? baseUrl : undefined,
+      apiKey: typeof apiKey === 'string' ? apiKey : undefined,
+      model: typeof model === 'string' ? model : undefined,
+    });
+    res.json(success(result));
   })
 );
 
