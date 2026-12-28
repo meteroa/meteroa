@@ -1,15 +1,33 @@
 <script setup lang="ts">
-import { onLaunch } from "@dcloudio/uni-app";
+import { onLaunch, onShow } from "@dcloudio/uni-app";
 import { useNotificationStore } from "./stores/notification";
+import { useOfflineStore } from "./stores/offline";
 
 onLaunch(() => {
   console.log("FamilyHub mobile app launched");
+  const offlineStore = useOfflineStore();
+  offlineStore.init().then(() => {
+    const token = uni.getStorageSync("familyhub_token");
+    if (token && offlineStore.pendingCount > 0) {
+      offlineStore.syncAll({ silent: true });
+    }
+  });
+
   const token = uni.getStorageSync("familyhub_token");
   if (!token) {
     uni.reLaunch({ url: "/pages/login/index" });
   } else {
     // 启动通知轮询：未读角标 + 每 30s 同步（幂等，首页/我的/消息页均可再次调用）
     useNotificationStore().init();
+  }
+});
+
+onShow(() => {
+  const token = uni.getStorageSync("familyhub_token");
+  if (!token) return;
+  const offlineStore = useOfflineStore();
+  if (offlineStore.initialized && offlineStore.pendingCount > 0) {
+    offlineStore.syncAll({ silent: true });
   }
 });
 </script>

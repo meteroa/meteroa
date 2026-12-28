@@ -224,6 +224,12 @@
       }
     },
     {
+      "path": "pages/offline-queue/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
       "path": "pages/tabbar/home/index",
       "style": {
         "navigationStyle": "custom",

@@ -68,6 +68,7 @@ const TIMESTAMP_FIELDS: Record<string, string[]> = {
   OperationLog: ['createdAt'],
   GiftPerson: ['createdAt', 'updatedAt'],
   GiftRecord: ['createdAt', 'updatedAt'],
+  IdempotencyRecord: ['createdAt'],
 };
 
 /**

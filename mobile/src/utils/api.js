@@ -1,15 +1,34 @@
 import config from '../config/index.js';
+import { enqueueMutation, setApiCache, getApiCache } from './offline-db.js';
+import {
+  OFFLINE_FILE_PREFIX,
+  matchOfflineCreatableRoute,
+  isCacheableGetRoute,
+  buildScopedCacheKey,
+  generateClientId,
+} from './offline-rules.js';
 
-function request(url, method = "GET", data) {
+function isLongRunningPath(url) {
+  return typeof url === 'string' && /^\/(ai|data|upload|receipts\/recognize|pantry\/recognize)/.test(url);
+}
+
+/**
+ * 底层原始 HTTP 请求（不含离线队列与缓存拦截，供 offline store 补传与本模块内部调用）
+ */
+export function rawRequest(url, method = "GET", data, extraHeaders = {}) {
   const token = uni.getStorageSync(config.tokenKey) || uni.getStorageSync('familyhub_token');
   const BASE_URL = config.baseUrl;
+  const timeout = isLongRunningPath(url) ? 120000 : 12000;
   return new Promise((resolve, reject) => {
     uni.request({
       url: `${BASE_URL}${url}`,
       method,
       data,
-      timeout: 120000,
-      header: token ? { Authorization: `Bearer ${token}` } : {},
+      timeout,
+      header: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(extraHeaders || {}),
+      },
       success: (res) => {
         if (res.statusCode === 401) {
           const isLoginReq = url && (url.includes('/auth/login') || url.includes('/admin/login'));
@@ -30,16 +49,35 @@ function request(url, method = "GET", data) {
             uni.reLaunch({ url: "/pages/login/index" });
           }
           const errorMsg = res.data?.msg || res.data?.message || "用户名或密码错误";
-          reject(new Error(errorMsg));
+          const err = new Error(errorMsg);
+          err.statusCode = 401;
+          reject(err);
+          return;
+        }
+        // 502/503/504 网关不可达视为网络故障（可走离线队列/缓存）
+        if (res.statusCode === 502 || res.statusCode === 503 || res.statusCode === 504) {
+          const err = new Error(`服务器暂不可达 (HTTP ${res.statusCode})`);
+          err.isNetworkError = true;
+          err.statusCode = res.statusCode;
+          reject(err);
           return;
         }
         resolve(res.data);
       },
-      fail: reject,
+      fail: (failErr) => {
+        const err = new Error(failErr?.errMsg || '网络连接失败');
+        err.isNetworkError = true;
+        err.raw = failErr;
+        reject(err);
+      },
     });
   });
 }
-function uploadFile(filePath) {
+
+/**
+ * 底层原始文件上传（供 offline store 补传离线附件与 uploadFile 调用）
+ */
+export function rawUploadFile(filePath) {
   const token = uni.getStorageSync(config.tokenKey) || uni.getStorageSync('familyhub_token');
   const BASE_URL = config.baseUrl;
   return new Promise((resolve, reject) => {
@@ -47,8 +85,15 @@ function uploadFile(filePath) {
       url: `${BASE_URL}/upload`,
       filePath: filePath,
       name: 'file',
+      timeout: 30000,
       header: token ? { Authorization: `Bearer ${token}` } : {},
       success: (uploadFileRes) => {
+        if (uploadFileRes.statusCode === 502 || uploadFileRes.statusCode === 503 || uploadFileRes.statusCode === 504) {
+          const err = new Error(`服务器暂不可达 (HTTP ${uploadFileRes.statusCode})`);
+          err.isNetworkError = true;
+          reject(err);
+          return;
+        }
         try {
           const data = JSON.parse(uploadFileRes.data);
           resolve(data);
@@ -56,9 +101,133 @@ function uploadFile(filePath) {
           reject(e);
         }
       },
-      fail: reject,
+      fail: (failErr) => {
+        const err = new Error(failErr?.errMsg || '附件上传失败');
+        err.isNetworkError = true;
+        err.raw = failErr;
+        reject(err);
+      },
     });
   });
+}
+
+async function request(url, method = "GET", data) {
+  const upperMethod = String(method || "GET").toUpperCase();
+  const offlineRule = matchOfflineCreatableRoute(url, upperMethod);
+  const clientId = offlineRule ? generateClientId() : null;
+  const extraHeaders = clientId ? { 'X-Idempotency-Key': clientId } : {};
+
+  try {
+    const res = await rawRequest(url, upperMethod, data, extraHeaders);
+    uni.$emit('offline-status-changed', false);
+
+    // 读接口成功时异步刷新本地只读快照
+    if (isCacheableGetRoute(url, upperMethod) && res && res.code === 200) {
+      const cacheKey = buildScopedCacheKey(url, config.userKey);
+      setApiCache(cacheKey, res).catch(() => {});
+    }
+    return res;
+  } catch (err) {
+    if (!err || !err.isNetworkError) {
+      throw err;
+    }
+
+    uni.$emit('offline-status-changed', true);
+
+    // 1. 允许离线录入的 POST 写入：自动落盘本地 SQLite/Storage 待同步队列
+    if (offlineRule && clientId) {
+      try {
+        await enqueueMutation({
+          id: clientId,
+          method: upperMethod,
+          url,
+          payload: data ?? {},
+          moduleLabel: offlineRule.label,
+          summary: offlineRule.summarize(data || {}),
+          status: 'pending',
+          retryCount: 0,
+          lastError: '',
+          createdAt: new Date().toISOString(),
+        });
+        uni.$emit('offline-queue-changed');
+        uni.showToast({
+          title: '已暂存本地，联网后自动同步',
+          icon: 'none',
+          duration: 2400,
+        });
+        return {
+          code: 200,
+          msg: '已暂存本地，联网后自动同步',
+          data: { _offlineQueued: true, clientId },
+          offlineQueued: true,
+        };
+      } catch (queueErr) {
+        console.warn('[api] offline enqueue failed:', queueErr);
+      }
+    }
+
+    // 2. 读接口降级返回本地只读缓存
+    if (isCacheableGetRoute(url, upperMethod)) {
+      try {
+        const cacheKey = buildScopedCacheKey(url, config.userKey);
+        const cached = await getApiCache(cacheKey);
+        if (cached && cached.data) {
+          return {
+            ...cached.data,
+            _offlineCached: true,
+            _cachedAt: cached.updatedAt,
+          };
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+
+    throw err;
+  }
+}
+
+async function uploadFile(filePath) {
+  try {
+    const res = await rawUploadFile(filePath);
+    uni.$emit('offline-status-changed', false);
+    return res;
+  } catch (err) {
+    if (!err || !err.isNetworkError) {
+      throw err;
+    }
+    uni.$emit('offline-status-changed', true);
+    // 断网时将图片转存至 App 本地沙盒目录，返回离线占位 URL，联网同步时自动补传替换
+    let savedPath = filePath;
+    if (typeof uni.saveFile === 'function') {
+      try {
+        const saved = await new Promise((resolve, reject) => {
+          uni.saveFile({
+            tempFilePath: filePath,
+            success: resolve,
+            fail: reject,
+          });
+        });
+        if (saved && saved.savedFilePath) {
+          savedPath = saved.savedFilePath;
+        }
+      } catch {
+        savedPath = filePath;
+      }
+    }
+    uni.showToast({ title: '图片已暂存本地，联网后自动上传', icon: 'none' });
+    return {
+      code: 200,
+      msg: '图片已暂存本地',
+      data: {
+        url: `${OFFLINE_FILE_PREFIX}${savedPath}`,
+        name: 'offline-image',
+        size: 0,
+        type: 'image',
+        _offlineFile: true,
+      },
+    };
+  }
 }
 
 export const api = {

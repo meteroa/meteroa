@@ -29,11 +29,25 @@
         </button>
       </view>
     </view>
+
+    <!-- 离线模式 / 本地待同步状态条（仅离线或存在待同步数据时出现） -->
+    <view
+      v-if="showOfflineBar"
+      :class="['fh-offline-bar', offlineStore.syncing ? 'is-syncing' : (offlineStore.failedCount > 0 ? 'is-error' : 'is-warn')]"
+      @click="openOfflineQueue"
+    >
+      <view class="fh-offline-left">
+        <view class="fh-offline-dot"></view>
+        <text class="fh-offline-text">{{ offlineBarText }}</text>
+      </view>
+      <text class="fh-offline-link">{{ offlineStore.pendingCount > 0 ? '管理 / 同步 ›' : '查看 ›' }}</text>
+    </view>
   </view>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
+import { useOfflineStore } from "../stores/offline";
 
 const props = defineProps({
   title: { type: String, default: "" },
@@ -44,6 +58,42 @@ const props = defineProps({
 });
 
 defineEmits(["add"]);
+
+const offlineStore = useOfflineStore();
+
+const isQueuePage = computed(() => {
+  try {
+    const pages = getCurrentPages();
+    const cur = pages.length > 0 ? pages[pages.length - 1].route || "" : "";
+    return cur.includes("pages/offline-queue");
+  } catch {
+    return false;
+  }
+});
+
+const showOfflineBar = computed(() => {
+  if (isQueuePage.value) return false;
+  return offlineStore.pendingCount > 0 || offlineStore.isOffline;
+});
+
+const offlineBarText = computed(() => {
+  if (offlineStore.syncing) {
+    return `正在同步离线记录（剩余 ${offlineStore.pendingCount} 条）...`;
+  }
+  if (offlineStore.failedCount > 0) {
+    return `${offlineStore.pendingCount} 条待同步（含 ${offlineStore.failedCount} 条失败）`;
+  }
+  if (offlineStore.pendingCount > 0) {
+    return offlineStore.isOffline
+      ? `当前离线 · ${offlineStore.pendingCount} 条已暂存本地`
+      : `${offlineStore.pendingCount} 条本地记录待同步`;
+  }
+  return "当前离线 · 展示上次同步缓存";
+});
+
+function openOfflineQueue() {
+  uni.navigateTo({ url: "/pages/offline-queue/index" });
+}
 
 const showBackButton = computed(() => {
   if (props.showBack !== undefined) return props.showBack;
@@ -169,5 +219,50 @@ function handleBack() {
 .fh-add-btn:active {
   transform: scale(0.94);
   filter: brightness(0.94);
+}
+.fh-offline-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12rpx 28rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+  border-top: 1rpx solid rgba(20, 33, 28, 0.05);
+}
+.fh-offline-bar.is-warn {
+  background: rgba(217, 119, 6, 0.10);
+  color: #b45309;
+}
+.fh-offline-bar.is-syncing {
+  background: rgba(5, 150, 105, 0.10);
+  color: #047857;
+}
+.fh-offline-bar.is-error {
+  background: rgba(229, 72, 77, 0.10);
+  color: #c62d33;
+}
+.fh-offline-left {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  min-width: 0;
+}
+.fh-offline-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+  animation: mtPulseSoft 2s ease-in-out infinite;
+}
+.fh-offline-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fh-offline-link {
+  flex-shrink: 0;
+  margin-left: 16rpx;
+  opacity: 0.9;
 }
 </style>

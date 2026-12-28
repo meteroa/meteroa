@@ -3,6 +3,7 @@ import cors from 'cors';
 import swaggerUi from 'swagger-ui-express';
 import { config } from './config';
 import { errorHandler } from './middleware/error';
+import { idempotencyMiddleware } from './middleware/idempotency';
 import { requestLogger } from './middleware/request-logger';
 import { swaggerSpec } from './docs/swagger';
 import routes from './routes';
@@ -44,6 +45,7 @@ app.use(config.apiPrefix, (_req, res, next) => {
   next();
 });
 
+app.use(config.apiPrefix, idempotencyMiddleware);
 app.use(config.apiPrefix, routes);
 
 app.get('/health', (_req, res) => {

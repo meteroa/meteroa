@@ -1155,3 +1155,20 @@ model GiftRecord {
   @@map("gift_records")
 }
 
+// ============================================================
+// 客户端离线同步幂等去重表 (Offline Sync Idempotency)
+// ============================================================
+
+model IdempotencyRecord {
+  id           Int    @id @default(autoincrement())
+  key          String @unique
+  method       String
+  path         String
+  statusCode   Int
+  responseBody String
+  createdAt    String @default("CURRENT_TIMESTAMP")
+
+  @@index([createdAt])
+  @@map("idempotency_records")
+}
+

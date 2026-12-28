@@ -96,6 +96,17 @@
           <text class="menu-extra">排序 · 显示 / 隐藏</text>
           <tm-icon name="arrow-right-s-line" size="16" color="#99a8a2"></tm-icon>
         </view>
+
+        <view class="menu-item" @click="navigateTo('/pages/offline-queue/index')">
+          <view class="icon-wrap bg-green-2">
+            <tm-icon name="shield-line" size="34" color="#059669"></tm-icon>
+          </view>
+          <text class="menu-label">离线暂存与同步</text>
+          <text class="menu-extra">
+            {{ offlineStore.pendingCount > 0 ? `${offlineStore.pendingCount} 条待同步` : offlineStore.engineLabel }}
+          </text>
+          <tm-icon name="arrow-right-s-line" size="16" color="#99a8a2"></tm-icon>
+        </view>
       </view>
 
       <view class="logout-btn" @click="handleLogout">退出当前账号</view>
@@ -171,6 +182,7 @@ import { onShow } from "@dcloudio/uni-app";
 import FHHeader from "../../../components/FHHeader.vue";
 import FHTabbar from "../../../components/FHTabbar.vue";
 import { useNotificationStore } from "../../../stores/notification";
+import { useOfflineStore } from "../../../stores/offline";
 
 const goBack = () => {
   const pages = getCurrentPages();
@@ -185,6 +197,7 @@ import config from "../../../config/index.js";
 import { useModuleOrder } from "../../../composables/useModuleOrder";
 
 const notifyStore = useNotificationStore();
+const offlineStore = useOfflineStore();
 const { resetOrder } = useModuleOrder();
 
 const userInfo = ref<any>({});

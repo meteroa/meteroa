@@ -12,6 +12,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - 同步更新 Web 品牌组件 [BrandLogo.vue](file:///d:/sync/project/meteroa/web/src/components/BrandLogo.vue)（独立 `useId()` 防多实例渐变 ID 冲突）、双端 Favicon（`web/public/favicon.svg`、`mobile/src/static/favicon.svg`）、移动端顶栏与登录页图标（`mobile/src/static/login-logo.{svg,png}`），并基于无透明边距的满版底图重新渲染全套 17 个 iOS/Android 打包图标（`mobile/src/unpackage/res/icons/20x20.png` ~ `1024x1024.png`）。
 
 ### Added
+- **移动端本地 SQLite 离线暂存队列 + 联网自动幂等同步 + 只读快照缓存（方案 A）**:
+  - **服务端幂等防重 (`server/prisma/schema.prisma`, `server/src/middleware/idempotency.ts`, `server/src/app.ts`)**：新增 `idempotency_records` 表与 `X-Idempotency-Key` 幂等中间件（按登录用户身份隔离键值，30 天自动清理），同一键重试直接重放原响应，杜绝弱网或离线补传造成重复记账/重复加油；
+  - **移动端双引擎本地库 (`mobile/src/manifest.json`, `mobile/src/utils/offline-db.js`, `mobile/src/utils/offline-rules.js`)**：在 `manifest.json` 启用 App 原生 `SQLite` 模块，App 端通过 `plus.sqlite` 落盘 `_doc/meteroa_offline.db`（`offline_queue` 与 `api_cache` 两张通用表），H5/小程序端自动无感降级至 `uni.setStorageSync`；
+  - **无侵入 API 拦截与离线附件暂存 (`mobile/src/utils/api.js`, `mobile/src/stores/offline.js`)**：覆盖记账、加油/充电、车辆费用/日志、待办、事件、笔记、留言、健康指标、采购清单、重要日期、人情礼薄 12 类高频新增接口——断网自动入队，离线拍照自动经 `uni.saveFile` 存沙盒并返回 `offline-file://` 占位路径，联网后自动先上传图片再提交业务表单；读接口断网自动回退展示用户/家庭隔离的本地只读快照；常规请求超时收窄至 12s（AI/导出保持 120s）；
+  - **自动补传与可视化队列管理 (`mobile/src/App.vue`, `mobile/src/components/FHHeader.vue`, `mobile/src/pages/offline-queue/index.vue`, `mobile/src/pages/tabbar/my/index.vue`)**：支持 App 启动、切回前台与系统网络恢复自动按序补传；离线或存在待同步项时顶栏展示状态条，新增「离线暂存与同步」管理页支持查看引擎状态、手动全部同步、单条重试、删除与清空只读缓存。
 - **全栈开发规范与 UI 规范合规治理（对照《项目通用开发规范》《项目UI通用开发规范》v2.1.0）**:
   - **Web 管理端深色模式与无闪烁防 FOUC (`web/index.html`, `web/src/styles/tokens.css`, `web/src/style.css`, `web/src/views/admin/AdminLayout.vue`)**：在 `<head>` 首屏注入阻塞式主题同步脚本读取 `meteroa_theme` / `prefers-color-scheme`；补全深色 4 阶抬升表面与 Element Plus 深色桥接变量，顶栏新增深浅主题一键切换按钮及图标无障碍属性（`aria-label` / `aria-expanded`）；
   - **AI 大模型连通性在线测试 (`server/src/services/ai.service.ts`, `server/src/routes/admin.routes.ts`, `web/src/views/admin/LLMConfigView.vue`)**：新增 `POST /api/admin/ai/test` 与管理端「测试连通性」按钮，支持草稿配置直测并展示响应耗时与状态反馈；
