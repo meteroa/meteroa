@@ -23,7 +23,7 @@ services:
       - DATABASE_URL=file:../database/meteroa.db
       - SQLITE_JOURNAL_MODE=${SQLITE_JOURNAL_MODE:-WAL}
       - JWT_ALGORITHM=HS256
-      - JWT_EXPIRE_DAYS=7
+      - JWT_EXPIRE_DAYS=${JWT_EXPIRE_DAYS:-30}
       - API_PREFIX=/api
       # 密码保险箱 AES 加密密钥（同样在 .env 中配置强随机值）
       - VAULT_KEY=${VAULT_KEY:-change-me-vault-key-in-production}

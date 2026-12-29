@@ -105,16 +105,27 @@
 
 <script setup lang="ts">
 import { ref } from "vue";
+import { onLoad } from "@dcloudio/uni-app";
 import { api } from "../../utils/api";
 import config from "../../config/index.js";
 
-const phone = ref("");
+const LAST_ACCOUNT_KEY = "familyhub_last_account";
+
+const phone = ref(uni.getStorageSync(LAST_ACCOUNT_KEY) || "");
 const password = ref("");
 const showPassword = ref(false);
 const loading = ref(false);
 const showSuccess = ref(false);
 const showServer = ref(false);
 const serverAddr = ref(config.baseUrl);
+
+onLoad(() => {
+  // 若本地已有有效登录态，直接免密进入首页
+  const token = uni.getStorageSync(config.tokenKey) || uni.getStorageSync("familyhub_token");
+  if (token) {
+    uni.reLaunch({ url: "/pages/tabbar/home/index" });
+  }
+});
 
 // Custom Toast State
 const toastShow = ref(false);
@@ -178,8 +189,11 @@ async function handleLogin() {
   try {
     const res = await api.login({ phone: user, username: user, password: pwd });
     if (res.code === 200 && res.data) {
+      uni.setStorageSync(config.tokenKey, res.data.token);
       uni.setStorageSync("familyhub_token", res.data.token);
+      uni.setStorageSync(config.userKey, JSON.stringify(res.data.user));
       uni.setStorageSync("familyhub_user", JSON.stringify(res.data.user));
+      uni.setStorageSync(LAST_ACCOUNT_KEY, user);
       
       // Show success animation overlay
       showSuccess.value = true;

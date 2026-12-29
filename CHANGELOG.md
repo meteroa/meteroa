@@ -37,6 +37,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - `mobile/index.html` 补充 `viewport-fit=cover`，`mobile/src/App.vue` 补齐 `:focus-visible` 键盘焦点可见态。
 
 ### Fixed
+- **修复移动端冷启动弹出 HTML5+ SDK 版本不匹配提示与每次重启都需重新登录的问题 (`mobile/src/manifest.json`, `mobile/src/pages.json`, `mobile/src/pages/login/index.vue`, `docker-compose.*.yml`, `server/src/config/index.ts`)**：
+  - 在 `mobile/src/manifest.json` 的 `app-plus` 中增加 `"compatible": { "ignoreVersion": true }`，屏蔽 CLI `5.24` 与云打包基座 SDK `5.26` 小版本差异弹窗；
+  - 将 `pages.json` 默认首页调整为 `pages/tabbar/home/index`，并在登录页 `onLoad` 补充已有 Token 自动跳首页与上次登录账号自动回填（不落盘明文密码）；
+  - 将默认 `JWT_EXPIRE_DAYS` 由 `7` 天放宽为 `${JWT_EXPIRE_DAYS:-30}` 天，减少家庭移动端频繁掉登录。
 - **修复多阶段 Docker 镜像运行报 `Cannot find module 'swagger-ui-express'` (`server/package.json`, `server/package-lock.json`)**：将运行时直接引用的 `swagger-ui-express` 与 `swagger-jsdoc` 从 `devDependencies` 移至 `dependencies` 并同步更新锁文件，避免 `npm ci --omit=dev` 裁剪后缺失运行依赖。
 - **修复 Web 管理端删除确认弹窗点击「取消/关闭」误报错误或未捕获异常 (`web/src/views/admin/*.vue`)**：统一清理 20+ 管理视图中 `ElMessageBox.confirm` 取消/关闭态的未包裹 reject 与误弹 `ElMessage.error` 问题，同步清理遗留的 `#07c160` 硬编码色值与装饰性 Emoji。
 - **修复上传超限错误码与 Blob 错误响应解包 (`server/src/middleware/error.ts`, `web/src/api/client.ts`)**：`MulterError(LIMIT_FILE_SIZE)` 规范返回 HTTP `413` 提示而非 `500`；Axios 拦截器支持自动解包 Blob 类型 JSON 错误体。

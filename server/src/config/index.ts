@@ -50,7 +50,7 @@ export const config = {
   jwt: {
     secret: resolveJwtSecret(),
     algorithm: 'HS256',
-    expireDays: parseInt(process.env.JWT_EXPIRE_DAYS || '7', 10),
+    expireDays: parseInt(process.env.JWT_EXPIRE_DAYS || '30', 10),
   },
   port: parseInt(process.env.PORT || '8001', 10),
   ai: {

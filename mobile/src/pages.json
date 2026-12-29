@@ -1,6 +1,13 @@
 {
   "pages": [
     {
+      "path": "pages/tabbar/home/index",
+      "style": {
+        "navigationStyle": "custom",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
       "path": "pages/login/index",
       "style": {
         "navigationStyle": "custom"
@@ -227,13 +234,6 @@
       "path": "pages/offline-queue/index",
       "style": {
         "navigationStyle": "custom"
-      }
-    },
-    {
-      "path": "pages/tabbar/home/index",
-      "style": {
-        "navigationStyle": "custom",
-        "enablePullDownRefresh": true
       }
     },
     {
