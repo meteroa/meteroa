@@ -2,7 +2,7 @@
   <view class="page-wrap">
     <FHHeader fallback-url="/pages/tabbar/home/index" />
 
-    <scroll-view scroll-y class="content-scroll">
+    <scroll-view scroll-y class="content-scroll" :class="motionClass">
       <!-- No vehicle prompt -->
       <template v-if="!loading && !vehicleId">
         <view class="empty-prompt-card" v-if="!hasFamilyId">
@@ -190,6 +190,9 @@ import { ref, computed } from "vue";
 import { onShow } from "@dcloudio/uni-app";
 import FHHeader from "../../../components/FHHeader.vue";
 import FHTabbar from "../../../components/FHTabbar.vue";
+import { useTabPageMotion } from "../../../composables/useTabMotion";
+
+const { motionClass } = useTabPageMotion(3);
 
 const goBack = () => {
   const pages = getCurrentPages();

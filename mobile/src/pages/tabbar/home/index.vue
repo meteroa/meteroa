@@ -10,7 +10,7 @@
     </view>
 
     <!-- Content -->
-    <scroll-view scroll-y class="content-scroll">
+    <scroll-view scroll-y class="content-scroll" :class="motionClass">
 
       <!-- Overview Card (左右滑动：收支概览 | 待办提醒) -->
       <view class="overview-wrap">
@@ -313,6 +313,9 @@ import config from "../../../config/index";
 import { useModuleOrder } from "../../../composables/useModuleOrder";
 import { openModule } from "../../../config/modules";
 import { navigateToName, extractAssocName } from "../../../utils/navigate";
+import { useTabPageMotion } from "../../../composables/useTabMotion";
+
+const { motionClass } = useTabPageMotion(0);
 
 const { currentModules, loadOrder } = useModuleOrder();
 const homeModules = ref<any[]>([]);

@@ -3,7 +3,7 @@
     <FHHeader fallback-url="/pages/tabbar/home/index" />
 
     <!-- Family Banner -->
-    <view class="family-banner">
+    <view class="family-banner" :class="motionClass">
       <view class="family-avatar">
         <tm-icon name="group-line" size="46" color="#ffffff"></tm-icon>
       </view>
@@ -87,6 +87,9 @@ import { onLoad, onShow } from "@dcloudio/uni-app";
 import { api } from "../../utils/api";
 import FHHeader from "../../components/FHHeader.vue";
 import FHInputModal from "../../components/FHInputModal.vue";
+import { useTabPageMotion } from "../../composables/useTabMotion";
+
+const { motionClass } = useTabPageMotion(1);
 import FamilyFeed from "./components/FamilyFeed.vue";
 import FamilyRelation from "./components/FamilyRelation.vue";
 import FamilyAsset from "./components/FamilyAsset.vue";

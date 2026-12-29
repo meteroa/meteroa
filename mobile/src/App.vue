@@ -78,21 +78,53 @@ uni-tabbar {
 }
 
 @keyframes mtTabPop {
-  0% { transform: scale(1) translateY(0); }
-  35% { transform: scale(0.84) translateY(2rpx); }
-  70% { transform: scale(1.16) translateY(-4rpx); }
+  0% { transform: scale(0.74) translateY(3rpx); }
+  48% { transform: scale(1.22) translateY(-6rpx); }
+  78% { transform: scale(0.96) translateY(-1rpx); }
   100% { transform: scale(1.04) translateY(-2rpx); }
 }
 
 @keyframes mtTabRipple {
   0% {
-    opacity: 0.42;
-    transform: translate(-50%, -50%) scale(0.45);
+    opacity: 0.65;
+    transform: translate(-50%, -50%) scale(0.38);
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -50%) scale(1.55);
+    transform: translate(-50%, -50%) scale(1.68);
   }
+}
+
+@keyframes mtTabEnterRight {
+  0% {
+    opacity: 0.68;
+    transform: translate3d(34rpx, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes mtTabEnterLeft {
+  0% {
+    opacity: 0.68;
+    transform: translate3d(-34rpx, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.mt-tab-enter-right {
+  animation: mtTabEnterRight 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.mt-tab-enter-left {
+  animation: mtTabEnterLeft 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
 }
 
 @keyframes mtFabBreathe {

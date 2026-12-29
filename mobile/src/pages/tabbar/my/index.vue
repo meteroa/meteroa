@@ -2,7 +2,7 @@
   <view class="page-wrap">
     <FHHeader fallback-url="/pages/tabbar/home/index" />
 
-    <scroll-view scroll-y class="content-scroll">
+    <scroll-view scroll-y class="content-scroll" :class="motionClass">
       <!-- Profile Card -->
       <view class="profile-card" @click="showEditProfile = true">
         <view class="avatar-wrap" @click.stop="chooseAvatar">
@@ -183,6 +183,9 @@ import FHHeader from "../../../components/FHHeader.vue";
 import FHTabbar from "../../../components/FHTabbar.vue";
 import { useNotificationStore } from "../../../stores/notification";
 import { useOfflineStore } from "../../../stores/offline";
+import { useTabPageMotion } from "../../../composables/useTabMotion";
+
+const { motionClass } = useTabPageMotion(4);
 
 const goBack = () => {
   const pages = getCurrentPages();
