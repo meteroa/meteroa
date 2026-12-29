@@ -23,6 +23,37 @@ export async function initSqlitePragmas(): Promise<void> {
 }
 
 /**
+ * 启动期幂等自愈：清理历史遗留的字面量 "CURRENT_TIMESTAMP" 时间戳字符串
+ * （旧版本未经过时间兜底中间件写入的数据在管理后台会被格式化成 "CURREN _TIMESTAMP"）。
+ */
+export async function repairLiteralTimestamps(): Promise<void> {
+  try {
+    const tables = await prisma.$queryRawUnsafe<Array<{ name: string }>>(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+    );
+    const now = new Date().toISOString();
+    let repaired = 0;
+    for (const { name } of tables) {
+      if (!/^[A-Za-z0-9_]+$/.test(name)) continue;
+      const cols = await prisma.$queryRawUnsafe<Array<{ name: string }>>(`PRAGMA table_info("${name}")`);
+      for (const col of cols) {
+        if (!/^(createdAt|updatedAt|joinedAt|created_at|updated_at|joined_at)$/.test(col.name)) continue;
+        const affected = await prisma.$executeRawUnsafe(
+          `UPDATE "${name}" SET "${col.name}" = ? WHERE "${col.name}" = 'CURRENT_TIMESTAMP'`,
+          now
+        );
+        if (affected > 0) repaired += affected;
+      }
+    }
+    if (repaired > 0) {
+      logger.info({ repaired }, 'Repaired legacy literal CURRENT_TIMESTAMP values');
+    }
+  } catch (err) {
+    logger.warn({ err }, 'repairLiteralTimestamps skipped');
+  }
+}
+
+/**
  * 各模型拥有的时间戳字段（与 schema.prisma 同步维护）。
  * 注意：部分模型没有 createdAt（如 FamilyMember 只有 joinedAt），
  * 部分模型没有 updatedAt —— 注入前必须按此白名单匹配，否则 Prisma 会抛
@@ -33,6 +64,7 @@ const TIMESTAMP_FIELDS: Record<string, string[]> = {
   VehicleDetail: ['createdAt', 'updatedAt'],
   User: ['createdAt', 'updatedAt'],
   FamilyGroup: ['createdAt'],
+  FamilyMember: ['joinedAt'],
   AccountingRecord: ['createdAt'],
   FuelRecord: ['createdAt'],
   FamilyTodo: ['createdAt', 'updatedAt'],
@@ -93,6 +125,9 @@ prisma.$use(async (params, next) => {
         }
         if (allowed.includes('updatedAt') && !('updatedAt' in row)) {
           row.updatedAt = now;
+        }
+        if (allowed.includes('joinedAt') && row.joinedAt === undefined) {
+          row.joinedAt = now;
         }
       }
     }

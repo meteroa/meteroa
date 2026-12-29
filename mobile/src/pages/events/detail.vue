@@ -1,6 +1,6 @@
 <template>
   <view class="page-wrap">
-    <FHHeader :title="log?.title || '事件详情'" fallback-url="/pages/events/index" :show-back="true" />
+    <FHHeader title="事件详情" fallback-url="/pages/events/index" :show-back="true" />
 
     <scroll-view scroll-y class="content-scroll" v-if="log">
       <!-- Hero -->

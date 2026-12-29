@@ -1,4 +1,4 @@
-import { prisma, initSqlitePragmas } from './lib/prisma';
+import { prisma, initSqlitePragmas, repairLiteralTimestamps } from './lib/prisma';
 import app from './app';
 import { config } from './config';
 import { seedDefaultCategories } from './scripts/seed';
@@ -38,6 +38,7 @@ async function bootstrap() {
   try {
     await prisma.$connect();
     await initSqlitePragmas();
+    await repairLiteralTimestamps();
     logger.info('Database connected');
 
     await seedDefaultCategories();

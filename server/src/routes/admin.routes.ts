@@ -2384,13 +2384,32 @@ router.get(
       prisma.entity.findMany({ where, orderBy: { id: 'desc' }, skip: (page - 1) * size, take: size, include: { family: { select: { name: true } }, vehicleDetail: true } }),
     ]);
     const ids = items.map(v => v.id);
-    const [fuelG, expG, assets] = await Promise.all([
+    const statYear = String(new Date().getFullYear());
+    const [fuelG, expG, yearFuels, yearExps, assets] = await Promise.all([
       prisma.fuelRecord.groupBy({ by: ['entityId'], _count: { entityId: true }, where: { entityId: { in: ids } } }),
       prisma.vehicleExpense.groupBy({ by: ['entityId'], _count: { entityId: true }, where: { entityId: { in: ids } } }),
+      prisma.fuelRecord.findMany({
+        where: { entityId: { in: ids }, fuelDate: { startsWith: `${statYear}-` } },
+        select: { entityId: true, actualAmount: true },
+      }),
+      prisma.vehicleExpense.findMany({
+        where: { entityId: { in: ids }, expenseDate: { startsWith: `${statYear}-` } },
+        select: { entityId: true, amount: true },
+      }),
       prisma.familyAsset.findMany({ where: { assetType: 'physical', description: { contains: '(entityId:' } } }),
     ]);
     const fuelMap = new Map(fuelG.map(f => [f.entityId, f._count.entityId]));
     const expMap = new Map(expG.map(e => [e.entityId, e._count.entityId]));
+    const yearFuelMap = new Map<number, number>();
+    for (const f of yearFuels) {
+      const amt = parseFloat(String(f.actualAmount || '0')) || 0;
+      yearFuelMap.set(f.entityId, (yearFuelMap.get(f.entityId) || 0) + amt);
+    }
+    const yearExpMap = new Map<number, number>();
+    for (const e of yearExps) {
+      const amt = parseFloat(String(e.amount || '0')) || 0;
+      yearExpMap.set(e.entityId, (yearExpMap.get(e.entityId) || 0) + amt);
+    }
     res.json(
       success({
         total,
@@ -2399,6 +2418,9 @@ router.get(
         items: items.map(v => {
           const asset = assets.find(a => a.description?.includes(`(entityId: ${v.id})`));
           const d = v.vehicleDetail;
+          const yearFuelAmount = Math.round((yearFuelMap.get(v.id) || 0) * 100) / 100;
+          const yearExpenseAmount = Math.round((yearExpMap.get(v.id) || 0) * 100) / 100;
+          const yearTotalCost = Math.round((yearFuelAmount + yearExpenseAmount) * 100) / 100;
           return {
             id: v.id,
             familyId: v.familyId,
@@ -2426,6 +2448,10 @@ router.get(
             pics: asset?.pics ?? null,
             fuelCount: fuelMap.get(v.id) || 0,
             expenseCount: expMap.get(v.id) || 0,
+            statYear,
+            yearFuelAmount,
+            yearExpenseAmount,
+            yearTotalCost,
           };
         }),
       })

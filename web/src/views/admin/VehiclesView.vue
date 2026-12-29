@@ -848,13 +848,17 @@ onMounted(() => {
             </template>
           </el-table-column>
 
-          <!-- 统计计数 -->
-          <el-table-column label="加油/费用" width="100" align="center">
+          <!-- 本年度总费用（油电 + 其他维保费用） -->
+          <el-table-column label="本年总费用" width="160" align="right">
             <template #default="{ row }">
-              <div class="text-xs space-x-1">
-                <span class="text-emerald-600 font-medium">⛽{{ row.fuelCount }}</span>
-                <span class="text-slate-300">/</span>
-                <span class="text-amber-600 font-medium">💰{{ row.expenseCount }}</span>
+              <div class="leading-tight">
+                <div class="mt-num font-bold text-amber-600 text-[13.5px]">
+                  ¥{{ Number(row.yearTotalCost || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
+                </div>
+                <div class="mt-num text-[11px] text-slate-400 mt-0.5">
+                  油电 ¥{{ Number(row.yearFuelAmount || 0).toLocaleString('zh-CN', { maximumFractionDigits: 2 }) }}
+                  <span v-if="Number(row.yearExpenseAmount || 0) > 0"> · 杂费 ¥{{ Number(row.yearExpenseAmount).toLocaleString('zh-CN', { maximumFractionDigits: 2 }) }}</span>
+                </div>
               </div>
             </template>
           </el-table-column>

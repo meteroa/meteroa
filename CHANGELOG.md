@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Changed
+- **管理端车辆列表升级为「本年总费用」统计 (`server/src/routes/admin.routes.ts`, `web/src/api/admin.ts`, `web/src/views/admin/VehiclesView.vue`)**:
+  - `GET /api/admin/vehicles` 按当前年份（`statYear`）汇总每辆车的加油/充能实付金额（`yearFuelAmount`）与车辆杂费（`yearExpenseAmount`），返回 `yearTotalCost`；
+  - 管理后台车辆档案表的原「加油/费用」条数列调整为「本年总费用」，主行高亮展示年度总花费（`¥金额`），副行展示油电/杂费明细。
 - **移动端底部导航常驻化（根治切页卡顿闪烁）与交互动效升级 (`mobile/src/pages.json`, `mobile/src/App.vue`, `mobile/src/components/FHTabbar.vue`, `mobile/src/components/FHHeader.vue`, `mobile/src/config/modules.js`, `mobile/src/pages/tabbar/home/index.vue`, `mobile/src/pages/family/index.vue`)**:
   - 在 `pages.json` 正式声明原生 `tabBar`（`首页 / 家庭 / 车辆 / 我的`，隐藏系统默认栏继续使用自定义 `FHTabbar`），底部主 Tab 切换由销毁重建整页的 `uni.reLaunch` 升级为内存常驻的 `uni.switchTab`，消除切换白闪、卡顿与首页反复回退 `¥0` 的问题；同时配置 App 原生 `pop-in` 240ms 平滑转场动画；
   - 对 `FHTabbar` 内的 4 个重型全局弹窗（加油/记账/待办/事件）实施 `v-if` + `nextTick` 按需懒挂载，显著降低页面冷启动与内存开销；首页 `onShow` 改为有缓存时静默刷新不闪骨架屏；
@@ -41,6 +44,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - `mobile/index.html` 补充 `viewport-fit=cover`，`mobile/src/App.vue` 补齐 `:focus-visible` 键盘焦点可见态。
 
 ### Fixed
+- **修复数据库历史记录显示 `CURREN _TIMESTAMP` 并新增启动自动自愈 (`server/src/lib/prisma.ts`, `server/src/index.ts`)**：
+  - 补全 `FamilyMember.joinedAt` 到 Prisma 时间戳写入中间件；新增启动自愈函数 `repairLiteralTimestamps()`，服务启动时自动扫描全库 `createdAt/updatedAt/joinedAt` 等时间列，将历史遗留的字面量 `'CURRENT_TIMESTAMP'` 修复为标准 ISO 时间戳（同时已修复本地库中 `users`、`family_groups`、`family_members` 的 3 条历史数据）。
+- **修复移动端事件详情页顶栏误显完整标题且遮挡返回按钮 (`mobile/src/pages/events/detail.vue`, `mobile/src/components/FHHeader.vue`)**：
+  - 事件详情页顶栏标题固定为「事件详情」，不再将长事件内容直接塞入导航栏；同时为全局 `FHHeader` 标题区域增加安全最大宽度（`max-width: calc(100% - 240rpx)`）与单行省略截断（`text-overflow: ellipsis`），防止任意页面长标题溢出遮挡左右操作按钮。
 - **修复管理后台与移动端上传图片成功后预览显示 `FAILED`（404）的问题 (`web/nginx.conf`, `web/vite.config.ts`)**：
   - `web/nginx.conf` 中原先普通前缀 `location /uploads/` 与 `location /api/uploads/` 被更高优先级的静态后缀正则 `location ~* \.(...|webp|png|jpe?g)$` 抢占，导致所有已上传图片在前端容器本地查找返回 404；现改为 `location ^~ /uploads/` 与 `location ^~ /api/uploads/` 优先反代至后端；
   - 同步为本地开发代理 `web/vite.config.ts` 补齐 `/uploads` 转发规则，修复本地开发模式下图片预览失败。

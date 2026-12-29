@@ -191,8 +191,11 @@ function handleBack() {
   transform: translateX(-50%);
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 12rpx;
   height: 92rpx;
+  max-width: calc(100% - 240rpx);
+  overflow: hidden;
 }
 .fh-logo {
   width: 48rpx;
@@ -207,7 +210,9 @@ function handleBack() {
   color: #14211c;
   letter-spacing: -0.01em;
   white-space: nowrap;
-  line-height: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
 }
 .fh-brand-accent { color: #059669; }
 .fh-add-btn {

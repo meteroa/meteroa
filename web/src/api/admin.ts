@@ -617,6 +617,10 @@ export interface AdminVehicleRow {
   pics: string | null
   fuelCount: number
   expenseCount: number
+  statYear?: string
+  yearFuelAmount?: number
+  yearExpenseAmount?: number
+  yearTotalCost?: number
 }
 export function getVehicles(params: { page?: number; size?: number; keyword?: string; familyId?: number }) {
   return request<{ total: number; page: number; size: number; items: AdminVehicleRow[] }>(`/admin/vehicles${toQs(params as Record<string, unknown>)}`)
