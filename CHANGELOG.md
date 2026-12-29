@@ -37,6 +37,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - `mobile/index.html` 补充 `viewport-fit=cover`，`mobile/src/App.vue` 补齐 `:focus-visible` 键盘焦点可见态。
 
 ### Fixed
+- **修复管理后台与移动端上传图片成功后预览显示 `FAILED`（404）的问题 (`web/nginx.conf`, `web/vite.config.ts`)**：
+  - `web/nginx.conf` 中原先普通前缀 `location /uploads/` 与 `location /api/uploads/` 被更高优先级的静态后缀正则 `location ~* \.(...|webp|png|jpe?g)$` 抢占，导致所有已上传图片在前端容器本地查找返回 404；现改为 `location ^~ /uploads/` 与 `location ^~ /api/uploads/` 优先反代至后端；
+  - 同步为本地开发代理 `web/vite.config.ts` 补齐 `/uploads` 转发规则，修复本地开发模式下图片预览失败。
 - **修复移动端冷启动弹出 HTML5+ SDK 版本不匹配提示与每次重启都需重新登录的问题 (`mobile/src/manifest.json`, `mobile/src/pages.json`, `mobile/src/pages/login/index.vue`, `docker-compose.*.yml`, `server/src/config/index.ts`)**：
   - 在 `mobile/src/manifest.json` 的 `app-plus` 中增加 `"compatible": { "ignoreVersion": true }`，屏蔽 CLI `5.24` 与云打包基座 SDK `5.26` 小版本差异弹窗；
   - 将 `pages.json` 默认首页调整为 `pages/tabbar/home/index`，并在登录页 `onLoad` 补充已有 Token 自动跳首页与上次登录账号自动回填（不落盘明文密码）；
