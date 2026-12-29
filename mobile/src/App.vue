@@ -3,8 +3,17 @@ import { onLaunch, onShow } from "@dcloudio/uni-app";
 import { useNotificationStore } from "./stores/notification";
 import { useOfflineStore } from "./stores/offline";
 
+function hideNativeTabBarSafe() {
+  try {
+    uni.hideTabBar({ animation: false });
+  } catch {
+    /* ignore */
+  }
+}
+
 onLaunch(() => {
   console.log("FamilyHub mobile app launched");
+  hideNativeTabBarSafe();
   const offlineStore = useOfflineStore();
   offlineStore.init().then(() => {
     const token = uni.getStorageSync("familyhub_token");
@@ -23,6 +32,7 @@ onLaunch(() => {
 });
 
 onShow(() => {
+  hideNativeTabBarSafe();
   const token = uni.getStorageSync("familyhub_token");
   if (!token) return;
   const offlineStore = useOfflineStore();
@@ -53,10 +63,51 @@ page {
   background: #f3f5f4;
 }
 
+/* H5 端隐藏原生系统 tabBar，统一展示自定义 FHTabbar */
+/* #ifdef H5 */
+.uni-tabbar-bottom,
+uni-tabbar {
+  display: none !important;
+}
+/* #endif */
+
 /* 等宽数字工具类与克制微交互动效 */
 .mt-num {
   font-variant-numeric: tabular-nums lining-nums;
   font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+@keyframes mtTabPop {
+  0% { transform: scale(1) translateY(0); }
+  35% { transform: scale(0.84) translateY(2rpx); }
+  70% { transform: scale(1.16) translateY(-4rpx); }
+  100% { transform: scale(1.04) translateY(-2rpx); }
+}
+
+@keyframes mtTabRipple {
+  0% {
+    opacity: 0.42;
+    transform: translate(-50%, -50%) scale(0.45);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.55);
+  }
+}
+
+@keyframes mtFabBreathe {
+  0%, 100% {
+    box-shadow:
+      0 14rpx 30rpx -6rpx rgba(5, 150, 105, 0.46),
+      0 0 0 0 rgba(16, 185, 129, 0.28),
+      inset 0 2rpx 0 rgba(255, 255, 255, 0.34);
+  }
+  50% {
+    box-shadow:
+      0 16rpx 34rpx -6rpx rgba(5, 150, 105, 0.56),
+      0 0 0 12rpx rgba(16, 185, 129, 0),
+      inset 0 2rpx 0 rgba(255, 255, 255, 0.38);
+  }
 }
 
 @keyframes mtFadeUp {

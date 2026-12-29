@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Changed
+- **移动端底部导航常驻化（根治切页卡顿闪烁）与交互动效升级 (`mobile/src/pages.json`, `mobile/src/App.vue`, `mobile/src/components/FHTabbar.vue`, `mobile/src/components/FHHeader.vue`, `mobile/src/config/modules.js`, `mobile/src/pages/tabbar/home/index.vue`, `mobile/src/pages/family/index.vue`)**:
+  - 在 `pages.json` 正式声明原生 `tabBar`（`首页 / 家庭 / 车辆 / 我的`，隐藏系统默认栏继续使用自定义 `FHTabbar`），底部主 Tab 切换由销毁重建整页的 `uni.reLaunch` 升级为内存常驻的 `uni.switchTab`，消除切换白闪、卡顿与首页反复回退 `¥0` 的问题；同时配置 App 原生 `pop-in` 240ms 平滑转场动画；
+  - 对 `FHTabbar` 内的 4 个重型全局弹窗（加油/记账/待办/事件）实施 `v-if` + `nextTick` 按需懒挂载，显著降低页面冷启动与内存开销；首页 `onShow` 改为有缓存时静默刷新不闪骨架屏；
+  - 升级底部导航切换动效：新增顶部翡翠指示条弹入、选中态柔和玉绿胶囊背景、图标弹性 Q 弹跳动（`mtTabPop`）与扩散波纹环（`mtTabRipple`），以及中间 `+` 按钮呼吸微光（`mtFabBreathe`）与弧形错峰扇出动画。
 - **全端品牌 Logo 图标视觉重塑（「森屿玉绿 · 星途屋檐 M」）**:
   - 重新设计项目主视觉标志：深森屿玉绿圆角超椭圆底座 + 柔和左上氛围微光与翡翠内高光描边、立体折带双峰屋檐 `M`（含中心折叠投影）、上方引路四角北极星与微弱星轨弧线、屋檐下温暖琥珀金四格归家亮窗；
   - 同步更新 Web 品牌组件 [BrandLogo.vue](file:///d:/sync/project/meteroa/web/src/components/BrandLogo.vue)（独立 `useId()` 防多实例渐变 ID 冲突）、双端 Favicon（`web/public/favicon.svg`、`mobile/src/static/favicon.svg`）、移动端顶栏与登录页图标（`mobile/src/static/login-logo.{svg,png}`），并基于无透明边距的满版底图重新渲染全套 17 个 iOS/Android 打包图标（`mobile/src/unpackage/res/icons/20x20.png` ~ `1024x1024.png`）。

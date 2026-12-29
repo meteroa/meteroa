@@ -107,6 +107,13 @@ const showBackButton = computed(() => {
   return false;
 });
 
+const TABBAR_PATHS = new Set([
+  "/pages/tabbar/home/index",
+  "/pages/family/index",
+  "/pages/tabbar/vehicle/index",
+  "/pages/tabbar/my/index",
+]);
+
 function handleBack() {
   const pages = getCurrentPages();
   if (pages.length > 1) {
@@ -114,7 +121,12 @@ function handleBack() {
   } else if (typeof window !== "undefined" && window.history && window.history.length > 1) {
     window.history.back();
   } else {
-    uni.reLaunch({ url: props.fallbackUrl || "/pages/tabbar/home/index" });
+    const target = props.fallbackUrl || "/pages/tabbar/home/index";
+    if (TABBAR_PATHS.has(target)) {
+      uni.switchTab({ url: target });
+    } else {
+      uni.reLaunch({ url: target });
+    }
   }
 }
 </script>

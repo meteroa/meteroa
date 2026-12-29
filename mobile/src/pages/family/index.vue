@@ -208,6 +208,17 @@ onLoad((query: any) => {
     activeTab.value = tab;
   }
 });
+onShow(() => {
+  const pending = uni.getStorageSync("family_pending_tab");
+  if (pending !== "" && pending !== undefined && pending !== null) {
+    const tab = parseInt(String(pending), 10);
+    uni.removeStorageSync("family_pending_tab");
+    if (!isNaN(tab) && tab >= 0 && tab < tabs.length) {
+      activeTab.value = tab;
+    }
+  }
+  loadFamily();
+});
 onMounted(() => { loadFamily(); });
 </script>
 

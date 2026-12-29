@@ -44,10 +44,14 @@ export function orderModules(order) {
   return ordered;
 }
 
-// 跳转模块页（familyTab 特殊处理）
+// 跳转模块页（tabBar 页走 switchTab 保持常驻不卡顿，familyTab 通过临时存储传递）
 export function openModule(m) {
-  const url = m.familyTab !== undefined && m.url.startsWith('/pages/family/index')
-    ? `${m.url}?tab=${m.familyTab}`
-    : m.url;
-  uni.navigateTo({ url });
+  if (m.url && m.url.startsWith('/pages/family/index')) {
+    if (m.familyTab !== undefined) {
+      uni.setStorageSync('family_pending_tab', String(m.familyTab));
+    }
+    uni.switchTab({ url: '/pages/family/index' });
+    return;
+  }
+  uni.navigateTo({ url: m.url });
 }

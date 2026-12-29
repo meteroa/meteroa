@@ -640,14 +640,17 @@ const goBack = () => {
 
 function goToRefuel() { uni.navigateTo({ url: "/pages/vehicle/refuel" }); }
 function goToTodo() { uni.navigateTo({ url: "/pages/todo/index" }); }
-function goToFamily() { uni.navigateTo({ url: "/pages/family/index" }); }
+function goToFamily() { uni.switchTab({ url: "/pages/family/index" }); }
 function goToStatistics() { uni.navigateTo({ url: "/pages/statistics/index" }); }
-function goToFamilyLogs() { uni.navigateTo({ url: "/pages/family/index?tab=0" }); }
+function goToFamilyLogs() {
+  uni.setStorageSync("family_pending_tab", "0");
+  uni.switchTab({ url: "/pages/family/index" });
+}
 function goToMessageDetail(item: any) {
   if (item.id) {
     uni.navigateTo({ url: `/pages/events/detail?id=${item.id}` });
   } else {
-    uni.navigateTo({ url: "/pages/family/index" });
+    uni.switchTab({ url: "/pages/family/index" });
   }
 }
 
@@ -868,14 +871,16 @@ onPullDownRefresh(async () => {
   uni.stopPullDownRefresh();
 });
 
-async function loadData() {
+let hasLoadedOnce = false;
+
+async function loadData(silent = false) {
   const token = uni.getStorageSync("familyhub_token");
   if (!token) {
     uni.reLaunch({ url: "/pages/login/index" });
     return;
   }
   
-  loading.value = true;
+  if (!silent && !hasLoadedOnce) loading.value = true;
   try {
     const userRes = await api.getUserInfo();
     if (userRes.code === 200 && userRes.data) {
@@ -884,12 +889,12 @@ async function loadData() {
       uni.setStorageSync("familyhub_user", JSON.stringify(userRes.data));
     }
   } catch {} finally {
-    loading.value = false;
+    if (!silent && !hasLoadedOnce) loading.value = false;
   }
   
   if (!hasFamilyId.value) return;
   
-  loading.value = true;
+  if (!silent && !hasLoadedOnce) loading.value = true;
   try {
     const [familyRes, statsRes, recordsRes, timelineRes, todosRes] = await Promise.allSettled([
       api.getCurrentFamily(),
@@ -935,6 +940,7 @@ async function loadData() {
         });
     }
   } catch {} finally {
+    hasLoadedOnce = true;
     loading.value = false;
   }
 }
@@ -964,6 +970,9 @@ async function pollNotifications() {
 
 onShow(() => {
   refreshModules();
+  if (hasLoadedOnce) {
+    loadData(true);
+  }
 });
 
 onMounted(() => {

@@ -63,7 +63,10 @@
       <!-- tab 图标：linear 风格用 RemixIcon 字体图标（须为子集内图标名），emoji 风格用系统表情 -->
       <template #item="{ isactive, children }">
         <view class="fh-tab-item" :class="{ 'is-active': isactive }">
-          <view class="fh-tab-icon" :class="{ 'fh-tab-icon--linear': iconStyle === 'linear' }">
+          <view class="fh-tab-top-bar" :class="{ 'is-active': isactive }"></view>
+          <view class="fh-tab-pill" :class="{ 'is-active': isactive }"></view>
+          <view class="fh-tab-icon" :class="{ 'fh-tab-icon--linear': iconStyle === 'linear', 'is-pop': isactive }">
+            <view v-if="isactive" class="fh-tab-ripple"></view>
             <tm-icon
               v-if="iconStyle === 'linear'"
               :name="normalizeIconName(isactive ? toFilledIcon(children.icon) : children.icon)"
@@ -73,7 +76,7 @@
             <template v-else>{{ tabIconEmoji(children.icon) }}</template>
             <view v-if="isMyTab(children) && unreadBadgeCount > 0" class="fh-tab-badge">{{ unreadBadgeCount > 99 ? '99+' : unreadBadgeCount }}</view>
           </view>
-          <text class="fh-tab-text" :style="{ color: isactive ? '#059669' : '#63756e' }">{{ children.title }}</text>
+          <text class="fh-tab-text" :class="{ 'is-active': isactive }" :style="{ color: isactive ? '#059669' : '#63756e' }">{{ children.title }}</text>
         </view>
       </template>
     </tm-tabbar>
@@ -81,16 +84,16 @@
     <!-- Placeholder to occupy space in normal document flow -->
     <view v-if="visibleTabs.length > 0" class="fh-tabbar-placeholder"></view>
 
-    <!-- Global Modals -->
-    <GlobalRefuelModal v-model:visible="showRefuelModal" @success="onModalSuccess" />
-    <GlobalAccountingModal v-model:visible="showAccountingModal" @success="onModalSuccess" />
-    <GlobalTodoModal v-model:visible="showTodoModal" @success="onModalSuccess" />
-    <GlobalEventModal v-model:visible="showEventModal" @success="onModalSuccess" />
+    <!-- Global Modals（按需懒挂载，避免每次打开页面重复实例化 4 套弹窗导致卡顿） -->
+    <GlobalRefuelModal v-if="mountedModals.refuel" v-model:visible="showRefuelModal" @success="onModalSuccess" />
+    <GlobalAccountingModal v-if="mountedModals.accounting" v-model:visible="showAccountingModal" @success="onModalSuccess" />
+    <GlobalTodoModal v-if="mountedModals.todo" v-model:visible="showTodoModal" @success="onModalSuccess" />
+    <GlobalEventModal v-if="mountedModals.event" v-model:visible="showEventModal" @success="onModalSuccess" />
   </view>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, reactive, computed, watch, nextTick, onMounted } from "vue";
 import GlobalRefuelModal from "./GlobalAddModals/GlobalRefuelModal.vue";
 import GlobalAccountingModal from "./GlobalAddModals/GlobalAccountingModal.vue";
 import GlobalTodoModal from "./GlobalAddModals/GlobalTodoModal.vue";
@@ -123,6 +126,20 @@ function isMyTab(children: any): boolean {
 
 const currentIndex = ref(props.current);
 const expanded = ref(false);
+
+watch(
+  () => props.current,
+  (val) => {
+    currentIndex.value = val;
+  }
+);
+
+const NATIVE_TAB_URLS = new Set([
+  "/pages/tabbar/home/index",
+  "/pages/family/index",
+  "/pages/tabbar/vehicle/index",
+  "/pages/tabbar/my/index",
+]);
 
 const defaultTabs = [
   // 图标名必须是 remixicon.css 子集内实际存在的名字（home-4-line 不在子集内，会渲染空白）
@@ -239,32 +256,57 @@ function handleTabChange(index: number) {
     return;
   }
   expanded.value = false;
+  if (index === props.current) {
+    return;
+  }
   const tab = visibleTabs.value[index];
   if (tab && tab.url) {
-    uni.reLaunch({ url: tab.url });
+    // 4 个核心主 Tab 使用 switchTab 常驻内存瞬切（不再用 reLaunch 销毁重建 WebView 导致白闪卡顿）
+    if (NATIVE_TAB_URLS.has(tab.url)) {
+      uni.switchTab({ url: tab.url });
+    } else {
+      uni.redirectTo({ url: tab.url });
+    }
   }
   emit("change", index);
 }
 
+const mountedModals = reactive({
+  refuel: false,
+  accounting: false,
+  todo: false,
+  event: false,
+});
 const showRefuelModal = ref(false);
 const showAccountingModal = ref(false);
 const showTodoModal = ref(false);
 const showEventModal = ref(false);
 
+function openLazyModal(key: keyof typeof mountedModals, showRef: { value: boolean }) {
+  if (!mountedModals[key]) {
+    mountedModals[key] = true;
+    nextTick(() => {
+      showRef.value = true;
+    });
+  } else {
+    showRef.value = true;
+  }
+}
+
 function handleSubClick(type: string) {
   expanded.value = false;
   switch (type) {
     case "refuel":
-      showRefuelModal.value = true;
+      openLazyModal("refuel", showRefuelModal);
       break;
     case "accounting":
-      showAccountingModal.value = true;
+      openLazyModal("accounting", showAccountingModal);
       break;
     case "todo":
-      showTodoModal.value = true;
+      openLazyModal("todo", showTodoModal);
       break;
     case "log":
-      showEventModal.value = true;
+      openLazyModal("event", showEventModal);
       break;
     case "ai":
       uni.navigateTo({ url: "/pages/ai/index" });
@@ -286,6 +328,11 @@ function onModalSuccess() {
 }
 
 onMounted(() => {
+  try {
+    uni.hideTabBar({ animation: false });
+  } catch {
+    /* ignore */
+  }
   // 首轮拉取未读数 + 启动 30s 轮询（幂等，多页面共享同一 store）
   notifyStore.init();
 });
@@ -303,28 +350,74 @@ onMounted(() => {
   margin-top: 8rpx !important;
 }
 
-/* 自定义 tab 项 */
+/* 自定义 tab 项（弹性缩放 + 顶部指示条 + 柔和胶囊背景 + 选中波纹） */
 .fh-tab-item {
+  position: relative;
   width: 100%;
   height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8rpx;
-  transition: transform 0.14s cubic-bezier(0.23, 1, 0.32, 1);
+  gap: 6rpx;
+  transition: transform 0.16s cubic-bezier(0.23, 1, 0.32, 1);
 }
 .fh-tab-item:active {
-  transform: scale(0.92);
+  transform: scale(0.90);
 }
-.fh-tab-item.is-active .fh-tab-icon {
-  transform: translateY(-2rpx);
+.fh-tab-top-bar {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 44rpx;
+  height: 6rpx;
+  border-radius: 0 0 8rpx 8rpx;
+  background: linear-gradient(90deg, #10b981, #059669);
+  transform: translateX(-50%) scaleX(0);
+  opacity: 0;
+  transition: transform 0.28s cubic-bezier(0.34, 1.42, 0.64, 1), opacity 0.2s ease;
+}
+.fh-tab-top-bar.is-active {
+  transform: translateX(-50%) scaleX(1);
+  opacity: 1;
+}
+.fh-tab-pill {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 106rpx;
+  height: 82rpx;
+  border-radius: 26rpx;
+  background: rgba(5, 150, 105, 0.09);
+  transform: translate(-50%, -50%) scale(0.65);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.28s cubic-bezier(0.34, 1.42, 0.64, 1), opacity 0.2s ease;
+}
+.fh-tab-pill.is-active {
+  transform: translate(-50%, -50%) scale(1);
+  opacity: 1;
 }
 .fh-tab-icon {
   font-size: 44rpx;
   line-height: 1;
   position: relative;
-  transition: transform 0.2s cubic-bezier(0.34, 1.42, 0.64, 1);
+  z-index: 1;
+  transition: transform 0.24s cubic-bezier(0.34, 1.42, 0.64, 1);
+}
+.fh-tab-icon.is-pop {
+  animation: mtTabPop 0.36s cubic-bezier(0.34, 1.42, 0.64, 1) forwards;
+}
+.fh-tab-ripple {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  border: 3rpx solid rgba(16, 185, 129, 0.55);
+  pointer-events: none;
+  animation: mtTabRipple 0.44s cubic-bezier(0.23, 1, 0.32, 1) forwards;
 }
 
 /* 「我的」Tab 未读系统消息角标 */
@@ -354,9 +447,16 @@ onMounted(() => {
   justify-content: center;
 }
 .fh-tab-text {
+  position: relative;
+  z-index: 1;
   font-size: 22rpx;
   font-weight: 600;
   line-height: 1;
+  transition: transform 0.2s cubic-bezier(0.23, 1, 0.32, 1), color 0.18s ease;
+}
+.fh-tab-text.is-active {
+  font-weight: 700;
+  transform: translateY(-1rpx);
 }
 
 .fh-tabbar-overlay {
@@ -492,14 +592,16 @@ onMounted(() => {
     0 4rpx 10rpx rgba(5, 150, 105, 0.25),
     inset 0 2rpx 0 rgba(255, 255, 255, 0.34);
   transform: translateY(-10rpx);
+  animation: mtFabBreathe 3.2s ease-in-out infinite;
   transition: transform 0.28s cubic-bezier(0.34, 1.42, 0.64, 1), background 0.2s ease, box-shadow 0.2s ease;
 }
 
 .fh-plus-btn:active {
-  transform: translateY(-10rpx) scale(0.92);
+  transform: translateY(-10rpx) scale(0.90);
 }
 
 .fh-plus-btn.is-active {
+  animation: none;
   transform: translateY(-10rpx) rotate(45deg);
   background: linear-gradient(145deg, #1e322b 0%, #14211c 100%);
   box-shadow: 0 14rpx 30rpx -6rpx rgba(16, 30, 24, 0.48);

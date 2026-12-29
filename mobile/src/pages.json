@@ -255,10 +255,40 @@
       }
     }
   ],
+  "tabBar": {
+    "custom": true,
+    "color": "#63756e",
+    "selectedColor": "#059669",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/tabbar/home/index",
+        "text": "首页"
+      },
+      {
+        "pagePath": "pages/family/index",
+        "text": "家庭"
+      },
+      {
+        "pagePath": "pages/tabbar/vehicle/index",
+        "text": "车辆"
+      },
+      {
+        "pagePath": "pages/tabbar/my/index",
+        "text": "我的"
+      }
+    ]
+  },
   "globalStyle": {
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "FamilyHub",
     "navigationBarBackgroundColor": "#ffffff",
-    "backgroundColor": "#f5f7f6"
+    "backgroundColor": "#f3f5f4",
+    "app-plus": {
+      "animationType": "pop-in",
+      "animationDuration": 240,
+      "bounce": "none"
+    }
   }
 }
