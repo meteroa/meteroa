@@ -231,8 +231,8 @@ onMounted(() => { loadStats(); });
 
 .chart-section { background: #fff; border-radius: 24rpx; padding: 28rpx; margin-top: 24rpx; box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.04); }
 .chart-area { width: 100%; }
-.ring-area { height: 500rpx; }
-.trend-area { height: 560rpx; }
+.ring-area { width: 100%; }
+.trend-area { width: 100%; }
 .chart-empty { text-align: center; padding: 80rpx 0; font-size: 24rpx; color: #9ca3af; }
 
 .analysis-toggle { display: flex; background: #e5e7eb; border-radius: 16rpx; padding: 4rpx; margin-top: 24rpx; }

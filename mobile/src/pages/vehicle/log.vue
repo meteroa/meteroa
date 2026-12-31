@@ -463,7 +463,7 @@ onMounted(() => {
 .chart-card { background: #fff; border: 1rpx solid #e5e5e5; border-radius: 24rpx; padding: 28rpx; margin-bottom: 24rpx; }
 .chart-header { margin-bottom: 20rpx; }
 .chart-title { font-size: 30rpx; font-weight: 600; color: #000; }
-.chart-container { height: 400rpx; width: 100%; display: flex; justify-content: center; align-items: center; }
+.chart-container { width: 100%; display: flex; justify-content: center; align-items: center; }
 .pie-wrap { display: flex; align-items: center; gap: 24rpx; width: 100%; }
 
 /* Toolbar */

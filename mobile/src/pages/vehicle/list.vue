@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <view class="page-wrap">
     <FHHeader fallback-url="/pages/tabbar/vehicle/index" />
 
@@ -34,7 +34,7 @@
       <view class="section-card" v-if="trendData.length > 0">
         <text class="section-title">{{ isEV ? '百公里电耗趋势 (度/100km)' : '百公里油耗趋势 (L/100km)' }}</text>
         <view class="chart-container">
-          <FHChart type="line" :categories="lineChartCats" :series="lineChartSeries" :height="160" :colors="['#1fbe6b']" />
+          <FHChart type="line" :categories="lineChartCats" :series="lineChartSeries" :height="195" :colors="['#1fbe6b']" />
         </view>
       </view>
 
@@ -42,7 +42,7 @@
       <view class="section-card" v-if="records.length > 0">
         <text class="section-title">每月{{ isEV ? '电费' : '油费' }}支出 (元)</text>
         <view class="chart-container">
-          <FHChart type="column" :categories="barChartCats" :series="barChartSeries" :height="160" :colors="['#4c8df6']" />
+          <FHChart type="column" :categories="barChartCats" :series="barChartSeries" :height="195" :colors="['#4c8df6']" />
         </view>
       </view>
 
@@ -235,9 +235,9 @@ onMounted(() => { loadData(); });
 .stats-lbl { font-size: 22rpx; color: #8f9499; font-weight: 500; }
 .stats-val { font-size: 32rpx; font-weight: 700; color: #000; margin-top: 8rpx; }
 
-.section-card { background: #fff; border-radius: 24rpx; padding: 28rpx; margin: 0 24rpx 24rpx; box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.02); }
-.section-title { font-size: 26rpx; font-weight: 700; color: #4b5563; display: block; margin-bottom: 16rpx; }
-.chart-container { height: 320rpx; width: 100%; padding-top: 10rpx; }
+.section-card { background: #fff; border-radius: 24rpx; padding: 28rpx 28rpx 20rpx; margin: 0 24rpx 24rpx; box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.02); }
+.section-title { font-size: 26rpx; font-weight: 700; color: #4b5563; display: block; margin-bottom: 12rpx; }
+.chart-container { width: 100%; }
 
 .record-item { display: flex; align-items: center; justify-content: space-between; padding: 22rpx 0; border-bottom: 1rpx solid rgba(0,0,0,0.06); }
 .record-item:last-child { border-bottom: none; }

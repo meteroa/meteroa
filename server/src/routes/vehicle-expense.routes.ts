@@ -421,9 +421,27 @@ router.delete(
 // 车辆报表 API
 // ==========================================================
 
+function computeLifecycleStartDate(range: string): string | null {
+  const monthsMap: Record<string, number> = {
+    '1m': 1,
+    '6m': 6,
+    '1y': 12,
+  };
+  const months = monthsMap[range];
+  if (!months) return null;
+
+  const now = new Date();
+  const anchor = new Date(now.getFullYear(), now.getMonth() - months, 1);
+  const lastDay = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0).getDate();
+  const day = Math.min(now.getDate(), lastDay);
+  const start = new Date(anchor.getFullYear(), anchor.getMonth(), day);
+  return `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
+}
+
 /**
  * GET /vehicles/:id/lifecycle — 生命周期费用总览
  * 汇总所有费用类型（含加油 FuelRecord + VehicleExpense）
+ * 支持可选查询参数 range: '1m' | '6m' | '1y' | 'all'（默认 'all'）
  */
 router.get(
   '/:id/lifecycle',
@@ -434,19 +452,29 @@ router.get(
     const familyId = await requireFamilyId(user.currentFamilyId);
     const { entity, detail } = await requireVehicleEntity(entityId, familyId);
 
-    // 加油记录汇总
-    const fuelRecords = await prisma.fuelRecord.findMany({
-      where: { entityId },
-      select: { actualAmount: true, fuelDate: true },
-    });
+    const rawRange = typeof req.query.range === 'string' ? req.query.range : 'all';
+    const range = ['1m', '6m', '1y', 'all'].includes(rawRange) ? rawRange : 'all';
+    const startDate = computeLifecycleStartDate(range);
+
+    const [fuelRecords, vehicleExpenses] = await Promise.all([
+      prisma.fuelRecord.findMany({
+        where: {
+          entityId,
+          ...(startDate ? { fuelDate: { gte: startDate } } : {}),
+        },
+        select: { actualAmount: true, fuelDate: true },
+      }),
+      prisma.vehicleExpense.findMany({
+        where: {
+          entityId,
+          ...(startDate ? { expenseDate: { gte: startDate } } : {}),
+        },
+        select: { expenseType: true, amount: true, expenseDate: true },
+      }),
+    ]);
+
     const fuelTotal = fuelRecords.reduce((sum, r) => sum + parseFloat(r.actualAmount), 0);
     const fuelCount = fuelRecords.length;
-
-    // 车辆费用汇总（按类型分组）
-    const vehicleExpenses = await prisma.vehicleExpense.findMany({
-      where: { entityId },
-      select: { expenseType: true, amount: true, expenseDate: true },
-    });
 
     const expenseByType: Record<string, { total: number; count: number }> = {};
     for (const e of vehicleExpenses) {
@@ -486,6 +514,8 @@ router.get(
         purchaseDate: detail.purchaseDate,
         purchaseAmount: detail.purchaseAmount,
         currentMileage: detail.currentMileage,
+        range,
+        startDate,
         grandTotal: Math.round(grandTotal * 100) / 100,
         breakdown: breakdownWithPercent.sort((a, b) => b.total - a.total),
       })

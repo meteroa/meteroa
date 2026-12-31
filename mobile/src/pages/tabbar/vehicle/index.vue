@@ -97,24 +97,24 @@
         </view>
 
         <!-- 6-Month Energy Consumption Bar Chart -->
-        <view class="section-header" v-if="trendCats.length > 0">
+        <view class="section-header" v-if="monthlyTrendCats.length > 0">
           <text class="section-title">近6个月能耗趋势</text>
         </view>
-        <view class="chart-card" v-if="trendCats.length > 0">
-          <text class="chart-title">{{ isEV ? '能耗 (kWh/100km)' : '能耗 (L/100km)' }}</text>
+        <view class="chart-card" v-if="monthlyTrendCats.length > 0">
+          <text class="chart-title">{{ isEV ? '月均电耗 (kWh/100km)' : '月均能耗 (L/100km)' }}</text>
           <view class="trend-chart-area">
-            <FHChart type="column" :categories="trendCats" :series="trendSeries" :height="160" :colors="['#1fbe6b']" />
+            <FHChart type="column" :categories="monthlyTrendCats" :series="monthlyTrendSeries" :height="195" :colors="['#1fbe6b']" />
           </view>
         </view>
 
         <!-- Fuel Trend Line Chart -->
-        <view class="section-header" v-if="trendCats.length > 0">
+        <view class="section-header" v-if="lineTrendCats.length > 0">
           <text class="section-title">{{ isEV ? '电耗走势 (近半年)' : '能耗走势 (近半年)' }}</text>
         </view>
-        <view class="chart-card" v-if="trendCats.length > 0">
+        <view class="chart-card" v-if="lineTrendCats.length > 0">
           <text class="chart-title">近 6 个月{{ isEV ? '电耗 (kWh/100km)' : '能耗 (L/100km)' }}</text>
           <view class="trend-chart-area">
-            <FHChart type="line" :categories="trendCats" :series="trendSeries" :height="160" :colors="['#1fbe6b']" />
+            <FHChart type="line" :categories="lineTrendCats" :series="lineTrendSeries" :height="195" :colors="['#1fbe6b']" />
           </view>
         </view>
 
@@ -124,6 +124,17 @@
           <text class="section-more" @click="goReport">报表</text>
         </view>
         <view class="lifecycle-card" v-if="lifecycleStats">
+          <view class="lifecycle-range-bar">
+            <view
+              v-for="opt in lifecycleRangeOptions"
+              :key="opt.value"
+              class="lifecycle-range-pill"
+              :class="{ active: lifecycleRange === opt.value }"
+              @click="selectLifecycleRange(opt.value)"
+            >
+              <text>{{ opt.label }}</text>
+            </view>
+          </view>
           <view class="lifecycle-list">
             <view v-for="item in lifecycleItems" :key="item.label" class="lifecycle-item">
               <view class="lifecycle-info">
@@ -135,7 +146,7 @@
             <view class="lifecycle-item total-item">
               <view class="lifecycle-info">
                 <view class="lifecycle-dot bg-fg"></view>
-                <text class="lifecycle-name bold">累计总支出</text>
+                <text class="lifecycle-name bold">{{ lifecycleTotalLabel }}</text>
               </view>
               <text class="lifecycle-amount bold">¥{{ formatShortNum(totalCost) }}</text>
             </view>
@@ -213,6 +224,15 @@ const vehicleId = ref<any>(null);
 const vehicleInfo = ref<any>(null);
 const fuelStats = ref<any>({});
 const lifecycleStats = ref<any>(null);
+type LifecycleRange = "1m" | "6m" | "1y" | "all";
+const lifecycleRange = ref<LifecycleRange>("1y");
+const lifecycleRangeOptions: Array<{ value: LifecycleRange; label: string }> = [
+  { value: "1m", label: "近一月" },
+  { value: "6m", label: "近半年" },
+  { value: "1y", label: "近一年" },
+  { value: "all", label: "总费用" },
+];
+let lifecycleReqSeq = 0;
 const hasFamilyId = ref(false);
 const recentOps = ref<any[]>([]);
 const showEditModal = ref(false);
@@ -261,11 +281,24 @@ const LIFECYCLE_COLORS: Record<string, string> = {
   wash: '#f97316', other: '#8f9499',
 };
 
+const lifecycleTotalLabel = computed(() => {
+  const map: Record<LifecycleRange, string> = {
+    "1m": "近一月支出",
+    "6m": "近半年支出",
+    "1y": "近一年支出",
+    all: "累计总支出",
+  };
+  return map[lifecycleRange.value] || "累计总支出";
+});
+
 const lifecycleItems = computed(() => {
   const stats = lifecycleStats.value;
   if (!stats || !stats.breakdown) return [];
+  const isAll = lifecycleRange.value === "all";
   return stats.breakdown.map((b: any) => ({
-    label: b.type === 'fuel' ? (isEV.value ? '总电费' : '总油费') : b.label,
+    label: b.type === 'fuel'
+      ? (isAll ? (isEV.value ? '总电费' : '总油费') : (isEV.value ? '电费' : '油费'))
+      : b.label,
     value: '¥' + formatShortNum(b.total),
     percent: b.percent,
     color: LIFECYCLE_COLORS[b.type] || '#8f9499',
@@ -280,24 +313,75 @@ const avgDistance = computed(() => {
   return 0;
 });
 
-const trendCats = computed(() => {
-  const trend = fuelStats.value.trend || [];
-  return trend.map((t: any) => {
-    try {
-      const parts = (t.fuelDate || "").split("-");
-      if (parts.length >= 2) return `${parseInt(parts[1])}月`;
-    } catch {}
+// 筛选近 6 个月能耗记录（若近 6 个月暂无数据，回退至最新记录起算的 6 个月），按日期与里程升序排列
+const recent6mTrend = computed(() => {
+  const raw = (fuelStats.value.trend || [])
+    .filter((t: any) => t && t.fuelDate)
+    .slice()
+    .sort((a: any, b: any) =>
+      String(a.fuelDate).localeCompare(String(b.fuelDate)) || (Number(a.mileage) || 0) - (Number(b.mileage) || 0)
+    );
+  if (raw.length === 0) return [];
+
+  const getCutoff = (base: Date) => {
+    const start = new Date(base.getFullYear(), base.getMonth() - 5, 1);
+    return `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-01`;
+  };
+
+  const recent = raw.filter((t: any) => String(t.fuelDate) >= getCutoff(new Date()));
+  if (recent.length > 0) return recent;
+
+  const lastParts = String(raw[raw.length - 1].fuelDate).split("-").map(Number);
+  if (lastParts.length >= 2 && !isNaN(lastParts[0]) && !isNaN(lastParts[1])) {
+    return raw.filter((t: any) => String(t.fuelDate) >= getCutoff(new Date(lastParts[0], lastParts[1] - 1, 1)));
+  }
+  return raw.slice(-12);
+});
+
+// 柱状图：近 6 个月按月聚合平均能耗（最多 6 根柱子，避免跨年乱序）
+const monthlyTrendData = computed(() => {
+  const monthMap = new Map<string, { sum: number; count: number }>();
+  for (const t of recent6mTrend.value) {
+    const ym = String(t.fuelDate).slice(0, 7);
+    if (!ym || ym.length < 7) continue;
+    const val = Number(t.consumption) || 0;
+    const prev = monthMap.get(ym) || { sum: 0, count: 0 };
+    prev.sum += val;
+    prev.count += 1;
+    monthMap.set(ym, prev);
+  }
+  return Array.from(monthMap.entries())
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .slice(-6)
+    .map(([ym, agg]) => {
+      const m = parseInt(ym.slice(5, 7), 10);
+      return {
+        label: isNaN(m) ? ym : `${m}月`,
+        value: Math.round((agg.sum / agg.count) * 100) / 100,
+      };
+    });
+});
+
+const monthlyTrendCats = computed(() => monthlyTrendData.value.map((d) => d.label));
+const monthlyTrendSeries = computed(() => [{
+  name: isEV.value ? "电耗" : "油耗",
+  data: monthlyTrendData.value.map((d) => d.value),
+}]);
+
+// 折线图：近 6 个月逐次充能能耗走势（M/D 横坐标 + FHChart 自动抽稀防重叠）
+const lineTrendCats = computed(() => {
+  return recent6mTrend.value.map((t: any) => {
+    const parts = String(t.fuelDate || "").split("-");
+    if (parts.length >= 3) return `${parseInt(parts[1], 10)}/${parseInt(parts[2], 10)}`;
+    if (parts.length >= 2) return `${parseInt(parts[1], 10)}月`;
     return t.month || t.date || "";
   });
 });
 
-const trendSeries = computed(() => {
-  const trend = fuelStats.value.trend || [];
-  return [{
-    name: isEV.value ? "电耗" : "油耗",
-    data: trend.map((t: any) => Number(t.consumption) || 0)
-  }];
-});
+const lineTrendSeries = computed(() => [{
+  name: isEV.value ? "电耗" : "油耗",
+  data: recent6mTrend.value.map((t: any) => Number(t.consumption) || 0),
+}]);
 
 function getPercent(val: string | number): number {
   const n = Number(val) || 0;
@@ -407,9 +491,20 @@ function triggerSwitchVehicle() {
   });
 }
 
+function selectLifecycleRange(range: LifecycleRange) {
+  if (lifecycleRange.value === range) return;
+  lifecycleRange.value = range;
+  loadLifecycleStats();
+}
+
 async function loadLifecycleStats() {
   if (!vehicleId.value) return;
-  try { const res = await api.getVehicleLifecycle(vehicleId.value); if (res.code === 200 && res.data) lifecycleStats.value = res.data; } catch { /* ignore */ }
+  const seq = ++lifecycleReqSeq;
+  try {
+    const res = await api.getVehicleLifecycle(vehicleId.value, lifecycleRange.value);
+    if (seq !== lifecycleReqSeq) return;
+    if (res.code === 200 && res.data) lifecycleStats.value = res.data;
+  } catch { /* ignore */ }
 }
 
 async function loadFuelStats() {
@@ -569,21 +664,46 @@ onShow(() => { loadVehicles(); });
   background: #ffffff;
   border: 1rpx solid rgba(20, 33, 28, 0.08);
   border-radius: 34rpx;
-  padding: 32rpx;
+  padding: 28rpx 28rpx 20rpx;
   box-shadow: 0 2rpx 6rpx rgba(16, 30, 24, 0.03), 0 8rpx 22rpx -4rpx rgba(16, 30, 24, 0.06), inset 0 2rpx 0 rgba(255, 255, 255, 0.9);
   animation: fadeIn 0.36s cubic-bezier(0.23, 1, 0.32, 1) 0.15s both;
 }
-.chart-title { font-size: 26rpx; font-weight: 600; margin-bottom: 24rpx; color: #465851; display: block; }
-.trend-chart-area { height: 320rpx; }
+.chart-title { font-size: 26rpx; font-weight: 600; margin-bottom: 16rpx; color: #465851; display: block; }
+.trend-chart-area { width: 100%; }
 
 /* Lifecycle Cost Breakdown */
 .lifecycle-card {
   background: #ffffff;
   border: 1rpx solid rgba(20, 33, 28, 0.08);
   border-radius: 34rpx;
-  padding: 0 32rpx;
+  padding: 24rpx 32rpx 0;
   box-shadow: 0 2rpx 6rpx rgba(16, 30, 24, 0.03), 0 8rpx 22rpx -4rpx rgba(16, 30, 24, 0.06), inset 0 2rpx 0 rgba(255, 255, 255, 0.9);
   overflow: hidden;
+}
+.lifecycle-range-bar {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  background: #f1f5f3;
+  border-radius: 20rpx;
+  padding: 6rpx;
+  margin-bottom: 8rpx;
+}
+.lifecycle-range-pill {
+  flex: 1;
+  text-align: center;
+  padding: 12rpx 8rpx;
+  border-radius: 16rpx;
+  font-size: 23rpx;
+  font-weight: 600;
+  color: #63756e;
+  transition: all 0.18s ease;
+}
+.lifecycle-range-pill.active {
+  background: #ffffff;
+  color: #059669;
+  font-weight: 700;
+  box-shadow: 0 2rpx 8rpx rgba(16, 30, 24, 0.08);
 }
 .lifecycle-list { display: flex; flex-direction: column; }
 .lifecycle-item { display: flex; justify-content: space-between; align-items: center; padding: 28rpx 0; border-bottom: 1rpx solid rgba(20, 33, 28, 0.06); }

@@ -313,7 +313,7 @@ const pieChartData = computed(() => {
     }
   });
 
-  return Object.entries(map).map(([name, value]) => {
+  const items = Object.entries(map).map(([name, value]) => {
     const type = Object.entries(TYPE_MAP).find(([, v]) => v.label === name);
     return {
       name,
@@ -322,6 +322,12 @@ const pieChartData = computed(() => {
       percent: 0,
     };
   }).sort((a, b) => b.value - a.value);
+
+  const total = items.reduce((sum, d) => sum + d.value, 0);
+  return items.map((d) => ({
+    ...d,
+    percent: total > 0 ? Math.round((d.value / total) * 100) : 0,
+  }));
 });
 
 const totalExpenseAmount = computed(() => {
@@ -593,7 +599,7 @@ onMounted(() => {
 .chart-title { font-size: 30rpx; font-weight: 600; color: #000; }
 .chart-subtitle { font-size: 24rpx; color: #8f9499; display: block; margin-top: 4rpx; }
 .chart-big-val { font-size: 44rpx; font-weight: 700; color: #000; display: block; }
-.chart-container { height: 400rpx; width: 100%; display: flex; justify-content: center; align-items: center; }
+.chart-container { width: 100%; display: flex; justify-content: center; align-items: center; }
 
 /* Pie Legend */
 .pie-legend { margin-top: 24rpx; display: flex; flex-direction: column; gap: 16rpx; }

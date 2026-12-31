@@ -414,8 +414,9 @@ export const api = {
   },
 
   // Vehicle Reports
-  getVehicleLifecycle(vehicleId) {
-    return request(`/vehicles/${vehicleId}/lifecycle`);
+  getVehicleLifecycle(vehicleId, range) {
+    const q = range ? `?range=${encodeURIComponent(range)}` : "";
+    return request(`/vehicles/${vehicleId}/lifecycle${q}`);
   },
   getVehicleCostBreakdown(vehicleId, year) {
     let q = year ? `?year=${year}` : "";

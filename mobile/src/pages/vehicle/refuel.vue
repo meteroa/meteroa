@@ -29,7 +29,7 @@
             </view>
           </view>
           <view class="chart-container">
-            <FHChart type="line" :categories="lineChartCats" :series="lineChartSeries" :height="160" :colors="['#1fbe6b']" />
+            <FHChart type="line" :categories="lineChartCats" :series="lineChartSeries" :height="195" :colors="['#1fbe6b']" />
           </view>
         </view>
 
@@ -312,30 +312,51 @@ function isConsumptionHigh(item: any) {
   return c > threshold;
 }
 
-// Line Chart
-const lineChartCats = computed(() => {
+// Line Chart（近 6 个月记录，若近 6 个月暂无数据则回退至最新记录起算的 6 个月）
+const recent6mTrend = computed(() => {
   if (!stats.value || !stats.value.trend) return [];
-  const list = stats.value.trend.slice(-6);
-  return list.map((t: any) => {
-    if (t.fuelDate) {
-      const parts = t.fuelDate.split('-');
-      return parts.length >= 2 ? `${parseInt(parts[1])}月` : '';
-    }
+  const raw = stats.value.trend
+    .filter((t: any) => t && t.fuelDate)
+    .slice()
+    .sort((a: any, b: any) =>
+      String(a.fuelDate).localeCompare(String(b.fuelDate)) || (Number(a.mileage) || 0) - (Number(b.mileage) || 0)
+    );
+  if (raw.length === 0) return [];
+
+  const getCutoff = (base: Date) => {
+    const start = new Date(base.getFullYear(), base.getMonth() - 5, 1);
+    return `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-01`;
+  };
+
+  const recent = raw.filter((t: any) => String(t.fuelDate) >= getCutoff(new Date()));
+  if (recent.length > 0) return recent;
+
+  const lastParts = String(raw[raw.length - 1].fuelDate).split('-').map(Number);
+  if (lastParts.length >= 2 && !isNaN(lastParts[0]) && !isNaN(lastParts[1])) {
+    return raw.filter((t: any) => String(t.fuelDate) >= getCutoff(new Date(lastParts[0], lastParts[1] - 1, 1)));
+  }
+  return raw.slice(-12);
+});
+
+const lineChartCats = computed(() => {
+  return recent6mTrend.value.map((t: any) => {
+    const parts = String(t.fuelDate || '').split('-');
+    if (parts.length >= 3) return `${parseInt(parts[1], 10)}/${parseInt(parts[2], 10)}`;
+    if (parts.length >= 2) return `${parseInt(parts[1], 10)}月`;
     return '';
   });
 });
 
 const lineChartSeries = computed(() => {
-  if (!stats.value || !stats.value.trend) return [];
-  const list = stats.value.trend.slice(-6);
+  if (recent6mTrend.value.length === 0) return [];
   return [{
     name: isEV.value ? "电耗" : "能耗",
-    data: list.map((t: any) => Number(t.consumption) || 0)
+    data: recent6mTrend.value.map((t: any) => Number(t.consumption) || 0)
   }];
 });
 
 const hasStatsData = computed(() => {
-  return stats.value && stats.value.trend && stats.value.trend.length > 0;
+  return recent6mTrend.value.length > 0;
 });
 
 // Filtered & Sorted records
@@ -678,12 +699,12 @@ onMounted(() => {
 .v-name { color: #1f2937; font-weight: 600; flex: 1; margin-left: 12rpx; }
 
 /* Chart Card */
-.chart-card { background: #fff; border: 1rpx solid #e5e5e5; border-radius: 24rpx; padding: 28rpx; margin-bottom: 24rpx; }
-.chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20rpx; }
+.chart-card { background: #fff; border: 1rpx solid #e5e5e5; border-radius: 24rpx; padding: 28rpx 28rpx 20rpx; margin-bottom: 24rpx; }
+.chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16rpx; }
 .chart-title { font-size: 30rpx; font-weight: 600; color: #000; }
 .chart-subtitle { font-size: 24rpx; color: #8f9499; display: block; margin-top: 4rpx; }
 .chart-big-val { font-size: 44rpx; font-weight: 700; color: #1fbe6b; display: block; }
-.chart-container { height: 320rpx; width: 100%; padding-top: 10rpx; }
+.chart-container { width: 100%; }
 
 /* Toolbar */
 .toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20rpx; }

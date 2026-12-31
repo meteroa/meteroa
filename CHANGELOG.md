@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- **车辆生命周期费用支持时间范围切换 (`server/src/routes/vehicle-expense.routes.ts`, `mobile/src/utils/api.js`, `mobile/src/pages/tabbar/vehicle/index.vue`)**:
+  - `GET /api/vehicles/:id/lifecycle` 新增可选 `range` 参数（`1m` / `6m` / `1y` / `all`，缺省仍返回全量保持向后兼容），按自然月回推日期过滤油电及车辆杂费明细；
+  - 移动端车辆页「生命周期费用」卡片新增「近一月 / 近半年 / 近一年 / 总费用」分段切换器，默认展示「近一年」，并同步更新汇总标题与明细标签。
+
+### Fixed
+- **修复移动端能耗趋势图表拥挤重叠与底部大块空白并全面排查其余图表 (`mobile/src/components/FHChart.vue`, `mobile/src/pages/tabbar/vehicle/index.vue`, `mobile/src/pages/vehicle/{refuel,list,expense,log}.vue`, `mobile/src/pages/statistics/index.vue`)**:
+  - 优化 `FHChart` 通用图表组件：按画布宽度与标签长度动态计算折线图与柱状图的横轴抽稀刻度（`xAxis.labelCount`），折线图超过 12 个数据点自动隐藏密集圆点避免挤成一团，按系列与分类数自适应柱宽；收紧底部内边距与图例间距并使容器高度与画布像素高度严格一致，消除卡片底部大块空白；`updateData` 同步刷新轴与布局参数；
+  - 修复车辆首页「近6个月能耗趋势（柱状图）」与「能耗走势 (近半年)（折线图）」误传全量多年历史记录的问题：柱状图改为近 6 个月按月聚合月均能耗，折线图改为近 6 个月逐次充能走势（`M/D` 横轴）；
+  - 同步排查修复充能记录页（近 6 个月范围与日期标签）、油耗详情页、车辆费用页（同步修复饼图图例百分比恒为 `0%` 的缺陷）、车辆日志页及统计分析页中图表容器 `rpx`/`px` 高度错配造成的底部留白问题。
+
 ### Changed
 - **管理端车辆列表升级为「本年总费用」统计 (`server/src/routes/admin.routes.ts`, `web/src/api/admin.ts`, `web/src/views/admin/VehiclesView.vue`)**:
   - `GET /api/admin/vehicles` 按当前年份（`statYear`）汇总每辆车的加油/充能实付金额（`yearFuelAmount`）与车辆杂费（`yearExpenseAmount`），返回 `yearTotalCost`；
