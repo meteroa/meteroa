@@ -1,6 +1,8 @@
 /* Hallmark · shape: app screen · genre: modern-minimal · theme: brand (Forest Jade) · redesign: restyle · v2.0.0 */
 /* Hallmark · pre-emit critique: P5 H5 E5 S4 R5 V4 · weakest: S, admin shell had heavy layered card shadows, pulsing status dots and emoji tiles; flattened to crisp hairline surfaces, tabular KPI strips, and added password management + AI asset evaluation */
+@layer theme, base, element-plus, components, utilities;
 @import "tailwindcss";
+@import "element-plus/dist/index.css" layer(element-plus);
 @import "./styles/tokens.css";
 
 @theme {

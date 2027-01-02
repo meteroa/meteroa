@@ -18,6 +18,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - 移动端车辆页「生命周期费用」卡片新增「近一月 / 近半年 / 近一年 / 总费用」分段切换器，默认展示「近一年」，并同步更新汇总标题与明细标签。
 
 ### Fixed
+- **修复管理后台筛选下拉框与输入框被拉满整行并竖排堆叠的问题 (`web/src/main.ts`, `web/src/style.css`)**:
+  - 原先 `element-plus/dist/index.css` 以无层（unlayered）方式引入，按 CSS Cascade Layers 规范优先级高于 Tailwind v4 的 `@layer utilities`，导致全站所有 `<el-select class="w-36">`、`<el-input class="w-48">` 等宽度类失效而被 Element Plus 默认 `width: 100%` 覆盖（在 `AssetsView`、`EventsView`、`MessagesView`、`PurchasesView`、`UsersView`、`VectorView` 等多个页面均存在）；
+  - 现将 Element Plus 样式移入 [style.css](file:///d:/sync/project/meteroa/web/src/style.css) 并显式声明 `@layer theme, base, element-plus, components, utilities;`，确保 Element Plus 样式位于 Tailwind Preflight（`base`）之上、实用类（`utilities`）之下，一次性根治全后台所有页面的筛选栏控件宽度异常。
 - **修复移动端能耗趋势图表拥挤重叠与底部大块空白并全面排查其余图表 (`mobile/src/components/FHChart.vue`, `mobile/src/pages/tabbar/vehicle/index.vue`, `mobile/src/pages/vehicle/{refuel,list,expense,log}.vue`, `mobile/src/pages/statistics/index.vue`)**:
   - 优化 `FHChart` 通用图表组件：按画布宽度与标签长度动态计算折线图与柱状图的横轴抽稀刻度（`xAxis.labelCount`），折线图超过 12 个数据点自动隐藏密集圆点避免挤成一团，按系列与分类数自适应柱宽；收紧底部内边距与图例间距并使容器高度与画布像素高度严格一致，消除卡片底部大块空白；`updateData` 同步刷新轴与布局参数；
   - 修复车辆首页「近6个月能耗趋势（柱状图）」与「能耗走势 (近半年)（折线图）」误传全量多年历史记录的问题：柱状图改为近 6 个月按月聚合月均能耗，折线图改为近 6 个月逐次充能走势（`M/D` 横轴）；
