@@ -28,6 +28,10 @@ export function getMe() {
   return request<AdminInfo>('/admin/me')
 }
 
+export function changeAdminPassword(data: { oldPassword: string; newPassword: string }) {
+  return request<{ updated: boolean }>('/admin/password', 'PUT', data)
+}
+
 export function getUsers(params: { page?: number; size?: number; keyword?: string; status?: number }) {
   const q = new URLSearchParams()
   if (params.page) q.set('page', String(params.page))
@@ -487,6 +491,77 @@ export function batchDeleteAssets(ids: number[], hard?: boolean) {
     'POST',
     { ids, hard }
   )
+}
+
+export interface AdminAssetAiEstimateResult {
+  estimatedValue: number
+  depreciationRate: string
+  reasoning: string
+  yearsElapsed: number
+  source: 'ai' | 'fallback'
+  model: string
+  matchedVehicle: string | null
+}
+
+export interface AdminAssetEvaluationDimension {
+  key: string
+  label: string
+  score: number
+  comment: string
+}
+
+export interface AdminAssetEvaluationReview {
+  id: number
+  name: string
+  assetType: string
+  familyName: string
+  currentValue: number
+  cost: number
+  suggestedValue: number
+  delta: number
+  verdict: string
+  reason: string
+  matchedVehicle: string | null
+}
+
+export interface AdminAssetAiEvaluateResult {
+  empty: boolean
+  source: 'ai' | 'fallback'
+  model: string
+  evaluatedAt: string
+  scopeLabel: string
+  currentTotalValue: number
+  estimatedTotalValue: number
+  totalCost: number
+  healthScore: number
+  healthLevel: string
+  summary: string
+  dimensions: AdminAssetEvaluationDimension[]
+  assetReviews: AdminAssetEvaluationReview[]
+  risks: string[]
+  suggestions: string[]
+}
+
+export function aiEstimateAsset(data: {
+  id?: number
+  familyId?: number
+  name?: string
+  assetType?: string
+  value?: string | number
+  cost?: string | number
+  purchaseDate?: string
+  location?: string
+  description?: string
+}) {
+  return request<AdminAssetAiEstimateResult>('/admin/assets/ai-estimate', 'POST', data)
+}
+
+export function aiEvaluateAssets(params?: { familyId?: number; status?: number }) {
+  return request<AdminAssetAiEvaluateResult>('/admin/assets/ai-evaluate', 'POST', params || {})
+}
+
+export function applyAssetValuations(items: Array<{ id: number; value: number | string; reason?: string }>) {
+  return request<{ updatedCount: number }>('/admin/assets/apply-valuations', 'POST', { items })
 }
 
 export interface AdminFileRow {

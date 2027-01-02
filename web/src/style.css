@@ -1,3 +1,5 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: brand (Forest Jade) · redesign: restyle · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H5 E5 S4 R5 V4 · weakest: S, admin shell had heavy layered card shadows, pulsing status dots and emoji tiles; flattened to crisp hairline surfaces, tabular KPI strips, and added password management + AI asset evaluation */
 @import "tailwindcss";
 @import "./styles/tokens.css";
 
@@ -6,13 +8,19 @@
   --color-primary-dark: #047857;
   --color-text-primary: #14211c;
   --color-text-secondary: #465851;
-  --color-text-muted: #63756e;
-  --color-bg-page: #f3f5f4;
-  --color-bg-card: #ffffff;
-  --color-line: rgba(20, 33, 28, 0.10);
-  --color-danger: #e5484d;
+  --color-text-muted: #5f716a;
+  --color-bg-page: #f4f6f5;
+  --color-bg-card: #fcfefd;
+  --color-line: rgba(20, 33, 28, 0.11);
+  --color-danger: #dc2626;
   --color-warning: #d97706;
   --color-info: #2563eb;
+}
+
+html,
+body {
+  overflow-x: clip;
+  scrollbar-color: var(--mt-scrollbar-thumb) transparent;
 }
 
 body {
@@ -23,26 +31,19 @@ body {
 }
 
 /* ==========================================================================
-   Element Plus 精细化视觉升级（对齐 OpenDesign 森屿玉绿 × 暖雾浅灰规范）
+   Element Plus 克制极简视觉桥接（轮廓清晰、留白匀称、无冗余厚重阴影）
    ========================================================================== */
 .el-card {
   border-radius: var(--mt-radius-lg) !important;
   border: 1px solid var(--mt-border-default) !important;
   background-color: var(--mt-bg-surface) !important;
-  box-shadow: var(--mt-shadow-sm) !important;
-  transition:
-    transform var(--mt-dur-fast) var(--mt-ease-out),
-    box-shadow var(--mt-dur-fast) var(--mt-ease-out),
-    border-color var(--mt-dur-fast) ease;
-}
-
-.el-card:hover {
-  border-color: var(--mt-brand-border) !important;
-  box-shadow: var(--mt-shadow-md) !important;
+  color: var(--mt-text-primary) !important;
+  box-shadow: none !important;
+  transition: border-color var(--mt-dur-fast) var(--mt-ease-out);
 }
 
 .el-card__body {
-  padding: 22px !important;
+  padding: 20px !important;
 }
 
 /* 表格视觉与等宽数字优化 */
@@ -50,57 +51,81 @@ body {
   border-radius: var(--mt-radius-md) !important;
   overflow: hidden;
   border: 1px solid var(--mt-border-subtle);
+  --el-table-bg-color: var(--mt-bg-surface) !important;
+  --el-table-tr-bg-color: var(--mt-bg-surface) !important;
   --el-table-header-bg-color: var(--mt-bg-surface-hover) !important;
-  --el-table-header-text-color: var(--mt-text-tertiary) !important;
-  --el-table-row-hover-bg-color: var(--mt-jade-50) !important;
+  --el-table-header-text-color: var(--mt-text-secondary) !important;
+  --el-table-row-hover-bg-color: var(--mt-table-hover) !important;
   --el-table-border-color: var(--mt-border-subtle) !important;
+  color: var(--mt-text-primary) !important;
   font-variant-numeric: tabular-nums lining-nums;
 }
 
 .el-table th.el-table__cell {
   font-weight: 600 !important;
   font-size: 12.5px !important;
-  letter-spacing: 0.01em;
-  padding: 12px 0 !important;
+  padding: var(--space-sm) 0 !important;
 }
 
 .el-table td.el-table__cell {
   font-size: 13.5px !important;
   color: var(--mt-text-primary);
-  padding: 12px 0 !important;
-  transition: background-color 140ms ease;
+  padding: var(--space-sm) 0 !important;
+  transition: background-color var(--mt-dur-press) var(--mt-ease-out);
 }
 
-/* 弹窗对话框美化与入场缩放动效 */
+/* 弹窗与抽屉：克制边框 + 浅影分离，统一 4px 间距阶梯 */
 .el-dialog {
   border-radius: var(--mt-radius-xl) !important;
   overflow: hidden;
   border: 1px solid var(--mt-border-default);
-  box-shadow: var(--mt-shadow-lg) !important;
-  animation: mt-scale-in 220ms var(--mt-ease-out);
+  background-color: var(--mt-bg-surface) !important;
+  color: var(--mt-text-primary) !important;
+  box-shadow: var(--mt-shadow-md) !important;
 }
 
 .el-dialog__header {
-  padding: 18px 22px !important;
+  padding: var(--space-md) var(--space-lg) !important;
   margin-right: 0 !important;
   border-bottom: 1px solid var(--mt-border-subtle);
   background-color: var(--mt-bg-surface);
+  color: var(--mt-text-primary);
 }
 
 .el-dialog__title {
   font-size: 15.5px !important;
-  font-weight: 700 !important;
+  font-weight: 600 !important;
   color: var(--mt-text-primary) !important;
 }
 
 .el-dialog__body {
-  padding: 22px !important;
+  padding: var(--space-lg) !important;
+  color: var(--mt-text-primary);
 }
 
 .el-dialog__footer {
-  padding: 14px 22px !important;
+  padding: var(--space-md) var(--space-lg) !important;
   border-top: 1px solid var(--mt-border-subtle);
   background-color: var(--mt-bg-surface-hover);
+  color: var(--mt-text-primary);
+}
+
+.el-drawer {
+  background-color: var(--mt-bg-surface) !important;
+  color: var(--mt-text-primary) !important;
+  border-left: 1px solid var(--mt-border-default);
+  box-shadow: var(--mt-shadow-md) !important;
+}
+
+.el-drawer__header {
+  margin-bottom: 0 !important;
+  padding: var(--space-md) var(--space-lg) !important;
+  border-bottom: 1px solid var(--mt-border-subtle);
+  color: var(--mt-text-primary) !important;
+}
+
+.el-drawer__body {
+  padding: var(--space-lg) !important;
 }
 
 /* 表单输入框与选择器 */
@@ -109,7 +134,7 @@ body {
 .el-textarea__inner {
   border-radius: var(--mt-radius-sm) !important;
   box-shadow: 0 0 0 1px var(--mt-border-default) inset !important;
-  transition: box-shadow 160ms ease, background-color 160ms ease !important;
+  transition: box-shadow var(--mt-dur-fast) var(--mt-ease-out), background-color var(--mt-dur-fast) var(--mt-ease-out) !important;
 }
 
 .el-input__wrapper.is-focus,
@@ -120,43 +145,39 @@ body {
 
 /* 标签 Tag 与 Tabs 美化 */
 .el-tag {
-  border-radius: var(--mt-radius-full) !important;
-  font-weight: 600 !important;
-  padding-inline: 10px !important;
+  border-radius: var(--mt-radius-sm) !important;
+  font-weight: 500 !important;
+  padding-inline: var(--space-xs) !important;
 }
 
 .el-tabs__item {
   font-weight: 500 !important;
   color: var(--mt-text-secondary) !important;
-  transition: color 180ms ease !important;
+  transition: color var(--mt-dur-fast) var(--mt-ease-out) !important;
 }
 .el-tabs__item.is-active {
-  font-weight: 700 !important;
+  font-weight: 600 !important;
   color: var(--mt-jade-700) !important;
 }
 .el-tabs__active-bar {
-  height: 3px !important;
+  height: 2px !important;
   border-radius: var(--mt-radius-full);
-  background: linear-gradient(90deg, var(--mt-jade-500), var(--mt-jade-700)) !important;
+  background-color: var(--mt-brand-primary) !important;
 }
 
-/* 按钮交互质感与微回弹 */
+/* 按钮克制扁平质感 */
 .el-button {
   border-radius: var(--mt-radius-sm) !important;
-  font-weight: 600 !important;
+  font-weight: 500 !important;
   transition:
     transform var(--mt-dur-press) var(--mt-ease-out),
-    background-color var(--mt-dur-fast) ease,
-    border-color var(--mt-dur-fast) ease,
-    box-shadow var(--mt-dur-fast) var(--mt-ease-out) !important;
+    background-color var(--mt-dur-fast) var(--mt-ease-out),
+    border-color var(--mt-dur-fast) var(--mt-ease-out),
+    color var(--mt-dur-fast) var(--mt-ease-out) !important;
 }
 
 .el-button:active:not(.is-disabled) {
-  transform: scale(0.97);
-}
-
-.el-button--primary:not(.is-link):not(.is-plain) {
-  box-shadow: var(--mt-shadow-brand) !important;
+  transform: scale(0.98);
 }
 
 /* 分页组件微调 */
@@ -167,28 +188,22 @@ body {
 }
 .el-pagination.is-background .el-pager li.is-active {
   background-color: var(--mt-brand-primary) !important;
-  border-radius: 8px;
+  border-radius: var(--mt-radius-sm);
 }
 
 /* 深色模式下 Element Plus 与 Tailwind 实用类自适应补强 */
 html[data-theme="dark"] .el-table {
-  --el-table-bg-color: var(--mt-bg-surface) !important;
-  --el-table-tr-bg-color: var(--mt-bg-surface) !important;
-  --el-table-header-bg-color: var(--mt-bg-surface-hover) !important;
-  --el-table-row-hover-bg-color: rgba(16, 185, 129, 0.10) !important;
   background-color: var(--mt-bg-surface) !important;
+  color: var(--mt-text-primary) !important;
 }
 html[data-theme="dark"] .el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell {
-  background-color: rgba(255, 255, 255, 0.02) !important;
+  background-color: var(--mt-table-stripe) !important;
 }
 html[data-theme="dark"] .el-input__wrapper,
 html[data-theme="dark"] .el-select__wrapper,
 html[data-theme="dark"] .el-textarea__inner {
   background-color: var(--mt-bg-surface-hover) !important;
   color: var(--mt-text-primary) !important;
-}
-html[data-theme="dark"] .el-dialog {
-  background-color: var(--mt-bg-surface) !important;
 }
 html[data-theme="dark"] .el-popper.is-light {
   background-color: var(--mt-bg-elevated) !important;
@@ -210,6 +225,7 @@ html[data-theme="dark"] .bg-slate-50,
 html[data-theme="dark"] .bg-slate-100,
 html[data-theme="dark"] .bg-white {
   background-color: var(--mt-bg-surface-hover) !important;
+  color: var(--mt-text-primary) !important;
 }
 html[data-theme="dark"] .border-slate-200,
 html[data-theme="dark"] .border-slate-200\/80 {

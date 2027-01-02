@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- **管理员修改密码入口 (`server/src/routes/admin.routes.ts`, `web/src/api/admin.ts`, `web/src/views/admin/AdminLayout.vue`)**:
+  - 后端新增 `PUT /api/admin/password` 接口：校验原密码、新密码强度（6–64 位且不可与原密码相同），更新密码哈希并写入安全操作审计日志；
+  - 管理后台顶栏右上角升级为管理员账号下拉菜单，内置「修改管理员密码」弹窗入口，改密成功后自动退出并引导使用新密码重新登录。
+- **管理后台 AI 评估当前资产 (`server/src/routes/admin.routes.ts`, `web/src/api/admin.ts`, `web/src/api/client.ts`, `web/src/views/admin/AssetsView.vue`)**:
+  - 新增 `POST /api/admin/assets/ai-estimate`（单资产 AI 估值，自动关联匹配对应车辆的品牌/能源类型/里程档案）、`POST /api/admin/assets/ai-evaluate`（当前筛选家庭或全平台活跃资产的 AI 综合诊断，结合近半年收支输出健康度评分、四维结构诊断、逐项重估建议、风险提示与优化建议，未配置大模型或超时自动降级本地量化折旧模型）及 `POST /api/admin/assets/apply-valuations`（支持勾选一键批量同步更新资产当前估值并写入 `AssetChange` 变动历史）；
+  - Web 请求客户端对 AI 接口自动放宽超时至 120s，资产列表同步补齐 `status` 状态筛选。
 - **车辆生命周期费用支持时间范围切换 (`server/src/routes/vehicle-expense.routes.ts`, `mobile/src/utils/api.js`, `mobile/src/pages/tabbar/vehicle/index.vue`)**:
   - `GET /api/vehicles/:id/lifecycle` 新增可选 `range` 参数（`1m` / `6m` / `1y` / `all`，缺省仍返回全量保持向后兼容），按自然月回推日期过滤油电及车辆杂费明细；
   - 移动端车辆页「生命周期费用」卡片新增「近一月 / 近半年 / 近一年 / 总费用」分段切换器，默认展示「近一年」，并同步更新汇总标题与明细标签。
@@ -18,6 +24,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - 同步排查修复充能记录页（近 6 个月范围与日期标签）、油耗详情页、车辆费用页（同步修复饼图图例百分比恒为 `0%` 的缺陷）、车辆日志页及统计分析页中图表容器 `rpx`/`px` 高度错配造成的底部留白问题。
 
 ### Changed
+- **管理后台 Hallmark App-Screen 极简视觉升级 (`web/src/styles/tokens.css`, `web/src/style.css`, `web/src/components/MtIcon.vue`, `web/src/views/admin/AdminLayout.vue`, `web/src/views/admin/AdminLogin.vue`, `web/src/views/admin/StatsView.vue`, `web/src/views/admin/AssetsView.vue`)**:
+  - 遵循 Hallmark `--scope app` 规范完成全站设计 Token 与核心界面提纯（静态检查由 `44 FAIL / 16 REFLEX` 降至 `0 FAIL / 0 REFLEX`）：移除冗余脉冲圆点、重阴影堆叠、emoji 伪图标与全大写追踪眉标，统一 4px 间距阶梯、细线分隔一体式等宽数字指标带、克制扁平交互按钮与浏览器原生表面主题化，整体控制台更简洁耐看、深浅双色模式完全一致。
 - **管理端车辆列表升级为「本年总费用」统计 (`server/src/routes/admin.routes.ts`, `web/src/api/admin.ts`, `web/src/views/admin/VehiclesView.vue`)**:
   - `GET /api/admin/vehicles` 按当前年份（`statYear`）汇总每辆车的加油/充能实付金额（`yearFuelAmount`）与车辆杂费（`yearExpenseAmount`），返回 `yearTotalCost`；
   - 管理后台车辆档案表的原「加油/费用」条数列调整为「本年总费用」，主行高亮展示年度总花费（`¥金额`），副行展示油电/杂费明细。

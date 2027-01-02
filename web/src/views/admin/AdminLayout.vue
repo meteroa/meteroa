@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { useAdminAuthStore } from '@/stores/adminAuth'
+import * as adminApi from '@/api/admin'
 import BrandLogo from '@/components/BrandLogo.vue'
 import MtIcon from '@/components/MtIcon.vue'
 
@@ -96,6 +97,69 @@ const isDark = ref(
   typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'dark'
 )
 
+// 修改管理员密码对话框状态
+const pwdDialogVisible = ref(false)
+const pwdSubmitting = ref(false)
+const pwdForm = reactive({
+  oldPassword: '',
+  newPassword: '',
+  confirmPassword: '',
+})
+
+function openChangePassword() {
+  pwdForm.oldPassword = ''
+  pwdForm.newPassword = ''
+  pwdForm.confirmPassword = ''
+  pwdDialogVisible.value = true
+}
+
+async function submitChangePassword() {
+  if (!pwdForm.oldPassword || !pwdForm.newPassword) {
+    ElMessage.warning('请填写当前密码与新密码')
+    return
+  }
+  if (pwdForm.newPassword.length < 6 || pwdForm.newPassword.length > 64) {
+    ElMessage.warning('新密码长度需为 6 到 64 位')
+    return
+  }
+  if (pwdForm.newPassword !== pwdForm.confirmPassword) {
+    ElMessage.warning('两次输入的新密码不一致')
+    return
+  }
+  if (pwdForm.oldPassword === pwdForm.newPassword) {
+    ElMessage.warning('新密码不能与当前密码相同')
+    return
+  }
+
+  pwdSubmitting.value = true
+  try {
+    const res = await adminApi.changeAdminPassword({
+      oldPassword: pwdForm.oldPassword,
+      newPassword: pwdForm.newPassword,
+    })
+    if (res.code === 200) {
+      pwdDialogVisible.value = false
+      ElMessage.success('管理员密码已更新，请使用新密码重新登录')
+      auth.logout()
+      router.push('/login')
+    } else {
+      ElMessage.error(res.msg || '密码修改失败')
+    }
+  } catch (err: any) {
+    ElMessage.error(err?.response?.data?.msg || err?.message || '修改失败，请检查原密码')
+  } finally {
+    pwdSubmitting.value = false
+  }
+}
+
+function handleAccountCommand(command: string) {
+  if (command === 'password') {
+    openChangePassword()
+  } else if (command === 'logout') {
+    handleLogout()
+  }
+}
+
 function toggleTheme() {
   const next = isDark.value ? 'light' : 'dark'
   isDark.value = next === 'dark'
@@ -116,10 +180,9 @@ function toggleCollapse() {
 function refreshPage() {
   isRefreshing.value = true
   refreshKey.value++
-  ElMessage.success('页面数据已刷新')
   setTimeout(() => {
     isRefreshing.value = false
-  }, 500)
+  }, 420)
 }
 
 function go(path: string) {
@@ -144,10 +207,10 @@ async function handleLogout() {
 
 <template>
   <div class="admin-layout flex h-screen overflow-hidden antialiased">
-    <!-- 侧边栏（森屿玉绿 × 暖雾纯白质感，保留 6 大分组可折叠布局） -->
+    <!-- 侧边栏（克制线框 + 玉绿激活态，可折叠） -->
     <aside
       class="admin-sidebar flex flex-col shrink-0 select-none z-20"
-      :class="isCollapsed ? 'w-[74px]' : 'w-[248px]'"
+      :class="isCollapsed ? 'w-[72px]' : 'w-[240px]'"
     >
       <!-- Logo 品牌区 -->
       <div
@@ -155,33 +218,36 @@ async function handleLogout() {
         :class="isCollapsed ? 'justify-center px-2' : 'justify-between'"
         style="border-color: var(--mt-border-subtle);"
       >
-        <div class="flex items-center gap-3 overflow-hidden">
-          <div class="brand-badge-wrap">
-            <BrandLogo :size="34" />
-          </div>
+        <button
+          type="button"
+          class="brand-home-btn flex items-center gap-3 overflow-hidden text-left"
+          aria-label="返回管理后台首页"
+          @click="go('/')"
+        >
+          <BrandLogo :size="32" />
           <div v-show="!isCollapsed" class="whitespace-nowrap min-w-0">
-            <div class="flex items-center gap-1.5">
-              <span class="font-bold tracking-tight text-[15px]" style="color: var(--mt-text-primary);">觅途家</span>
-              <span class="admin-pill">ADMIN</span>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-[15px]" style="color: var(--mt-text-primary);">觅途家</span>
+              <span class="admin-pill">控制台</span>
             </div>
-            <div class="text-[11px] leading-tight mt-0.5" style="color: var(--mt-text-tertiary);">Meteroa 控制中心</div>
+            <div class="text-[12px] leading-tight mt-0.5" style="color: var(--mt-text-tertiary);">Meteroa 管理端</div>
           </div>
-        </div>
+        </button>
       </div>
 
       <!-- 菜单导航区 -->
-      <nav class="flex-1 overflow-y-auto py-3 px-2.5 space-y-4 custom-scrollbar">
-        <div v-for="(group, gIdx) in menuGroups" :key="gIdx" class="space-y-0.5">
+      <nav class="flex-1 overflow-y-auto py-3 px-2 space-y-4 custom-scrollbar" aria-label="后台导航">
+        <div v-for="(group, gIdx) in menuGroups" :key="gIdx" class="space-y-1">
           <div
             v-show="!isCollapsed"
-            class="px-3 pb-1.5 pt-0.5 text-[11px] font-semibold tracking-wider uppercase"
+            class="px-3 pb-1 pt-1 text-[12px] font-medium"
             style="color: var(--mt-text-tertiary);"
           >
             {{ group.title }}
           </div>
           <div
             v-show="isCollapsed && gIdx > 0"
-            class="h-px my-2 mx-2.5"
+            class="h-px my-2 mx-3"
             style="background: var(--mt-border-subtle);"
           />
 
@@ -197,38 +263,30 @@ async function handleLogout() {
             ]"
             @click="go(item.path)"
           >
-            <MtIcon
-              :name="item.icon"
-              :size="18"
-              class="nav-item-icon shrink-0"
-            />
+            <MtIcon :name="item.icon" :size="17" class="shrink-0" />
             <span v-show="!isCollapsed" class="whitespace-nowrap truncate">{{ item.label }}</span>
-            <span
-              v-if="activePath === item.path && !isCollapsed"
-              class="nav-active-dot ml-auto"
-            />
           </button>
         </div>
       </nav>
 
       <!-- 底部折叠切换 -->
-      <div class="p-2.5 border-t" style="border-color: var(--mt-border-subtle); background: var(--mt-bg-surface-hover);">
+      <div class="p-3 border-t" style="border-color: var(--mt-border-subtle);">
         <button
           type="button"
-          class="collapse-btn mt-pressable w-full py-2 px-2.5 rounded-[10px] flex items-center justify-center gap-2 text-xs font-medium"
+          class="collapse-btn mt-pressable w-full py-2 px-3 rounded-[8px] flex items-center justify-center gap-2 text-[12.5px] font-medium"
           :aria-label="isCollapsed ? '展开侧边栏' : '收起侧边栏'"
           :aria-expanded="!isCollapsed"
           @click="toggleCollapse"
         >
-          <MtIcon :name="isCollapsed ? 'arrowRight' : 'sidebar'" :size="16" />
-          <span v-show="!isCollapsed">收起侧边栏</span>
+          <MtIcon :name="isCollapsed ? 'arrowRight' : 'sidebar'" :size="15" />
+          <span v-show="!isCollapsed" class="whitespace-nowrap">收起侧边栏</span>
         </button>
       </div>
     </aside>
 
     <!-- 右侧主体内容区 -->
     <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
-      <!-- 微透毛玻璃 Header 顶栏 -->
+      <!-- 简洁单行顶栏 -->
       <header class="admin-topbar h-16 px-6 flex items-center justify-between shrink-0 z-10">
         <!-- 左侧：快捷折叠 + 面包屑 -->
         <div class="flex items-center gap-3 min-w-0">
@@ -240,26 +298,17 @@ async function handleLogout() {
             class="topbar-icon-btn mt-pressable"
             @click="toggleCollapse"
           >
-            <MtIcon name="sidebar" :size="17" />
+            <MtIcon name="sidebar" :size="16" />
           </button>
-          <div class="flex items-center text-[13px] space-x-2 truncate" style="color: var(--mt-text-tertiary);">
-            <span class="hidden sm:inline">管理后台</span>
-            <span class="hidden sm:inline opacity-50">/</span>
-            <span class="font-medium" style="color: var(--mt-text-secondary);">{{ currentGroup }}</span>
-            <span class="opacity-50">/</span>
-            <span class="font-semibold truncate" style="color: var(--mt-jade-700);">{{ route.meta.title || '当前页' }}</span>
+          <div class="flex items-center text-[13px] gap-2 truncate" style="color: var(--mt-text-tertiary);">
+            <span class="hidden sm:inline">{{ currentGroup }}</span>
+            <span class="hidden sm:inline opacity-40">/</span>
+            <span class="font-semibold truncate" style="color: var(--mt-text-primary);">{{ route.meta.title || '仪表盘' }}</span>
           </div>
         </div>
 
-        <!-- 顶部操作区 -->
-        <div class="flex items-center gap-3">
-          <!-- 实时运行状态胶囊 -->
-          <div class="status-pill hidden sm:inline-flex">
-            <span class="status-dot" />
-            <span>服务正常运行</span>
-          </div>
-
-          <!-- 深浅主题切换 -->
+        <!-- 右侧：主题、刷新、管理员账户菜单（含修改密码与退出） -->
+        <div class="flex items-center gap-2">
           <button
             type="button"
             :title="isDark ? '切换到浅色主题' : '切换到深色主题'"
@@ -270,39 +319,49 @@ async function handleLogout() {
             <MtIcon :name="isDark ? 'sun' : 'moon'" :size="16" />
           </button>
 
-          <!-- 刷新按钮 -->
           <button
             type="button"
-            title="刷新当前数据"
-            aria-label="刷新当前数据"
+            title="刷新当前页面数据"
+            aria-label="刷新当前页面数据"
             class="topbar-icon-btn mt-pressable"
             @click="refreshPage"
           >
             <MtIcon name="refresh" :size="16" :class="{ 'spin-once': isRefreshing }" />
           </button>
 
-          <!-- 管理员信息与退出 -->
-          <div class="flex items-center gap-2.5 pl-3 border-l" style="border-color: var(--mt-border-default);">
-            <div class="admin-avatar">
-              {{ (auth.admin?.nickname || auth.admin?.username || 'A').slice(0, 1).toUpperCase() }}
-            </div>
-            <div class="hidden md:flex flex-col text-left leading-tight">
-              <span class="text-[13px] font-semibold" style="color: var(--mt-text-primary);">{{ auth.admin?.nickname || auth.admin?.username }}</span>
-              <span class="text-[11px]" style="color: var(--mt-text-tertiary);">系统管理员</span>
-            </div>
-            <button
-              type="button"
-              class="logout-chip mt-pressable ml-1"
-              @click="handleLogout"
-            >
-              <MtIcon name="logout" :size="15" />
-              <span class="hidden sm:inline">退出</span>
+          <div class="h-5 w-px mx-1" style="background: var(--mt-border-default);" />
+
+          <el-dropdown trigger="click" placement="bottom-end" @command="handleAccountCommand">
+            <button type="button" class="account-trigger mt-pressable" aria-label="管理员账号菜单">
+              <span class="admin-avatar">
+                {{ (auth.admin?.nickname || auth.admin?.username || 'A').slice(0, 1).toUpperCase() }}
+              </span>
+              <span class="hidden md:inline text-[13px] font-medium whitespace-nowrap" style="color: var(--mt-text-primary);">
+                {{ auth.admin?.nickname || auth.admin?.username || '管理员' }}
+              </span>
+              <MtIcon name="chevronDown" :size="14" class="account-chevron hidden md:inline-block" />
             </button>
-          </div>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="password">
+                  <div class="flex items-center gap-2">
+                    <MtIcon name="key" :size="15" />
+                    <span>修改管理员密码</span>
+                  </div>
+                </el-dropdown-item>
+                <el-dropdown-item divided command="logout">
+                  <div class="flex items-center gap-2 dropdown-danger">
+                    <MtIcon name="logout" :size="15" />
+                    <span>退出登录</span>
+                  </div>
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </div>
       </header>
 
-      <!-- 页面核心区域（含路由过渡动画） -->
+      <!-- 页面核心区域 -->
       <main class="flex-1 overflow-auto p-6 custom-scrollbar" style="background: var(--mt-bg-canvas);">
         <div class="max-w-[1440px] mx-auto">
           <router-view v-slot="{ Component }">
@@ -313,6 +372,55 @@ async function handleLogout() {
         </div>
       </main>
     </div>
+
+    <!-- 修改管理员密码弹窗 -->
+    <el-dialog
+      v-model="pwdDialogVisible"
+      title="修改管理员密码"
+      width="440px"
+      destroy-on-close
+    >
+      <el-form label-position="top" @keyup.enter="submitChangePassword">
+        <el-form-item label="当前管理员账号">
+          <el-input :model-value="auth.admin?.username || 'admin'" disabled />
+        </el-form-item>
+        <el-form-item label="当前密码" required>
+          <el-input
+            v-model="pwdForm.oldPassword"
+            type="password"
+            show-password
+            autocomplete="current-password"
+            placeholder="请输入当前登录密码"
+          />
+        </el-form-item>
+        <el-form-item label="新密码" required>
+          <el-input
+            v-model="pwdForm.newPassword"
+            type="password"
+            show-password
+            autocomplete="new-password"
+            placeholder="至少 6 位，建议字母与数字组合"
+          />
+        </el-form-item>
+        <el-form-item label="确认新密码" required>
+          <el-input
+            v-model="pwdForm.confirmPassword"
+            type="password"
+            show-password
+            autocomplete="new-password"
+            placeholder="请再次输入新密码"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <div class="flex items-center justify-end gap-2">
+          <el-button @click="pwdDialogVisible = false">取消</el-button>
+          <el-button type="primary" :loading="pwdSubmitting" @click="submitChangePassword">
+            确认修改
+          </el-button>
+        </div>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -324,28 +432,33 @@ async function handleLogout() {
 
 .admin-sidebar {
   background: var(--mt-bg-surface);
+  color: var(--mt-text-primary);
   border-right: 1px solid var(--mt-border-default);
-  box-shadow: 2px 0 12px -4px rgba(16, 30, 24, 0.04);
-  transition: width 260ms var(--mt-ease-in-out);
+}
+
+.brand-home-btn {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
 }
 
 .admin-pill {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  padding: 1px 6px;
-  border-radius: var(--mt-radius-full);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 0 8px;
+  line-height: 20px;
+  border-radius: var(--mt-radius-xs);
   background: var(--mt-jade-50);
   color: var(--mt-jade-700);
-  border: 1px solid var(--mt-brand-border);
 }
 
 .nav-item {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 38px;
+  gap: 8px;
+  height: 36px;
   border-radius: var(--mt-radius-sm);
   font-size: 13px;
   font-weight: 500;
@@ -353,6 +466,7 @@ async function handleLogout() {
   cursor: pointer;
   border: 1px solid transparent;
   background: transparent;
+  white-space: nowrap;
 }
 
 .nav-item::before {
@@ -361,12 +475,12 @@ async function handleLogout() {
   left: 0;
   top: 50%;
   width: 3px;
-  height: 18px;
+  height: 16px;
   border-radius: 0 4px 4px 0;
   background: var(--mt-brand-primary);
   transform: translateY(-50%) scaleY(0);
   opacity: 0;
-  transition: transform 220ms var(--mt-ease-out), opacity 180ms ease;
+  transition: transform var(--mt-dur-fast) var(--mt-ease-out), opacity var(--mt-dur-fast) var(--mt-ease-out);
 }
 
 .nav-item:hover:not(.is-active) {
@@ -374,20 +488,10 @@ async function handleLogout() {
   color: var(--mt-text-primary);
 }
 
-.nav-item:hover .nav-item-icon {
-  transform: scale(1.08);
-}
-
-.nav-item-icon {
-  transition: transform 180ms var(--mt-ease-out);
-}
-
 .nav-item.is-active {
   background: var(--mt-jade-50);
-  border-color: var(--mt-brand-border);
   color: var(--mt-jade-700);
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(5, 150, 105, 0.08);
 }
 
 .nav-item.is-active::before {
@@ -395,33 +499,23 @@ async function handleLogout() {
   opacity: 1;
 }
 
-.nav-active-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--mt-jade-500);
-  animation: mt-pulse-dot 2.2s ease-in-out infinite;
-}
-
 .collapse-btn {
   color: var(--mt-text-secondary);
-  border: 1px solid var(--mt-border-subtle);
+  border: 1px solid var(--mt-border-default);
   background: var(--mt-bg-surface);
-  box-shadow: var(--mt-shadow-xs);
   cursor: pointer;
 }
 .collapse-btn:hover {
-  color: var(--mt-jade-700);
-  border-color: var(--mt-brand-border);
-  background: var(--mt-jade-50);
+  color: var(--mt-text-primary);
+  border-color: var(--mt-border-strong);
+  background: var(--mt-bg-surface-hover);
 }
 
 .admin-topbar {
   background: var(--mt-bg-surface-glass);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--mt-border-subtle);
-  box-shadow: 0 1px 3px rgba(16, 30, 24, 0.03);
 }
 
 .topbar-icon-btn {
@@ -431,7 +525,6 @@ async function handleLogout() {
   border: 1px solid var(--mt-border-default);
   background: var(--mt-bg-surface);
   color: var(--mt-text-secondary);
-  box-shadow: var(--mt-shadow-xs);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -443,62 +536,47 @@ async function handleLogout() {
   background: var(--mt-jade-50);
 }
 
-.status-pill {
+.account-trigger {
+  height: 36px;
+  padding: 0 8px 0 4px;
+  border-radius: var(--mt-radius-sm);
+  border: 1px solid var(--mt-border-default);
+  background: var(--mt-bg-surface);
+  color: var(--mt-text-primary);
+  display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 5px 12px;
-  border-radius: var(--mt-radius-full);
-  background: var(--mt-jade-50);
-  border: 1px solid var(--mt-brand-border);
-  color: var(--mt-jade-800);
-  font-size: 12px;
-  font-weight: 600;
+  gap: 8px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.account-trigger:hover {
+  border-color: var(--mt-brand-border);
+  background: var(--mt-bg-surface-hover);
 }
 
-.status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--mt-jade-500);
-  animation: mt-pulse-dot 2.2s ease-in-out infinite;
+.account-chevron {
+  color: var(--mt-text-tertiary);
 }
 
 .admin-avatar {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: linear-gradient(145deg, var(--mt-jade-500), var(--mt-jade-700));
-  color: #ffffff;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--mt-radius-xs);
+  background: var(--mt-brand-primary);
+  color: var(--mt-accent-ink);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
-  box-shadow: var(--mt-shadow-brand);
 }
 
-.logout-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 32px;
-  padding: 0 11px;
-  border-radius: var(--mt-radius-sm);
-  font-size: 12.5px;
-  font-weight: 600;
-  background: var(--mt-expense-soft);
+.dropdown-danger {
   color: var(--mt-expense-text);
-  border: 1px solid rgba(229, 72, 77, 0.18);
-  cursor: pointer;
-}
-.logout-chip:hover {
-  background: #e5484d;
-  color: #ffffff;
-  border-color: #e5484d;
 }
 
 .spin-once {
-  animation: mt-spin 500ms var(--mt-ease-out);
+  animation: mt-spin 420ms var(--mt-ease-out);
 }
 
 .custom-scrollbar::-webkit-scrollbar {
@@ -509,10 +587,10 @@ async function handleLogout() {
   background: transparent;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(20, 33, 28, 0.14);
-  border-radius: 9999px;
+  background: var(--mt-scrollbar-thumb);
+  border-radius: var(--mt-radius-full);
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(20, 33, 28, 0.28);
+  background: var(--mt-scrollbar-hover);
 }
 </style>

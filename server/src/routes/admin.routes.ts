@@ -107,6 +107,62 @@ router.get(
   })
 );
 
+// PUT /api/admin/password - 修改当前管理员密码
+router.put(
+  '/password',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const { oldPassword, newPassword } = req.body || {};
+    if (!oldPassword || !newPassword) {
+      throw new AppError(422, '请输入原密码和新密码');
+    }
+    const nextPwd = String(newPassword);
+    if (nextPwd.length < 6 || nextPwd.length > 64) {
+      throw new AppError(422, '新密码长度需在 6 到 64 位之间');
+    }
+    if (String(oldPassword) === nextPwd) {
+      throw new AppError(422, '新密码不能与原密码相同');
+    }
+
+    const admin = await prisma.adminUser.findUnique({ where: { id: req.admin!.id } });
+    if (!admin) throw new AppError(404, '管理员账号不存在');
+
+    if (!verifyPassword(String(oldPassword), admin.passwordHash)) {
+      await recordOperationLog({
+        operatorType: 'admin',
+        operatorId: admin.id,
+        operatorName: admin.username,
+        module: 'auth',
+        action: 'change_password',
+        description: `管理员【${admin.username}】修改密码失败：原密码校验未通过`,
+        ip: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+        userAgent: (req.headers['user-agent'] as string) || null,
+        status: 0,
+      });
+      throw new AppError(400, '原密码不正确');
+    }
+
+    await prisma.adminUser.update({
+      where: { id: admin.id },
+      data: { passwordHash: hashPassword(nextPwd) },
+    });
+
+    await recordOperationLog({
+      operatorType: 'admin',
+      operatorId: admin.id,
+      operatorName: admin.username,
+      module: 'auth',
+      action: 'change_password',
+      description: `管理员【${admin.username}】已成功修改后台登录密码`,
+      ip: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+      userAgent: (req.headers['user-agent'] as string) || null,
+      status: 1,
+    });
+
+    res.json(success({ updated: true }));
+  })
+);
+
 // GET /api/admin/users - 用户列表（分页 + 搜索 + 状态筛选）
 router.get(
   '/users',
@@ -1814,6 +1870,154 @@ router.delete(
 );
 
 // ═══ 资产 / 证件库 / 传记 / 积分 ═══
+function parseLooseAdminJson<T = Record<string, unknown>>(text: string): T | null {
+  if (!text) return null;
+  const cleaned = text.replace(/```(?:json)?\s*/gi, '').replace(/```/g, '').trim();
+  try {
+    return JSON.parse(cleaned) as T;
+  } catch {
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+    if (start !== -1 && end > start) {
+      try {
+        return JSON.parse(cleaned.slice(start, end + 1)) as T;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+}
+
+interface AssetValuationInput {
+  name: string;
+  assetType: string;
+  currentValue: number;
+  cost: number;
+  purchaseDate?: string | null;
+  location?: string | null;
+  description?: string | null;
+  vehicle?: {
+    brand: string;
+    series: string;
+    modelYear: string;
+    model: string;
+    plate: string;
+    fuelType: string;
+    currentMileage: number;
+    purchaseDate: string | null;
+    purchaseAmount: string | null;
+  } | null;
+}
+
+function fallbackEstimateAsset(input: AssetValuationInput): {
+  estimatedValue: number;
+  depreciationRate: string;
+  reasoning: string;
+  yearsElapsed: number;
+} {
+  const now = new Date();
+  const effectivePurchaseDate = input.purchaseDate || input.vehicle?.purchaseDate || null;
+  let yearsElapsed = 0;
+  if (effectivePurchaseDate) {
+    const d = new Date(effectivePurchaseDate);
+    if (!isNaN(d.getTime())) {
+      yearsElapsed = Math.max(0, (now.getTime() - d.getTime()) / (365.25 * 86400000));
+    }
+  }
+  const roundedYears = Math.round(yearsElapsed * 10) / 10;
+  const rawCost = input.cost > 0 ? input.cost : (Number(input.vehicle?.purchaseAmount || 0) || 0);
+  const currentVal = input.currentValue > 0 ? input.currentValue : 0;
+  const isVehicle =
+    Boolean(input.vehicle) ||
+    /车|汽车|轿车|suv|mpv|摩托|湘[a-z0-9]|粤[a-z0-9]|京[a-z0-9]|沪[a-z0-9]/i.test(input.name);
+  const isEv = /纯电|电动|ev/i.test(input.vehicle?.fuelType || '');
+  const mileage = input.vehicle?.currentMileage || 0;
+
+  if (input.assetType === 'financial') {
+    const val = Math.round(currentVal || rawCost);
+    const diffPct = rawCost > 0 ? Math.round(((val - rawCost) / rawCost) * 100) : 0;
+    return {
+      estimatedValue: val,
+      depreciationRate: rawCost > 0 ? `${diffPct >= 0 ? '+' : ''}${diffPct}%` : '按账面净值',
+      reasoning: '金融资产建议以最新账面净值或金融机构实时余额为准，注意保持合理流动性储备。',
+      yearsElapsed: roundedYears,
+    };
+  }
+
+  if (input.assetType === 'real_estate') {
+    const val = Math.round(currentVal || rawCost);
+    const diffPct = rawCost > 0 ? Math.round(((val - rawCost) / rawCost) * 100) : 0;
+    return {
+      estimatedValue: val,
+      depreciationRate: rawCost > 0 ? `${diffPct >= 0 ? '+' : ''}${diffPct}%` : '按挂牌参考',
+      reasoning: '不动产估值受地段与区域成交行情影响较大，建议结合同小区近期成交均价定期校准。',
+      yearsElapsed: roundedYears,
+    };
+  }
+
+  if (isVehicle) {
+    if (rawCost > 0) {
+      let ratio = 1.0;
+      const firstYearKeep = isEv ? 0.78 : 0.82;
+      const yearlyKeep = isEv ? 0.87 : 0.91;
+      if (yearsElapsed > 0) {
+        ratio *= firstYearKeep;
+        if (yearsElapsed > 1) {
+          ratio *= Math.pow(yearlyKeep, Math.min(yearsElapsed - 1, 14));
+        }
+      } else if (mileage > 0) {
+        // 缺少购入日期时按里程推算等效车龄（年均 1.5 万公里）
+        const approxYears = mileage / 15000;
+        ratio *= firstYearKeep * Math.pow(yearlyKeep, Math.max(0, approxYears - 1));
+      }
+      const benchmarkMileage = Math.max(1, yearsElapsed || mileage / 15000) * 15000;
+      if (mileage > benchmarkMileage) {
+        const excessRatio = Math.min(0.15, ((mileage - benchmarkMileage) / benchmarkMileage) * 0.1);
+        ratio = Math.max(0.12, ratio - excessRatio);
+      }
+      const est = Math.max(3000, Math.round((rawCost * ratio) / 100) * 100);
+      const depPct = Math.round((1 - est / rawCost) * 100);
+      const vehicleTitle = input.vehicle
+        ? `${input.vehicle.brand}${input.vehicle.series ? ' ' + input.vehicle.series : ''}`
+        : input.name;
+      return {
+        estimatedValue: est,
+        depreciationRate: `折旧 ${depPct}%`,
+        reasoning: `${vehicleTitle}（${isEv ? '新能源' : '燃油'}，${roundedYears > 0 ? `车龄约 ${roundedYears} 年` : '未录购入日'}${mileage > 0 ? `，当前 ${mileage.toLocaleString()} km` : ''}），按主流二手车折旧曲线测算残值约 ¥${est.toLocaleString()}。`,
+        yearsElapsed: roundedYears,
+      };
+    }
+    const est = Math.round(currentVal || 25000);
+    return {
+      estimatedValue: est,
+      depreciationRate: '缺少购入成本',
+      reasoning: '未录入初始购置成本，暂参考现有账面估值，建议补全购入价与购入日期以提升估值准确度。',
+      yearsElapsed: roundedYears,
+    };
+  }
+
+  if (rawCost > 0) {
+    const residualRatio = Math.max(0.12, 1 - yearsElapsed * 0.12);
+    const est = Math.max(100, Math.round((rawCost * residualRatio) / 10) * 10);
+    const depPct = Math.round((1 - est / rawCost) * 100);
+    return {
+      estimatedValue: est,
+      depreciationRate: `折旧 ${depPct}%`,
+      reasoning: `按购置 ${roundedYears} 年的家庭耐用实物年化折旧模型测算，预估当前合理残值约 ¥${est.toLocaleString()}。`,
+      yearsElapsed: roundedYears,
+    };
+  }
+
+  const est = Math.round(currentVal || 1000);
+  return {
+    estimatedValue: est,
+    depreciationRate: '缺少成本基准',
+    reasoning: '缺少初始购入成本与购入日期，当前沿用账面估值，建议补录购置信息。',
+    yearsElapsed: roundedYears,
+  };
+}
+
 // GET /api/admin/assets - 资产列表
 router.get(
   '/assets',
@@ -1824,15 +2028,509 @@ router.get(
     const keyword = (req.query.keyword as string) || '';
     const assetType = (req.query.assetType as string) || '';
     const familyId = req.query.familyId ? parseInt(req.query.familyId as string) : undefined;
+    const status = req.query.status !== undefined && req.query.status !== '' ? parseInt(req.query.status as string) : undefined;
     const where: Record<string, unknown> = {};
     if (familyId) where.familyId = familyId;
     if (assetType) where.assetType = assetType;
-    if (keyword) where.name = { contains: keyword };
+    if (status !== undefined && !isNaN(status)) where.status = status;
+    if (keyword) where.OR = [{ name: { contains: keyword } }, { location: { contains: keyword } }];
     const [total, items] = await Promise.all([
       prisma.familyAsset.count({ where }),
       prisma.familyAsset.findMany({ where, orderBy: { id: 'desc' }, skip: (page - 1) * size, take: size, include: { user: { select: { nickname: true } }, family: { select: { name: true } } } }),
     ]);
     res.json(success({ total, page, size, items: items.map(a => ({ id: a.id, familyId: a.familyId, familyName: a.family.name, userId: a.userId, creatorName: a.user?.nickname || '', name: a.name, assetType: a.assetType, value: a.value, cost: a.cost, purchaseDate: a.purchaseDate, location: a.location, description: a.description, pics: a.pics, ownerId: a.ownerId, status: a.status, createdAt: a.createdAt })) }));
+  })
+);
+
+// POST /api/admin/assets/ai-estimate - 单个资产 AI 估值（自动匹配关联车辆档案）
+router.post(
+  '/assets/ai-estimate',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const body = req.body || {};
+    let existingAsset = null as null | Awaited<ReturnType<typeof prisma.familyAsset.findUnique>>;
+    if (body.id) {
+      existingAsset = await prisma.familyAsset.findUnique({ where: { id: Number(body.id) } });
+      if (!existingAsset) throw new AppError(404, '资产不存在');
+    }
+
+    const familyId = body.familyId ? Number(body.familyId) : existingAsset?.familyId;
+    const assetName = String(body.name ?? body.assetName ?? existingAsset?.name ?? '').trim();
+    const assetType = String(body.assetType ?? existingAsset?.assetType ?? 'physical');
+    const currentValue = Number(body.value ?? existingAsset?.value ?? 0) || 0;
+    const cost = Number(body.cost ?? existingAsset?.cost ?? 0) || 0;
+    const purchaseDate = (body.purchaseDate ?? existingAsset?.purchaseDate ?? null) as string | null;
+    const location = (body.location ?? existingAsset?.location ?? null) as string | null;
+    const description = (body.description ?? existingAsset?.description ?? null) as string | null;
+
+    if (!assetName) throw new AppError(422, '请先填写资产名称');
+
+    let matchedVehicle: AssetValuationInput['vehicle'] = null;
+    if (familyId) {
+      const vehicles = await prisma.entity.findMany({
+        where: { familyId, type: 'vehicle' },
+        include: { vehicleDetail: true },
+      });
+      const hit = vehicles.find(
+        (v) =>
+          v.name === assetName ||
+          (v.vehicleDetail?.plate && v.vehicleDetail.plate === assetName) ||
+          (v.vehicleDetail?.plate && assetName.includes(v.vehicleDetail.plate))
+      );
+      if (hit?.vehicleDetail) {
+        matchedVehicle = {
+          brand: hit.vehicleDetail.brand,
+          series: hit.vehicleDetail.series,
+          modelYear: hit.vehicleDetail.modelYear,
+          model: hit.vehicleDetail.model,
+          plate: hit.vehicleDetail.plate,
+          fuelType: hit.vehicleDetail.fuelType,
+          currentMileage: hit.vehicleDetail.currentMileage,
+          purchaseDate: hit.vehicleDetail.purchaseDate,
+          purchaseAmount: hit.vehicleDetail.purchaseAmount,
+        };
+      }
+    }
+
+    const input: AssetValuationInput = {
+      name: assetName,
+      assetType,
+      currentValue,
+      cost,
+      purchaseDate,
+      location,
+      description,
+      vehicle: matchedVehicle,
+    };
+
+    const fallback = fallbackEstimateAsset(input);
+    const aiCfg = await getAiConfig();
+    let source: 'ai' | 'fallback' = 'fallback';
+    let result = { ...fallback };
+
+    if (aiCfg.apiKey) {
+      try {
+        const systemPrompt = `你是拥有注册资质的中国家庭资产与二手车估值专家。
+请结合当前市场行情与折旧规律，为以下单条家庭资产给出客观合理的当前预估市场价值（整数人民币元）。
+必须严格返回纯 JSON，不要包含 Markdown 代码块或任何多余说明：
+{
+  "estimatedValue": 35000,
+  "depreciationRate": "折旧 66%",
+  "reasoning": "简明扼要的估值分析依据（50~90字），结合年限、里程/品类与市场行情"
+}`;
+        const userPrompt = `【待评估资产】
+- 资产名称：${assetName}
+- 资产类型：${assetType}
+- 当前账面估值：${currentValue > 0 ? `¥${currentValue}` : '未填'}
+- 初始购入成本：${cost > 0 ? `¥${cost}` : (matchedVehicle?.purchaseAmount ? `¥${matchedVehicle.purchaseAmount}` : '未提供')}
+- 购入日期：${purchaseDate || matchedVehicle?.purchaseDate || '未提供'}（约 ${fallback.yearsElapsed} 年）
+${matchedVehicle ? `- 关联车辆档案：${matchedVehicle.brand} ${matchedVehicle.series} ${matchedVehicle.modelYear} ${matchedVehicle.model}，能源类型 ${matchedVehicle.fuelType}，当前里程 ${matchedVehicle.currentMileage} km` : ''}
+${location ? `- 存放位置：${location}` : ''}
+${description ? `- 补充描述：${description}` : ''}`;
+
+        const raw = await callChatCompletion({ system: systemPrompt, user: userPrompt, temperature: 0.25 });
+        const parsed = parseLooseAdminJson<{ estimatedValue?: number; depreciationRate?: string; reasoning?: string }>(raw);
+        if (parsed && typeof parsed.estimatedValue === 'number' && parsed.estimatedValue > 0) {
+          result = {
+            estimatedValue: Math.round(parsed.estimatedValue),
+            depreciationRate: parsed.depreciationRate || fallback.depreciationRate,
+            reasoning: parsed.reasoning || fallback.reasoning,
+            yearsElapsed: fallback.yearsElapsed,
+          };
+          source = 'ai';
+        }
+      } catch {
+        // 大模型不可用或超时时自动降级本地模型
+      }
+    }
+
+    res.json(
+      success({
+        ...result,
+        source,
+        model: source === 'ai' ? aiCfg.model : '本地折旧基准模型',
+        matchedVehicle: matchedVehicle
+          ? `${matchedVehicle.brand} ${matchedVehicle.series} (${matchedVehicle.fuelType} · ${matchedVehicle.currentMileage.toLocaleString()} km)`
+          : null,
+      })
+    );
+  })
+);
+
+// POST /api/admin/assets/ai-evaluate - 当前资产组合 AI 综合评估与逐项重估建议
+router.post(
+  '/assets/ai-evaluate',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const familyId = req.body?.familyId ? Number(req.body.familyId) : undefined;
+    const status = req.body?.status !== undefined && req.body?.status !== '' ? Number(req.body.status) : 1;
+
+    const where: Record<string, unknown> = {};
+    if (familyId) where.familyId = familyId;
+    if (!isNaN(status)) where.status = status;
+
+    const assets = await prisma.familyAsset.findMany({
+      where,
+      orderBy: { id: 'desc' },
+      include: { family: { select: { id: true, name: true } } },
+    });
+
+    if (assets.length === 0) {
+      res.json(
+        success({
+          empty: true,
+          source: 'fallback',
+          model: '无待评估资产',
+          evaluatedAt: new Date().toISOString(),
+          scopeLabel: familyId ? '当前筛选家庭' : '全平台活跃资产',
+          currentTotalValue: 0,
+          estimatedTotalValue: 0,
+          totalCost: 0,
+          healthScore: 0,
+          healthLevel: '暂无数据',
+          summary: '当前筛选条件下暂无可评估的资产记录，请先新增资产后再执行 AI 评估。',
+          dimensions: [],
+          assetReviews: [],
+          risks: [],
+          suggestions: ['在「资产管理」中录入家庭金融资产、不动产或车辆/大额实物资产以开启评估。'],
+        })
+      );
+      return;
+    }
+
+    const familyIds = [...new Set(assets.map((a) => a.familyId))];
+    const [vehicleEntities, recentRecords] = await Promise.all([
+      prisma.entity.findMany({
+        where: { familyId: { in: familyIds }, type: 'vehicle' },
+        include: { vehicleDetail: true },
+      }),
+      prisma.accountingRecord.findMany({
+        where: {
+          familyId: { in: familyIds },
+          recordDate: {
+            gte: new Date(Date.now() - 180 * 86400000).toISOString().slice(0, 10),
+          },
+        },
+        select: { type: true, amount: true },
+      }),
+    ]);
+
+    const vehicleByFamily = new Map<number, typeof vehicleEntities>();
+    for (const v of vehicleEntities) {
+      const list = vehicleByFamily.get(v.familyId) || [];
+      list.push(v);
+      vehicleByFamily.set(v.familyId, list);
+    }
+
+    const recentIncome = recentRecords.filter((r) => r.type === 1).reduce((s, r) => s + (Number(r.amount) || 0), 0);
+    const recentExpense = recentRecords.filter((r) => r.type === 2).reduce((s, r) => s + (Number(r.amount) || 0), 0);
+
+    let currentTotalValue = 0;
+    let totalCost = 0;
+    const typeTotals: Record<string, number> = { financial: 0, real_estate: 0, physical: 0, other: 0 };
+    let completeInfoCount = 0;
+
+    const baselineReviews = assets.map((a) => {
+      const val = Number(a.value) || 0;
+      const cost = Number(a.cost || 0) || 0;
+      currentTotalValue += val;
+      totalCost += cost;
+      typeTotals[a.assetType] = (typeTotals[a.assetType] || 0) + val;
+      if (cost > 0 && a.purchaseDate) completeInfoCount++;
+
+      const famVehicles = vehicleByFamily.get(a.familyId) || [];
+      const hit = famVehicles.find(
+        (v) =>
+          v.name === a.name ||
+          (v.vehicleDetail?.plate && v.vehicleDetail.plate === a.name) ||
+          (v.vehicleDetail?.plate && a.name.includes(v.vehicleDetail.plate))
+      );
+      const vehicleInfo = hit?.vehicleDetail
+        ? {
+            brand: hit.vehicleDetail.brand,
+            series: hit.vehicleDetail.series,
+            modelYear: hit.vehicleDetail.modelYear,
+            model: hit.vehicleDetail.model,
+            plate: hit.vehicleDetail.plate,
+            fuelType: hit.vehicleDetail.fuelType,
+            currentMileage: hit.vehicleDetail.currentMileage,
+            purchaseDate: hit.vehicleDetail.purchaseDate,
+            purchaseAmount: hit.vehicleDetail.purchaseAmount,
+          }
+        : null;
+
+      const fb = fallbackEstimateAsset({
+        name: a.name,
+        assetType: a.assetType,
+        currentValue: val,
+        cost,
+        purchaseDate: a.purchaseDate,
+        location: a.location,
+        description: a.description,
+        vehicle: vehicleInfo,
+      });
+
+      const delta = fb.estimatedValue - val;
+      const verdict = Math.abs(delta) <= Math.max(500, val * 0.05) ? '估值合理' : delta > 0 ? '略低估' : '偏高估';
+
+      return {
+        id: a.id,
+        name: a.name,
+        assetType: a.assetType,
+        familyName: a.family.name,
+        currentValue: Math.round(val),
+        cost: Math.round(cost),
+        suggestedValue: fb.estimatedValue,
+        delta: Math.round(delta),
+        verdict,
+        reason: fb.reasoning,
+        matchedVehicle: vehicleInfo
+          ? `${vehicleInfo.brand} ${vehicleInfo.series} · ${vehicleInfo.fuelType} · ${vehicleInfo.currentMileage.toLocaleString()} km`
+          : null,
+      };
+    });
+
+    // 量化兜底评分
+    const safeTotal = Math.max(1, currentTotalValue);
+    const finRatio = (typeTotals.financial || 0) / safeTotal;
+    const phyRatio = (typeTotals.physical || 0) / safeTotal;
+    const activeTypes = Object.values(typeTotals).filter((v) => v > 0).length;
+    const completenessScore = Math.round((completeInfoCount / assets.length) * 100);
+    const balanceScore = Math.min(95, 35 + activeTypes * 15);
+    const liquidityScore = Math.min(96, Math.round(25 + finRatio * 75));
+    const resilienceScore = Math.max(30, Math.min(92, Math.round(88 - phyRatio * 45)));
+    const fallbackHealthScore = Math.round(balanceScore * 0.25 + liquidityScore * 0.3 + resilienceScore * 0.25 + completenessScore * 0.2);
+
+    const scoreToLevel = (score: number) => {
+      if (score >= 82) return '稳健优秀';
+      if (score >= 66) return '结构良好';
+      if (score >= 50) return '需适度优化';
+      return '风险偏高';
+    };
+
+    const fallbackRisks: string[] = [];
+    const fallbackSuggestions: string[] = [];
+    if (finRatio < 0.15) {
+      fallbackRisks.push('金融流动资产占比偏低（低于 15%），突发大额支出时变现缓冲不足。');
+      fallbackSuggestions.push('建议补充录入家庭活期存款、理财或应急备用金，并保持至少 6 个月家庭日常开支的高流动性储备。');
+    }
+    if (phyRatio > 0.6) {
+      fallbackRisks.push(`实物/车辆等折旧型资产占比达 ${Math.round(phyRatio * 100)}%，资产组合面临持续贬值压力。`);
+      fallbackSuggestions.push('定期按季度或半年度重估车辆等大额实物残值，及时关注保险、维保成本与残值比。');
+    }
+    if (completenessScore < 80) {
+      fallbackRisks.push(`有 ${assets.length - completeInfoCount} 项资产缺少购入日期或购入成本，影响折旧测算精度。`);
+      fallbackSuggestions.push('建议补全各资产的初始购入日期与购置成本，便于长期追踪资产净值变动。');
+    }
+    if (fallbackRisks.length === 0) {
+      fallbackRisks.push('当前资产台账整体结构平稳，暂无显著集中度风险。');
+    }
+    if (fallbackSuggestions.length === 0) {
+      fallbackSuggestions.push('建议每半年结合市场行情复核一次资产估值，保持资产负债表准确更新。');
+    }
+
+    let source: 'ai' | 'fallback' = 'fallback';
+    let healthScore = fallbackHealthScore;
+    let healthLevel = scoreToLevel(fallbackHealthScore);
+    let summary = `当前共纳管 ${assets.length} 项活跃资产，账面总估值 ¥${Math.round(currentTotalValue).toLocaleString()}，模型综合重估约 ¥${baselineReviews.reduce((s, r) => s + r.suggestedValue, 0).toLocaleString()}。`;
+    let dimensions = [
+      { key: 'balance', label: '结构均衡度', score: balanceScore, comment: `覆盖 ${activeTypes} 类资产，${activeTypes >= 3 ? '配置较为多元' : '品类相对集中'}。` },
+      { key: 'liquidity', label: '流动性水平', score: liquidityScore, comment: `金融资产占比 ${Math.round(finRatio * 100)}%。` },
+      { key: 'resilience', label: '抗贬值能力', score: resilienceScore, comment: `高折旧实物占比 ${Math.round(phyRatio * 100)}%。` },
+      { key: 'completeness', label: '台账完整度', score: completenessScore, comment: `${completeInfoCount}/${assets.length} 项已录入成本与购入日期。` },
+    ];
+    let assetReviews = baselineReviews;
+    let risks = fallbackRisks;
+    let suggestions = fallbackSuggestions;
+
+    const aiCfg = await getAiConfig();
+    if (aiCfg.apiKey) {
+      try {
+        const systemPrompt = `你是资深中国家庭财富管理顾问与资产评估专家。
+请基于用户提供的家庭当前资产台账、车辆档案及近 6 个月收支概览，给出专业、务实、不浮夸的资产组合综合评估报告，并对每项资产给出当前合理市场重估建议（整数元）。
+严格输出纯 JSON，禁止 Markdown 代码块或任何额外文本：
+{
+  "healthScore": 72,
+  "healthLevel": "结构良好",
+  "summary": "80~140字综合诊断总结，直接指出核心亮点与主要短板",
+  "dimensions": [
+    { "key": "balance", "label": "结构均衡度", "score": 68, "comment": "25字以内客观评语" },
+    { "key": "liquidity", "label": "流动性水平", "score": 60, "comment": "25字以内客观评语" },
+    { "key": "resilience", "label": "抗贬值能力", "score": 70, "comment": "25字以内客观评语" },
+    { "key": "completeness", "label": "台账完整度", "score": 80, "comment": "25字以内客观评语" }
+  ],
+  "assetReviews": [
+    { "id": 1, "suggestedValue": 20000, "verdict": "估值合理", "reason": "40~70字简明估值理由" }
+  ],
+  "risks": ["具体风险点1", "具体风险点2"],
+  "suggestions": ["可执行优化建议1", "可执行优化建议2"]
+}`;
+        const assetLines = baselineReviews
+          .slice(0, 40)
+          .map(
+            (r) =>
+              `- [ID:${r.id}] ${r.name} | 家庭:${r.familyName} | 类型:${r.assetType} | 账面估值:¥${r.currentValue} | 成本:${r.cost > 0 ? '¥' + r.cost : '未填'} | 模型基准:¥${r.suggestedValue}${r.matchedVehicle ? ` | 车辆:${r.matchedVehicle}` : ''}`
+          )
+          .join('\n');
+
+        const userPrompt = `【当前家庭资产汇总】
+- 评估范围：${familyId ? baselineReviews[0]?.familyName : '全平台活跃资产'}（共 ${assets.length} 项）
+- 账面总估值：¥${Math.round(currentTotalValue).toLocaleString()}；购入总成本：¥${Math.round(totalCost).toLocaleString()}
+- 分类分布：金融 ¥${Math.round(typeTotals.financial)} / 不动产 ¥${Math.round(typeTotals.real_estate)} / 实物 ¥${Math.round(typeTotals.physical)} / 其他 ¥${Math.round(typeTotals.other)}
+- 近 6 个月收支参考：收入 ¥${Math.round(recentIncome).toLocaleString()}，支出 ¥${Math.round(recentExpense).toLocaleString()}
+
+【资产逐项明细】
+${assetLines}
+
+请输出 JSON 评估报告。verdict 仅限使用「估值合理」「偏高估」「略低估」之一。`;
+
+        const raw = await callChatCompletion({ system: systemPrompt, user: userPrompt, temperature: 0.3 });
+        const parsed = parseLooseAdminJson<{
+          healthScore?: number;
+          healthLevel?: string;
+          summary?: string;
+          dimensions?: Array<{ key: string; label: string; score: number; comment: string }>;
+          assetReviews?: Array<{ id: number; suggestedValue?: number; verdict?: string; reason?: string }>;
+          risks?: string[];
+          suggestions?: string[];
+        }>(raw);
+
+        if (parsed && typeof parsed.healthScore === 'number') {
+          source = 'ai';
+          healthScore = Math.max(0, Math.min(100, Math.round(parsed.healthScore)));
+          healthLevel = parsed.healthLevel || scoreToLevel(healthScore);
+          if (parsed.summary) summary = parsed.summary;
+          if (Array.isArray(parsed.dimensions) && parsed.dimensions.length > 0) {
+            dimensions = parsed.dimensions.slice(0, 4).map((d, idx) => ({
+              key: d.key || dimensions[idx]?.key || `dim_${idx}`,
+              label: d.label || dimensions[idx]?.label || '综合指标',
+              score: Math.max(0, Math.min(100, Math.round(Number(d.score) || 0))),
+              comment: String(d.comment || ''),
+            }));
+          }
+          if (Array.isArray(parsed.assetReviews) && parsed.assetReviews.length > 0) {
+            const aiMap = new Map(parsed.assetReviews.map((item) => [Number(item.id), item]));
+            assetReviews = baselineReviews.map((base) => {
+              const hit = aiMap.get(base.id);
+              if (!hit) return base;
+              const nextVal =
+                typeof hit.suggestedValue === 'number' && hit.suggestedValue > 0
+                  ? Math.round(hit.suggestedValue)
+                  : base.suggestedValue;
+              const delta = nextVal - base.currentValue;
+              return {
+                ...base,
+                suggestedValue: nextVal,
+                delta: Math.round(delta),
+                verdict: hit.verdict || (Math.abs(delta) <= Math.max(500, base.currentValue * 0.05) ? '估值合理' : delta > 0 ? '略低估' : '偏高估'),
+                reason: hit.reason || base.reason,
+              };
+            });
+          }
+          if (Array.isArray(parsed.risks) && parsed.risks.length > 0) {
+            risks = parsed.risks.map(String).filter(Boolean).slice(0, 6);
+          }
+          if (Array.isArray(parsed.suggestions) && parsed.suggestions.length > 0) {
+            suggestions = parsed.suggestions.map(String).filter(Boolean).slice(0, 6);
+          }
+        }
+      } catch {
+        // 大模型调用失败自动降级本地量化模型
+      }
+    }
+
+    const estimatedTotalValue = assetReviews.reduce((s, r) => s + r.suggestedValue, 0);
+
+    await recordOperationLog({
+      operatorType: 'admin',
+      operatorId: req.admin?.id ?? null,
+      operatorName: req.admin?.username || 'admin',
+      module: 'asset',
+      action: 'ai_evaluate',
+      description: `执行资产 AI 评估（范围: ${familyId ? baselineReviews[0]?.familyName : '全平台'}，共 ${assets.length} 项，来源: ${source === 'ai' ? aiCfg.model : '本地基准模型'}）`,
+      ip: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+      userAgent: (req.headers['user-agent'] as string) || null,
+      status: 1,
+    });
+
+    res.json(
+      success({
+        empty: false,
+        source,
+        model: source === 'ai' ? aiCfg.model : '本地量化基准模型',
+        evaluatedAt: new Date().toISOString(),
+        scopeLabel: familyId ? `${baselineReviews[0]?.familyName || '指定家庭'} (${assets.length} 项)` : `全平台活跃资产 (${assets.length} 项)`,
+        currentTotalValue: Math.round(currentTotalValue),
+        estimatedTotalValue: Math.round(estimatedTotalValue),
+        totalCost: Math.round(totalCost),
+        healthScore,
+        healthLevel,
+        summary,
+        dimensions,
+        assetReviews,
+        risks,
+        suggestions,
+      })
+    );
+  })
+);
+
+// POST /api/admin/assets/apply-valuations - 批量应用 AI 评估建议估值并记录变动历史
+router.post(
+  '/assets/apply-valuations',
+  adminAuthMiddleware,
+  asyncHandler(async (req: AdminAuthRequest, res) => {
+    const items = Array.isArray(req.body?.items) ? req.body.items : [];
+    if (items.length === 0) throw new AppError(422, '请选择至少一项需要更新的资产');
+
+    const nowIso = new Date().toISOString();
+    let updatedCount = 0;
+
+    await prisma.$transaction(async (tx) => {
+      for (const item of items) {
+        const id = Number(item.id);
+        const nextVal = Number(item.value);
+        if (!id || isNaN(nextVal) || nextVal < 0) continue;
+        const asset = await tx.familyAsset.findUnique({ where: { id } });
+        if (!asset) continue;
+        const prevVal = asset.value;
+        const nextValStr = String(Math.round(nextVal));
+        if (prevVal === nextValStr) continue;
+
+        await tx.familyAsset.update({
+          where: { id },
+          data: { value: nextValStr, updatedAt: nowIso },
+        });
+        await tx.assetChange.create({
+          data: {
+            assetId: id,
+            userId: asset.userId,
+            changeType: 'value_change',
+            oldValue: JSON.stringify({ value: prevVal }),
+            newValue: JSON.stringify({ value: nextValStr }),
+            remark: item.reason ? `AI 估值校准：${String(item.reason).slice(0, 120)}` : '管理员后台 AI 资产评估同步更新',
+            createdAt: nowIso,
+          },
+        });
+        updatedCount++;
+      }
+    });
+
+    if (updatedCount > 0) {
+      await recordOperationLog({
+        operatorType: 'admin',
+        operatorId: req.admin?.id ?? null,
+        operatorName: req.admin?.username || 'admin',
+        module: 'asset',
+        action: 'update',
+        description: `批量应用 AI 资产估值建议，共校准 ${updatedCount} 项资产当前估值`,
+        ip: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+        userAgent: (req.headers['user-agent'] as string) || null,
+        status: 1,
+      });
+    }
+
+    res.json(success({ updatedCount }));
   })
 );
 // POST /api/admin/assets

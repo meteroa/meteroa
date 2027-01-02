@@ -51,6 +51,13 @@ const ICON_PATHS: Record<string, string> = {
   search: `<circle cx="11" cy="11" r="6.5" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.75"/><path d="M16 16l4.2 4.2" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"/>`,
   filter: `<path d="M4 5.5h16l-6.2 7.2v5.3l-3.6 1.5v-6.8L4 5.5z" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>`,
   alertCircle: `<circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="1.75"/><path d="M12 8v4.5M12 16h.01" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>`,
+  key: `<circle cx="8.5" cy="12" r="4" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="1.75"/><path d="M12.5 12h8M17.5 12v3M20.5 12v2.2" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>`,
+  chevronDown: `<path d="M6.5 9.5l5.5 5.5 5.5-5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`,
+  box: `<path d="M12 3.5l8 4.2v8.6l-8 4.2-8-4.2V7.7l8-4.2z" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/><path d="M4 7.7l8 4.3 8-4.3M12 12v8.5" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>`,
+  trendingUp: `<path d="M4 16.5l5.5-5.5 3.5 3.5L20 7.5" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 7.5h5v5" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>`,
+  checkCircle: `<circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="1.75"/><path d="M8.5 12.2l2.3 2.3 4.7-4.8" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>`,
+  upload: `<path d="M12 15.5V5.5M12 5.5l-4 4M12 5.5l4 4" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 16.5v1.5A1.5 1.5 0 006.5 19.5h11a1.5 1.5 0 001.5-1.5v-1.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>`,
+  x: `<path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>`,
 }
 
 const innerSvg = computed(() => ICON_PATHS[props.name] || ICON_PATHS.sparkle)

@@ -74,10 +74,12 @@ export async function request<T>(
   if (isFormData) {
     reqHeaders['Content-Type'] = 'multipart/form-data'
   }
+  const isAiRequest = /\/ai(?:\/|-)|\/vector\/ask/i.test(url)
   const res = await client.request<ApiResponse<T>>({
     url,
     method,
     data,
+    timeout: isAiRequest ? 120000 : 15000,
     baseURL: resolveBase(),
     params: method === 'GET' ? data : undefined,
     headers: Object.keys(reqHeaders).length > 0 ? reqHeaders : undefined,

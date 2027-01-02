@@ -21,24 +21,21 @@ let entityChart: echarts.ECharts | null = null
 let resizeObserver: ResizeObserver | null = null
 let resizeTimer: ReturnType<typeof setTimeout> | null = null
 
-/**
- * 通过 CSSOM 动态读取当前主题下的语义色值，适配浅色/深色主题切换（UI-DATA-002）
- */
 function readChartTheme() {
   const cs = getComputedStyle(document.documentElement)
   const v = (name: string, fallback: string) => cs.getPropertyValue(name).trim() || fallback
   return {
     textPrimary: v('--mt-text-primary', '#14211c'),
     textSecondary: v('--mt-text-secondary', '#465851'),
-    textTertiary: v('--mt-text-tertiary', '#63756e'),
+    textTertiary: v('--mt-text-tertiary', '#5f716a'),
     tooltipBg: v('--mt-chart-tooltip-bg', 'rgba(20, 33, 28, 0.94)'),
     tooltipText: v('--mt-chart-tooltip-text', '#f7faf8'),
     axisLine: v('--mt-chart-axis-line', 'rgba(20, 33, 28, 0.12)'),
     splitLine: v('--mt-chart-split-line', 'rgba(20, 33, 28, 0.06)'),
-    pieBorder: v('--mt-chart-pie-border', '#ffffff'),
+    pieBorder: v('--mt-chart-pie-border', '#fcfefd'),
     brand: v('--mt-brand-primary', '#059669'),
     income: v('--mt-income', '#059669'),
-    expense: v('--mt-expense', '#e5484d'),
+    expense: v('--mt-expense', '#dc2626'),
     ev: v('--mt-ev', '#0d9488'),
     ice: v('--mt-ice', '#d97706'),
     info: v('--mt-info', '#2563eb'),
@@ -56,55 +53,20 @@ const entityLabels: Record<string, string> = {
 }
 
 const kpiCards = computed(() => [
-  {
-    label: '系统注册用户',
-    value: overview.value.userCount,
-    tag: '账号状态完好',
-    icon: 'users',
-    tone: 'tone-ev',
-    path: '/users',
-  },
-  {
-    label: '已建家庭空间',
-    value: overview.value.familyCount,
-    tag: '共享协作空间',
-    icon: 'home',
-    tone: 'tone-jade',
-    path: '/families',
-  },
-  {
-    label: '记账流水总数',
-    value: overview.value.recordCount,
-    tag: '全平台收支',
-    icon: 'wallet',
-    tone: 'tone-jade',
-    path: '/accounting',
-  },
-  {
-    label: '累计待办事项',
-    value: overview.value.todoCount,
-    tag: '家庭协作任务',
-    icon: 'checkSquare',
-    tone: 'tone-ice',
-    path: '/todos',
-  },
-  {
-    label: '登记关联实体',
-    value: overview.value.entityCount,
-    tag: '人 / 车 / 房 / 物',
-    icon: 'tag',
-    tone: 'tone-slate',
-    path: '/entities',
-  },
+  { label: '注册用户', value: overview.value.userCount, sub: '用户账号', path: '/users' },
+  { label: '家庭空间', value: overview.value.familyCount, sub: '协作家庭', path: '/families' },
+  { label: '记账流水', value: overview.value.recordCount, sub: '收支笔数', path: '/accounting' },
+  { label: '累计待办', value: overview.value.todoCount, sub: '家庭事项', path: '/todos' },
+  { label: '关联实体', value: overview.value.entityCount, sub: '车/房/人/物', path: '/entities' },
 ])
 
 const quickLinks = [
-  { label: '记账管理', icon: 'wallet', path: '/accounting', desc: '收支流水与系统分类', tone: 'tone-jade' },
-  { label: '车辆管理', icon: 'car', path: '/vehicles', desc: '油电双车能耗与维保', tone: 'tone-ev' },
-  { label: '用户管理', icon: 'users', path: '/users', desc: '账号与成员状态控制', tone: 'tone-slate' },
-  { label: '家庭管理', icon: 'home', path: '/families', desc: '家庭空间与成员架构', tone: 'tone-jade' },
-  { label: '大模型配置', icon: 'sparkle', path: '/llm', desc: 'AI 密钥与模型参数', tone: 'tone-ice' },
-  { label: '数据导入导出', icon: 'transfer', path: '/data-transfer', desc: '家庭数据备份与恢复', tone: 'tone-coral' },
+  { label: '资产与 AI 评估', icon: 'sparkle', path: '/assets', desc: '盘点台账并调用 AI 评估' },
+  { label: '车辆管理', icon: 'car', path: '/vehicles', desc: '油电双车能耗与年度费用' },
+  { label: '记账管理', icon: 'wallet', path: '/accounting', desc: '家庭收支流水与分类维护' },
+  { label: '用户管理', icon: 'users', path: '/users', desc: '成员状态与账号维护' },
+  { label: '大模型配置', icon: 'bolt', path: '/llm', desc: '模型密钥与连通性测试' },
+  { label: '数据导入导出', icon: 'transfer', path: '/data-transfer', desc: '家庭全量备份与恢复' },
 ]
 
 async function load() {
@@ -136,70 +98,58 @@ function currentCats() {
 
 function renderCharts() {
   const ct = readChartTheme()
-  const palette = [ct.brand, ct.ev, ct.ice, ct.info, ct.expense, '#7c3aed', ct.textTertiary]
+  const palette = [ct.brand, ct.ev, ct.ice, ct.info, ct.expense, ct.textTertiary]
 
   if (trendChart) {
     trendChart.setOption({
-      animationDuration: 650,
+      animationDuration: 420,
       animationEasing: 'cubicOut',
       tooltip: {
         trigger: 'axis',
-        axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(5, 150, 105, 0.08)' } },
+        axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(5, 150, 105, 0.06)' } },
         backgroundColor: ct.tooltipBg,
-        borderColor: 'rgba(255, 255, 255, 0.08)',
-        borderRadius: 10,
-        padding: [10, 14],
+        borderWidth: 0,
+        borderRadius: 8,
+        padding: [8, 12],
         textStyle: { color: ct.tooltipText, fontSize: 12 },
       },
       legend: {
         data: ['支出', '收入'],
         top: 0,
-        right: 8,
+        right: 4,
         icon: 'roundRect',
         itemWidth: 10,
         itemHeight: 10,
         textStyle: { color: ct.textSecondary, fontSize: 12 },
       },
-      grid: { left: 48, right: 16, top: 38, bottom: 26 },
+      grid: { left: 48, right: 12, top: 36, bottom: 24 },
       xAxis: {
         type: 'category',
         data: trend.value.months,
         axisLine: { lineStyle: { color: ct.axisLine } },
         axisTick: { show: false },
-        axisLabel: { color: ct.textTertiary, fontSize: 11.5 },
+        axisLabel: { color: ct.textTertiary, fontSize: 12 },
       },
       yAxis: {
         type: 'value',
         splitLine: { lineStyle: { color: ct.splitLine, type: 'dashed' } },
-        axisLabel: { color: ct.textTertiary, fontSize: 11.5 },
+        axisLabel: { color: ct.textTertiary, fontSize: 12 },
       },
       series: [
         {
           name: '支出',
           type: 'bar',
-          barMaxWidth: 22,
+          barMaxWidth: 20,
           barGap: '24%',
           data: trend.value.expense,
-          itemStyle: {
-            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: '#f26b70' },
-              { offset: 1, color: ct.expense },
-            ]),
-            borderRadius: [6, 6, 0, 0],
-          },
+          itemStyle: { color: ct.expense, borderRadius: [4, 4, 0, 0] },
         },
         {
           name: '收入',
           type: 'bar',
-          barMaxWidth: 22,
+          barMaxWidth: 20,
           data: trend.value.income,
-          itemStyle: {
-            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: '#10b981' },
-              { offset: 1, color: ct.income },
-            ]),
-            borderRadius: [6, 6, 0, 0],
-          },
+          itemStyle: { color: ct.income, borderRadius: [4, 4, 0, 0] },
         },
       ],
     })
@@ -208,23 +158,23 @@ function renderCharts() {
   if (catChart) {
     catChart.setOption({
       color: palette,
-      animationDuration: 650,
+      animationDuration: 420,
       tooltip: {
         trigger: 'item',
         formatter: '{b}: ¥{c} ({d}%)',
         backgroundColor: ct.tooltipBg,
-        borderColor: 'rgba(255, 255, 255, 0.08)',
-        borderRadius: 10,
+        borderWidth: 0,
+        borderRadius: 8,
         textStyle: { color: ct.tooltipText, fontSize: 12 },
       },
       series: [
         {
           type: 'pie',
-          radius: ['48%', '74%'],
+          radius: ['52%', '76%'],
           center: ['50%', '50%'],
           avoidLabelOverlap: true,
-          itemStyle: { borderRadius: 8, borderColor: ct.pieBorder, borderWidth: 3 },
-          label: { show: true, formatter: '{b} {d}%', fontSize: 11.5, color: ct.textSecondary },
+          itemStyle: { borderRadius: 6, borderColor: ct.pieBorder, borderWidth: 2 },
+          label: { show: true, formatter: '{b} {d}%', fontSize: 12, color: ct.textSecondary },
           data: currentCats().map(c => ({ name: c.name, value: c.amount })),
         },
       ],
@@ -234,22 +184,22 @@ function renderCharts() {
   if (entityChart) {
     entityChart.setOption({
       color: palette,
-      animationDuration: 650,
+      animationDuration: 420,
       tooltip: {
         trigger: 'item',
         formatter: '{b}: {c} 个 ({d}%)',
         backgroundColor: ct.tooltipBg,
-        borderColor: 'rgba(255, 255, 255, 0.08)',
-        borderRadius: 10,
+        borderWidth: 0,
+        borderRadius: 8,
         textStyle: { color: ct.tooltipText, fontSize: 12 },
       },
       series: [
         {
           type: 'pie',
-          radius: ['48%', '74%'],
+          radius: ['52%', '76%'],
           center: ['50%', '50%'],
-          itemStyle: { borderRadius: 8, borderColor: ct.pieBorder, borderWidth: 3 },
-          label: { show: true, formatter: '{b} {c}', fontSize: 11.5, color: ct.textSecondary },
+          itemStyle: { borderRadius: 6, borderColor: ct.pieBorder, borderWidth: 2 },
+          label: { show: true, formatter: '{b} {c}', fontSize: 12, color: ct.textSecondary },
           data: entityTypes.value.map(e => ({
             name: entityLabels[e.type] || e.type,
             value: e.count,
@@ -315,50 +265,39 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="space-y-5">
-    <!-- 顶部 5 列指标卡片群（交错入场动画 + 悬停抬升 + 等宽数字） -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+  <div class="space-y-4">
+    <!-- 极简一体式指标带（无装饰图标块，细线分隔，等宽数字） -->
+    <section class="mt-card kpi-strip" aria-label="核心运行指标">
       <button
-        v-for="(card, idx) in kpiCards"
+        v-for="card in kpiCards"
         :key="card.label"
         type="button"
-        class="kpi-card mt-card mt-card-interactive mt-pressable mt-stagger text-left cursor-pointer"
-        :style="{ '--stagger-index': idx }"
+        class="kpi-cell mt-pressable text-left"
         @click="router.push(card.path)"
       >
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-[13px] font-medium" style="color: var(--mt-text-secondary);">{{ card.label }}</span>
-          <span class="kpi-icon-badge" :class="card.tone">
-            <MtIcon :name="card.icon" :size="18" />
-          </span>
-        </div>
-        <div class="mt-num text-[26px] font-extrabold tracking-tight leading-tight mt-2" style="color: var(--mt-text-primary);">
-          {{ card.value.toLocaleString('zh-CN') }}
-        </div>
-        <div class="flex items-center justify-between mt-2.5 pt-2.5 border-t" style="border-color: var(--mt-border-subtle);">
-          <span class="text-[11.5px] font-medium" style="color: var(--mt-text-tertiary);">{{ card.tag }}</span>
-          <MtIcon name="arrowRight" :size="14" class="kpi-arrow" />
-        </div>
+        <span class="kpi-label">{{ card.label }}</span>
+        <span class="kpi-value mt-num">{{ card.value.toLocaleString('zh-CN') }}</span>
+        <span class="kpi-sub">{{ card.sub }}</span>
       </button>
-    </div>
+    </section>
 
     <!-- 中间双列图表区域 -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <div class="mt-card p-5 mt-stagger" style="--stagger-index: 5;">
-        <div class="flex items-center justify-between mb-3">
+      <section class="mt-card p-5">
+        <div class="flex items-center justify-between mb-4">
           <div>
-            <h3 class="text-[15.5px] font-bold" style="color: var(--mt-text-primary);">近 6 月收支趋势</h3>
-            <p class="text-[12px] mt-0.5" style="color: var(--mt-text-tertiary);">全平台家庭收支总额月度汇总对比</p>
+            <h2 class="text-[15px] font-semibold" style="color: var(--mt-text-primary);">近 6 月收支趋势</h2>
+            <p class="text-[12px] mt-0.5" style="color: var(--mt-text-tertiary);">全平台家庭收支月度汇总</p>
           </div>
         </div>
         <div id="trendChart" class="h-64 w-full" />
-      </div>
+      </section>
 
-      <div class="mt-card p-5 mt-stagger" style="--stagger-index: 6;">
-        <div class="flex items-center justify-between mb-3">
+      <section class="mt-card p-5">
+        <div class="flex items-center justify-between gap-3 mb-4">
           <div>
-            <h3 class="text-[15.5px] font-bold" style="color: var(--mt-text-primary);">收支分类占比</h3>
-            <p class="text-[12px] mt-0.5" style="color: var(--mt-text-tertiary);">支出与收入分类明细构成</p>
+            <h2 class="text-[15px] font-semibold" style="color: var(--mt-text-primary);">收支分类占比</h2>
+            <p class="text-[12px] mt-0.5" style="color: var(--mt-text-tertiary);">按消费与收入类别统计</p>
           </div>
           <el-radio-group v-model="catType" size="small" @change="onCatTypeChange">
             <el-radio-button :value="2">支出</el-radio-button>
@@ -366,129 +305,131 @@ onBeforeUnmount(() => {
           </el-radio-group>
         </div>
         <div id="catChart" class="h-64 w-full" />
-      </div>
+      </section>
     </div>
 
-    <!-- 底部：实体类型分布与 6 格常用功能导航 -->
+    <!-- 底部：实体分布与常用入口 -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-      <div class="mt-card p-5 lg:col-span-1 mt-stagger" style="--stagger-index: 7;">
-        <div class="mb-3">
-          <h3 class="text-[15.5px] font-bold" style="color: var(--mt-text-primary);">实体类型分布</h3>
-          <p class="text-[12px] mt-0.5" style="color: var(--mt-text-tertiary);">家庭登记各类型实体占比</p>
+      <section class="mt-card p-5 lg:col-span-1">
+        <div class="mb-4">
+          <h2 class="text-[15px] font-semibold" style="color: var(--mt-text-primary);">实体类型分布</h2>
+          <p class="text-[12px] mt-0.5" style="color: var(--mt-text-tertiary);">已登记关联实体构成</p>
         </div>
         <div id="entityChart" class="h-56 w-full" />
-      </div>
+      </section>
 
-      <div class="mt-card p-5 lg:col-span-2 flex flex-col justify-between mt-stagger" style="--stagger-index: 8;">
+      <section class="mt-card p-5 lg:col-span-2 flex flex-col justify-between">
         <div>
-          <h3 class="text-[15.5px] font-bold" style="color: var(--mt-text-primary);">常用功能导航</h3>
-          <p class="text-[12px] mt-0.5" style="color: var(--mt-text-tertiary);">快捷进入管理员高频维护模块</p>
+          <h2 class="text-[15px] font-semibold" style="color: var(--mt-text-primary);">高频管理入口</h2>
+          <p class="text-[12px] mt-0.5" style="color: var(--mt-text-tertiary);">快速进入核心运维与资产评估模块</p>
         </div>
-        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 my-4">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 my-4">
           <button
             v-for="link in quickLinks"
             :key="link.path"
             type="button"
-            class="quick-tile mt-pressable text-left cursor-pointer group"
+            class="quick-tile mt-pressable text-left"
             @click="router.push(link.path)"
           >
-            <div class="flex items-center justify-between w-full">
-              <span class="kpi-icon-badge" :class="link.tone">
-                <MtIcon :name="link.icon" :size="18" />
-              </span>
-              <MtIcon name="arrowRight" :size="15" class="quick-tile-arrow" />
+            <div class="flex items-center justify-between gap-2 w-full">
+              <div class="flex items-center gap-2 min-w-0">
+                <MtIcon :name="link.icon" :size="16" class="quick-tile-icon shrink-0" />
+                <span class="text-[13.5px] font-semibold whitespace-nowrap truncate" style="color: var(--mt-text-primary);">{{ link.label }}</span>
+              </div>
+              <MtIcon name="arrowRight" :size="14" class="quick-tile-arrow shrink-0" />
             </div>
-            <div class="mt-2.5 min-w-0">
-              <div class="text-[13.5px] font-bold truncate" style="color: var(--mt-text-primary);">{{ link.label }}</div>
-              <div class="text-[11.5px] truncate mt-0.5" style="color: var(--mt-text-tertiary);">{{ link.desc }}</div>
-            </div>
+            <span class="text-[12px] mt-2 block truncate" style="color: var(--mt-text-tertiary);">{{ link.desc }}</span>
           </button>
         </div>
-        <div class="pt-3 border-t flex items-center justify-between text-xs" style="border-color: var(--mt-border-subtle); color: var(--mt-text-tertiary);">
-          <span>觅途家 FamilyHub 后台管理控制中心</span>
+
+        <div class="pt-3 border-t flex items-center justify-between text-[12px]" style="border-color: var(--mt-border-subtle); color: var(--mt-text-tertiary);">
+          <span>觅途家 Meteroa 后台控制台</span>
           <span class="mt-num">v1.2.0</span>
         </div>
-      </div>
+      </section>
     </div>
   </div>
 </template>
 
 <style scoped>
-.kpi-card {
-  padding: 18px 18px 14px;
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  overflow: hidden;
+}
+
+@media (max-width: 1023px) {
+  .kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.kpi-cell {
   display: flex;
   flex-direction: column;
+  gap: 4px;
+  padding: 20px;
+  border: 0;
+  border-right: 1px solid var(--mt-border-subtle);
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
 }
 
-.kpi-arrow {
-  color: var(--mt-text-tertiary);
-  transition: transform 180ms var(--mt-ease-out), color 180ms ease;
+.kpi-cell:last-child {
+  border-right: 0;
 }
 
-.kpi-card:hover .kpi-arrow {
-  transform: translateX(3px);
-  color: var(--mt-brand-primary);
+.kpi-cell:hover {
+  background: var(--mt-bg-surface-hover);
 }
 
-.kpi-icon-badge {
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
+.kpi-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--mt-text-secondary);
 }
 
-.tone-jade {
-  background: var(--mt-income-soft);
-  color: var(--mt-income-text);
-}
-.tone-coral {
-  background: var(--mt-expense-soft);
-  color: var(--mt-expense-text);
-}
-.tone-ev {
-  background: var(--mt-ev-soft);
-  color: var(--mt-ev-text);
-}
-.tone-ice {
-  background: var(--mt-ice-soft);
-  color: var(--mt-ice-text);
-}
-.tone-slate {
-  background: var(--mt-bg-subtle);
+.kpi-value {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
   color: var(--mt-text-primary);
 }
 
+.kpi-sub {
+  font-size: 12px;
+  color: var(--mt-text-tertiary);
+}
+
 .quick-tile {
-  padding: 14px 15px;
+  padding: 16px;
   border-radius: var(--mt-radius-md);
-  border: 1px solid var(--mt-border-default);
+  border: 1px solid var(--mt-border-subtle);
   background: var(--mt-bg-surface-hover);
   display: flex;
   flex-direction: column;
-  transition:
-    transform var(--mt-dur-fast) var(--mt-ease-out),
-    background-color var(--mt-dur-fast) ease,
-    border-color var(--mt-dur-fast) ease,
-    box-shadow var(--mt-dur-fast) var(--mt-ease-out);
+  white-space: nowrap;
+  cursor: pointer;
 }
 
 .quick-tile:hover {
   background: var(--mt-bg-surface);
   border-color: var(--mt-brand-border);
-  transform: translateY(-2px);
-  box-shadow: var(--mt-shadow-sm);
+}
+
+.quick-tile-icon {
+  color: var(--mt-jade-700);
 }
 
 .quick-tile-arrow {
   color: var(--mt-text-tertiary);
-  transition: transform 180ms var(--mt-ease-out), color 180ms ease;
+  transition: transform var(--mt-dur-fast) var(--mt-ease-out), color var(--mt-dur-fast) var(--mt-ease-out);
 }
 
 .quick-tile:hover .quick-tile-arrow {
-  transform: translateX(3px);
+  transform: translateX(2px);
   color: var(--mt-brand-primary);
 }
 </style>

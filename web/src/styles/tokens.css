@@ -1,6 +1,6 @@
 /* ==========================================================================
-   觅途家 Meteroa · FamilyHub — 统一设计 Token 与动效库 (OpenDesign)
-   视觉方向：「森屿玉绿 × 暖雾浅灰」现代轻奢生活系统
+   觅途家 Meteroa · FamilyHub — Hallmark App-Screen 设计 Token 系统
+   视觉方向：「森屿玉绿 × 暖雾纸白」克制高密度管理控制台
    ========================================================================== */
 
 :root {
@@ -20,113 +20,113 @@
   --mt-brand-primary:       var(--mt-jade-600);
   --mt-brand-primary-hover: var(--mt-jade-700);
   --mt-brand-primary-press: var(--mt-jade-800);
-  --mt-brand-wechat-legacy: #07c160;
+  --mt-accent-ink:          #f2fbf6;
   --mt-brand-soft:          rgba(5, 150, 105, 0.08);
   --mt-brand-soft-hover:    rgba(5, 150, 105, 0.14);
-  --mt-brand-border:        rgba(5, 150, 105, 0.22);
+  --mt-brand-border:        rgba(5, 150, 105, 0.24);
 
-  /* 2. 中性色与表面层次 — 暖雾浅灰 & 深炭墨 */
-  --mt-bg-canvas:        #f3f5f4;
+  /* 2. 中性色与表面层次 — 玉调暖雾纸白 & 深炭墨 */
+  --mt-bg-canvas:        #f4f6f5;
   --mt-bg-subtle:        #ebefed;
-  --mt-bg-surface:       #ffffff;
-  --mt-bg-surface-glass: rgba(255, 255, 255, 0.86);
-  --mt-bg-surface-hover: #f8faf9;
-  --mt-bg-elevated:      #ffffff;
-  --mt-bg-dark-hero:     #12201b;
-  --mt-bg-dark-card:     #1a2d26;
+  --mt-bg-surface:       #fcfefd;
+  --mt-bg-surface-glass: rgba(252, 254, 253, 0.90);
+  --mt-bg-surface-hover: #f5f8f6;
+  --mt-bg-elevated:      #fcfefd;
+  --mt-bg-dark-hero:     #0d231b;
+  --mt-bg-dark-hero-mid: #133328;
+  --mt-bg-dark-hero-end: #0a1d16;
+  --mt-bg-dark-card:     #163329;
+  --mt-bg-dark-icon:     #1c4436;
   --mt-bg-scrim:         rgba(16, 26, 22, 0.44);
 
   --mt-text-primary:     #14211c;
   --mt-text-secondary:   #465851;
-  --mt-text-tertiary:    #63756e;
-  --mt-text-disabled:    #99a8a2;
+  --mt-text-tertiary:    #5f716a;
+  --mt-text-disabled:    #93a39c;
   --mt-text-inverse:     #f7faf8;
   --mt-text-inverse-sub: #a8bfb6;
+  --mt-text-inverse-mint:#6ee7b7;
 
-  --mt-border-subtle:    rgba(20, 33, 28, 0.06);
-  --mt-border-default:   rgba(20, 33, 28, 0.10);
-  --mt-border-strong:    rgba(20, 33, 28, 0.16);
-  --mt-border-dark:      rgba(255, 255, 255, 0.10);
-  --mt-inset-highlight:  inset 0 1px 0 rgba(255, 255, 255, 0.88);
-  --mt-inset-dark-edge:  inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  --mt-border-subtle:    rgba(20, 33, 28, 0.07);
+  --mt-border-default:   rgba(20, 33, 28, 0.11);
+  --mt-border-strong:    rgba(20, 33, 28, 0.18);
+  --mt-border-dark:      rgba(255, 255, 255, 0.11);
+  --mt-scrollbar-thumb:  rgba(20, 33, 28, 0.16);
+  --mt-scrollbar-hover:  rgba(20, 33, 28, 0.30);
 
-  /* 3. 业务语义色 */
+  /* 3. 业务语义色（均保证 AA+ 文本对比度） */
   --mt-income:           #059669;
   --mt-income-text:      #047857;
   --mt-income-soft:      rgba(5, 150, 105, 0.10);
 
-  --mt-expense:          #e5484d;
-  --mt-expense-text:     #c62d33;
-  --mt-expense-soft:     rgba(229, 72, 77, 0.10);
+  --mt-expense:          #dc2626;
+  --mt-expense-hover:    #b91c1c;
+  --mt-expense-text:     #b91c1c;
+  --mt-expense-soft:     rgba(220, 38, 38, 0.09);
+  --mt-expense-border:   rgba(220, 38, 38, 0.22);
 
   --mt-ev:               #0d9488;
   --mt-ev-bright:        #2dd4bf;
   --mt-ev-text:          #0f766e;
-  --mt-ev-soft:          rgba(13, 148, 136, 0.12);
+  --mt-ev-soft:          rgba(13, 148, 136, 0.11);
 
   --mt-ice:              #d97706;
   --mt-ice-bright:       #fbbf24;
   --mt-ice-text:         #b45309;
-  --mt-ice-soft:         rgba(217, 119, 6, 0.12);
-
-  --mt-ai-start:         #059669;
-  --mt-ai-end:           #0d9488;
-  --mt-ai-glow:          rgba(13, 148, 136, 0.28);
+  --mt-ice-soft:         rgba(217, 119, 6, 0.11);
 
   --mt-info:             #2563eb;
+  --mt-info-text:        #1d4ed8;
   --mt-info-soft:        rgba(37, 99, 235, 0.10);
   --mt-warning:          #d97706;
-  --mt-warning-soft:     rgba(217, 119, 6, 0.12);
+  --mt-warning-soft:     rgba(217, 119, 6, 0.11);
   --mt-danger:           #dc2626;
   --mt-danger-soft:      rgba(220, 38, 38, 0.10);
+
+  /* 登录舞台微光 Token */
+  --mt-stage-wash-a:     rgba(5, 150, 105, 0.08);
+  --mt-stage-wash-b:     rgba(13, 148, 136, 0.06);
+
+  /* 表格深浅自适应 Token */
+  --mt-table-hover:      #f2f9f5;
+  --mt-table-stripe:     #f8faf9;
 
   /* 4. 字体与排版 */
   --mt-font-display: "Plus Jakarta Sans", "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --mt-font-sans:    "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
   --mt-font-mono:    "JetBrains Mono", "SFMono-Regular", ui-monospace, Consolas, monospace;
 
-  /* 5. 圆角阶梯 */
+  /* 5. 4px 间距阶梯与圆角阶梯 */
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs:  8px;
+  --space-sm:  12px;
+  --space-md:  16px;
+  --space-lg:  24px;
+  --space-xl:  40px;
+
   --mt-radius-xs:   6px;
-  --mt-radius-sm:   10px;
-  --mt-radius-md:   14px;
-  --mt-radius-lg:   18px;
-  --mt-radius-xl:   24px;
+  --mt-radius-sm:   8px;
+  --mt-radius-md:   12px;
+  --mt-radius-lg:   14px;
+  --mt-radius-xl:   18px;
   --mt-radius-full: 9999px;
 
-  /* 6. 多层弥散环境阴影 + 柔和 1px 描边 */
-  --mt-shadow-xs:
-    0 1px 2px rgba(16, 30, 24, 0.04),
-    var(--mt-inset-highlight);
-  --mt-shadow-sm:
-    0 1px 2px rgba(16, 30, 24, 0.03),
-    0 4px 12px -2px rgba(16, 30, 24, 0.05),
-    var(--mt-inset-highlight);
-  --mt-shadow-md:
-    0 2px 4px rgba(16, 30, 24, 0.03),
-    0 10px 24px -6px rgba(16, 30, 24, 0.08),
-    0 20px 38px -14px rgba(5, 80, 56, 0.06),
-    var(--mt-inset-highlight);
-  --mt-shadow-lg:
-    0 4px 10px rgba(16, 30, 24, 0.05),
-    0 18px 40px -10px rgba(16, 30, 24, 0.13),
-    0 32px 64px -20px rgba(5, 65, 46, 0.12);
-  --mt-shadow-brand:
-    0 4px 12px -2px rgba(5, 150, 105, 0.30),
-    0 10px 24px -6px rgba(5, 150, 105, 0.22),
-    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  /* 6. 克制层级阴影（轮廓优先，浮层专用轻影） */
+  --mt-shadow-xs:    0 1px 2px rgba(16, 30, 24, 0.04);
+  --mt-shadow-sm:    0 2px 6px rgba(16, 30, 24, 0.05);
+  --mt-shadow-md:    0 8px 18px -6px rgba(16, 30, 24, 0.09);
+  --mt-shadow-lg:    0 14px 22px -8px rgba(16, 30, 24, 0.14);
+  --mt-shadow-brand: 0 2px 8px -2px rgba(5, 150, 105, 0.24);
   --mt-shadow-focus: 0 0 0 3px rgba(5, 150, 105, 0.20);
 
-  /* 7. 动效原语 */
+  /* 7. 动效原语（状态型微交互，克制不花哨） */
   --mt-ease-out:    cubic-bezier(0.23, 1, 0.32, 1);
-  --mt-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --mt-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-  --mt-ease-spring: cubic-bezier(0.34, 1.42, 0.64, 1);
+  --mt-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
 
-  --mt-dur-press:   140ms;
-  --mt-dur-fast:    180ms;
-  --mt-dur-base:    240ms;
-  --mt-dur-drawer:  380ms;
-  --mt-stagger-step: 42ms;
+  --mt-dur-press:   120ms;
+  --mt-dur-fast:    160ms;
+  --mt-dur-base:    220ms;
 
   /* 7.5 语义层级阶梯（9 阶 z-index 规范） */
   --z-index-base:           1;
@@ -166,7 +166,7 @@
   --mt-chart-tooltip-text:    #f7faf8;
   --mt-chart-axis-line:       rgba(20, 33, 28, 0.12);
   --mt-chart-split-line:      rgba(20, 33, 28, 0.06);
-  --mt-chart-pie-border:      #ffffff;
+  --mt-chart-pie-border:      #fcfefd;
 }
 
 /* ==========================================================================
@@ -183,39 +183,46 @@ html[data-theme="dark"] {
   --mt-brand-primary:       #10b981;
   --mt-brand-primary-hover: #059669;
   --mt-brand-primary-press: #047857;
+  --mt-accent-ink:          #061c14;
   --mt-brand-soft:          rgba(16, 185, 129, 0.14);
   --mt-brand-soft-hover:    rgba(16, 185, 129, 0.22);
-  --mt-brand-border:        rgba(52, 211, 153, 0.26);
+  --mt-brand-border:        rgba(52, 211, 153, 0.28);
 
-  /* 4 阶抬升表面：画布 → 主卡片 → 浮层/表格头 → 悬停态 */
   --mt-bg-canvas:        #0d1512;
   --mt-bg-subtle:        #1a2923;
   --mt-bg-surface:       #14201c;
-  --mt-bg-surface-glass: rgba(20, 32, 28, 0.86);
+  --mt-bg-surface-glass: rgba(20, 32, 28, 0.90);
   --mt-bg-surface-hover: #1b2b25;
   --mt-bg-elevated:      #22352e;
   --mt-bg-scrim:         rgba(4, 10, 8, 0.68);
 
   --mt-text-primary:     #edf5f1;
   --mt-text-secondary:   #b4c7bf;
-  --mt-text-tertiary:    #7f968c;
+  --mt-text-tertiary:    #829990;
   --mt-text-disabled:    #52665e;
 
-  --mt-border-subtle:    rgba(255, 255, 255, 0.06);
-  --mt-border-default:   rgba(255, 255, 255, 0.10);
-  --mt-border-strong:    rgba(255, 255, 255, 0.18);
-  --mt-inset-highlight:  inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --mt-border-subtle:    rgba(255, 255, 255, 0.07);
+  --mt-border-default:   rgba(255, 255, 255, 0.11);
+  --mt-border-strong:    rgba(255, 255, 255, 0.19);
+  --mt-scrollbar-thumb:  rgba(255, 255, 255, 0.16);
+  --mt-scrollbar-hover:  rgba(255, 255, 255, 0.30);
 
   --mt-income-text:      #34d399;
   --mt-expense-text:     #fb7185;
+  --mt-expense-hover:    #b91c1c;
+  --mt-expense-border:   rgba(251, 113, 133, 0.26);
   --mt-ev-text:          #2dd4bf;
   --mt-ice-text:         #fbbf24;
+  --mt-info-text:        #60a5fa;
 
-  --mt-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28), var(--mt-inset-highlight);
-  --mt-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.34), var(--mt-inset-highlight);
-  --mt-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.42), var(--mt-inset-highlight);
-  --mt-shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.56);
-  --mt-shadow-brand: 0 4px 16px -2px rgba(16, 185, 129, 0.34);
+  --mt-table-hover:      rgba(16, 185, 129, 0.10);
+  --mt-table-stripe:     rgba(255, 255, 255, 0.025);
+
+  --mt-shadow-xs:    0 1px 2px rgba(0, 0, 0, 0.28);
+  --mt-shadow-sm:    0 2px 8px rgba(0, 0, 0, 0.34);
+  --mt-shadow-md:    0 8px 18px rgba(0, 0, 0, 0.42);
+  --mt-shadow-lg:    0 14px 22px rgba(0, 0, 0, 0.52);
+  --mt-shadow-brand: 0 2px 10px rgba(16, 185, 129, 0.28);
   --mt-shadow-focus: 0 0 0 3px rgba(52, 211, 153, 0.28);
 
   /* Element Plus 深色桥接 */
@@ -229,7 +236,7 @@ html[data-theme="dark"] {
   --el-fill-color-blank:      #14201c;
   --el-text-color-primary:    #edf5f1;
   --el-text-color-regular:    #b4c7bf;
-  --el-text-color-secondary:  #7f968c;
+  --el-text-color-secondary:  #829990;
   --el-text-color-placeholder:#647a70;
   --el-border-color:          rgba(255, 255, 255, 0.12);
   --el-border-color-light:    rgba(255, 255, 255, 0.08);
@@ -244,7 +251,16 @@ html[data-theme="dark"] {
   --mt-chart-pie-border:      #14201c;
 }
 
-/* 键盘焦点可见态（A11y） */
+/* 浏览器原生表面主题化与无障碍焦点（立即出现，不做渐变延迟） */
+::selection {
+  background: var(--mt-jade-100);
+  color: var(--mt-text-primary);
+}
+
+input, textarea {
+  caret-color: var(--mt-brand-primary);
+}
+
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--mt-brand-primary);
   outline-offset: 2px;
@@ -258,66 +274,27 @@ html[data-theme="dark"] {
 
 .mt-card {
   background: var(--mt-bg-surface);
+  color: var(--mt-text-primary);
   border: 1px solid var(--mt-border-default);
   border-radius: var(--mt-radius-lg);
-  box-shadow: var(--mt-shadow-sm);
-  transition:
-    transform var(--mt-dur-fast) var(--mt-ease-out),
-    box-shadow var(--mt-dur-fast) var(--mt-ease-out),
-    border-color var(--mt-dur-fast) ease;
+  transition: border-color var(--mt-dur-fast) var(--mt-ease-out);
 }
 
 .mt-pressable {
   transition:
     transform var(--mt-dur-press) var(--mt-ease-out),
-    background-color var(--mt-dur-fast) ease,
-    border-color var(--mt-dur-fast) ease,
-    box-shadow var(--mt-dur-fast) var(--mt-ease-out),
-    color var(--mt-dur-fast) ease;
+    background-color var(--mt-dur-fast) var(--mt-ease-out),
+    border-color var(--mt-dur-fast) var(--mt-ease-out),
+    color var(--mt-dur-fast) var(--mt-ease-out);
 }
 
 .mt-pressable:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(0.98);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .mt-card-interactive:hover {
-    transform: translateY(-2px);
     border-color: var(--mt-brand-border);
-    box-shadow: var(--mt-shadow-md);
-  }
-}
-
-@keyframes mt-fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes mt-scale-in {
-  from {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@keyframes mt-pulse-dot {
-  0%, 100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.45;
-    transform: scale(0.84);
   }
 }
 
@@ -327,40 +304,27 @@ html[data-theme="dark"] {
   }
 }
 
-.mt-stagger {
-  opacity: 0;
-  animation: mt-fade-up 300ms var(--mt-ease-out) forwards;
-  animation-delay: calc(var(--stagger-index, 0) * var(--mt-stagger-step));
-}
-
 .mt-page-enter-active {
-  transition: opacity 220ms var(--mt-ease-out), transform 240ms var(--mt-ease-out);
+  transition: transform var(--mt-dur-fast) var(--mt-ease-out);
 }
 .mt-page-leave-active {
-  transition: opacity 140ms ease, transform 140ms ease;
+  transition: transform var(--mt-dur-press) var(--mt-ease-out);
 }
 .mt-page-enter-from {
-  opacity: 0;
-  transform: translateY(8px);
+  transform: translateY(4px);
 }
 .mt-page-leave-to {
-  opacity: 0;
-  transform: translateY(-4px);
+  transform: translateY(-2px);
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .mt-stagger {
-    opacity: 1 !important;
-    transform: none !important;
-    animation: none !important;
-  }
-  .mt-pressable:active,
-  .mt-card-interactive:hover {
+  .mt-pressable:active {
     transform: none !important;
   }
 }
